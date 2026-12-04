@@ -1,4 +1,4 @@
-# BATIMETRIX &mdash; Thalassa Maritime Intelligence Platform
+﻿# BATIMETRIX &mdash; Thalassa Maritime Intelligence Platform
 
 **Proactive Hydrodynamic Drag Prediction Engine for Maritime Fuel Optimization**
 
@@ -33,7 +33,7 @@ Built from scratch by an 18-year-old independent researcher from T&uuml;rkiye.
 
 Details and limits: see [Early Validation](#early-validation-real-ship-data).
 
-**Technical note (draft, not peer reviewed):** [Batimetrix Technical Note 1 (PDF)](docs/Batimetrix_Technical_Note_1_v2.pdf)
+**Technical note (draft, not peer reviewed):** [Batimetrix Technical Note 1 (PDF)](docs/Batimetrix_Technical_Note_1_v3.pdf)
 
 ---
 
