@@ -1,3 +1,7 @@
+﻿import sys, runpy
+if sys.argv[1].startswith('tests'):
+    runpy.run_path('validation/validate_tests.py', run_name='__main__')
+    sys.exit()
 import io, os, sys, requests, zstandard as zstd, numpy as np, pandas as pd, xarray as xr, earthaccess
 
 arg = sys.argv[1]
