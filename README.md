@@ -126,6 +126,21 @@ U.S. coast (33.5-36.5 N, 77-74 W), same 11 days.
 
 Table: `validation/hatteras_2025.csv`.
 
+### Uncertainty: days as independent samples
+
+Consecutive AIS positions are correlated, so per-position statistics overstate precision. A more
+conservative view treats each analysed day (one per month) as one independent sample and computes
+95% confidence intervals across the 11 days (t-distribution, 10 degrees of freedom):
+
+| Quantity | Mean of days | 95% CI |
+|---|---|---|
+| Slope, Florida Straits | 0.61 | 0.52 to 0.71 |
+| Slope, Cape Hatteras | 0.82 | 0.61 to 1.03 |
+| Speed variance reduction (cross-validated), Florida Straits | 15.9% | 11.5% to 20.3% |
+| Speed variance reduction (cross-validated), Cape Hatteras | 23.4% | 11.6% to 35.1% |
+
+None of the intervals includes zero.
+
 ### 4. Fuel tests: FuelCast dataset
 
 **Data:** CPS Poseidon from the public FuelCast dataset (Krohne Digital; Hugging Face
@@ -340,8 +355,9 @@ NASA satellite data, physics-informed AI and ocean analytics.*
 ## Data Credits
 
 - Sea surface height: NASA-SSH Simple Gridded SSH (NASA PO.DAAC), CC BY 4.0.
-- Surface currents: OSCAR v2.0 Near Real Time, Earth & Space Research / NASA PO.DAAC,
-  doi:10.5067/OSCAR-25N20.
+- Surface currents: Dohan, K. (2021). Ocean Surface Current Analyses Real-time (OSCAR) Surface
+  Currents, Near Real Time 0.25 Degree (Version 2.0). Earth & Space Research / NASA PO.DAAC.
+  doi:10.5067/OSCAR-25N20 (accessed November 2026).
 - SWOT data: NASA / CNES via NASA PO.DAAC.
 - AIS (validation): Office for Coastal Management, Nationwide Automatic Identification System
   2025, https://www.fisheries.noaa.gov/inport/item/77594 (accessed November 2026).
