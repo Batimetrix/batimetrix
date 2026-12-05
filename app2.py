@@ -1,4 +1,4 @@
-# BATIMETRIX V3 PRO - 7 dil + Leaflet harita + Chart.js analiz
+﻿# BATIMETRIX V3 PRO - 7 dil + Leaflet harita + Chart.js analiz
 from flask import Flask, request, jsonify, render_template_string
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -969,7 +969,7 @@ body *{font-family:inherit;}
   overflow:hidden!important;border-radius:12px!important;margin:8px 0 12px!important;}
 .wct-item{color:#6E6E73!important;}
 .wct-item b{color:#1D1D1F!important;font-weight:600!important;}
-.wct-off{color:#8E8E93!important;}
+.wct-off{color:#6E6E73!important;}
 .main-wrap{margin-left:0!important;padding-left:0!important;width:auto!important;}
 header,.hdr,.brand{background:transparent!important;border:none!important;box-shadow:none!important;}
 .logo{color:#3A3A3C!important;font-weight:700!important;letter-spacing:-0.02em!important;
