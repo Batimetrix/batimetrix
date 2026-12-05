@@ -1012,20 +1012,20 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
 .ap-more-menu .tab{display:block!important;width:100%;text-align:left;margin:0!important;}
 .sonar{position:relative!important;display:inline-block!important;flex:0 0 auto!important;
   width:48px!important;height:48px!important;border-radius:50%!important;margin-right:14px!important;
-  border:1.5px solid rgba(255,59,48,.65)!important;overflow:hidden!important;
+  border:1.5px solid rgba(60,60,67,.65)!important;overflow:hidden!important;
   animation:none!important;box-shadow:none!important;
   background:
-    radial-gradient(circle,#FF3B30 0 2px,transparent 2.5px),
-    linear-gradient(rgba(255,59,48,.22),rgba(255,59,48,.22)) center/1px 100% no-repeat,
-    linear-gradient(rgba(255,59,48,.22),rgba(255,59,48,.22)) center/100% 1px no-repeat,
-    repeating-radial-gradient(circle,transparent 0 8px,rgba(255,59,48,.26) 8px 9px),
-    #FFF5F4 !important;}
+    radial-gradient(circle,#3A3A3C 0 2px,transparent 2.5px),
+    linear-gradient(rgba(60,60,67,.22),rgba(60,60,67,.22)) center/1px 100% no-repeat,
+    linear-gradient(rgba(60,60,67,.22),rgba(60,60,67,.22)) center/100% 1px no-repeat,
+    repeating-radial-gradient(circle,transparent 0 8px,rgba(60,60,67,.26) 8px 9px),
+    #F5F5F7 !important;}
 .sonar::before,.sonar::after{display:none!important;content:none!important;}
 .ap-sweep{position:absolute;inset:0;border-radius:50%;
-  background:conic-gradient(from 0deg,transparent 0deg 280deg,rgba(255,59,48,0) 280deg,rgba(255,59,48,.6) 360deg);
+  background:conic-gradient(from 0deg,transparent 0deg 280deg,rgba(60,60,67,0) 280deg,rgba(60,60,67,.6) 360deg);
   animation:apSweep 2.4s linear infinite;}
 .ap-blip{position:absolute;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;
-  background:#FF3B30;box-shadow:0 0 6px rgba(255,59,48,.8);opacity:0;animation:apBlip 2.4s ease-out forwards;}
+  background:#3A3A3C;box-shadow:0 0 6px rgba(60,60,67,.8);opacity:0;animation:apBlip 2.4s ease-out forwards;}
 @keyframes apSweep{to{transform:rotate(360deg);}}
 @keyframes apBlip{0%{opacity:1;transform:scale(1.4);}60%{opacity:.35;transform:scale(1);}100%{opacity:0;}}
 .ap-globe-card{padding:20px!important;position:relative!important;}
