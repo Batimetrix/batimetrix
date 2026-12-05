@@ -4518,8 +4518,6 @@ window.onload=function(){ renderFleet(); renderSSH(); startAIS(); document.getEl
     }).catch(function(){});
     var foot=document.createElement('div'); foot.className='ap-footer';
     foot.innerHTML=
-      'Batimetrix &middot; Built by Mehmet Sinan Bilge&ccedil;, independent researcher (ASU Online) &middot; '+
-      '<a href="mailto:mbilgec@asu.edu">mbilgec@asu.edu</a> &middot; <a href="'+GH+'" target="_blank" rel="noopener">GitHub</a><br>'+
       'Data: NASA PO.DAAC (NASA-SSH, OSCAR v2.0), NOAA AIS. '+
       'Draft research platform: savings and CII figures are model estimates, not measured results.';
     main.parentNode.appendChild(foot);
