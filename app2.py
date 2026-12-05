@@ -1,4 +1,4 @@
-﻿# BATIMETRIX V3 PRO - 7 dil + Leaflet harita + Chart.js analiz
+# BATIMETRIX V3 PRO - 7 dil + Leaflet harita + Chart.js analiz
 from flask import Flask, request, jsonify, render_template_string
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -1035,6 +1035,17 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
 .ap-globe-sub{color:#6E6E73;font-size:13px;margin:4px 0 12px;}
 #ap-globe{display:block;margin:0 auto;cursor:grab;touch-action:none;}
 #ap-globe:active{cursor:grabbing;}
+.ap-proof{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch;margin:4px 0 16px;}
+.ap-proof-item{flex:1 1 200px;background:#F5F5F7;border-radius:14px;padding:12px 16px;text-decoration:none!important;
+  color:#1D1D1F!important;display:flex;flex-direction:column;gap:2px;transition:background .15s;}
+.ap-proof-item:hover{background:#EDEDF0;}
+.ap-proof-item b{font-size:17px;font-weight:600;color:#1D1D1F;}
+.ap-proof-item span{font-size:13px;color:#6E6E73;}
+.ap-proof-data{flex-basis:100%;font-size:12px;color:#6E6E73;padding-left:4px;}
+.ap-footer{margin:32px auto 16px;padding:16px 8px 0;border-top:1px solid #E5E5EA;font-size:12px;
+  color:#6E6E73;text-align:center;line-height:1.8;}
+.ap-footer a{color:#1D1D1F;text-decoration:none;}
+.ap-footer a:hover{text-decoration:underline;}
 </style>
 <!-- APPLE THEME END -->
 </head>
@@ -4480,6 +4491,45 @@ window.onload=function(){ renderFleet(); renderSSH(); startAIS(); document.getEl
   if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',init);} else {init();}
 })();
 </script>
+<script>
+(function(){
+  var GH='https://github.com/Batimetrix/batimetrix';
+  function init(){
+    var main=document.querySelector('.main');
+    if(!main||document.querySelector('.ap-proof')) return;
+    var strip=document.createElement('div'); strip.className='ap-proof';
+    strip.innerHTML=
+      '<a class="ap-proof-item" href="'+GH+'#early-validation-real-ship-data" target="_blank" rel="noopener">'+
+        '<b>22 days, 2 regions</b><span>Satellite currents explain real ship speed changes (AIS)</span></a>'+
+      '<a class="ap-proof-item" href="'+GH+'#4-fuel-tests-fuelcast-dataset" target="_blank" rel="noopener">'+
+        '<b>3 vessels</b><span>Current-aware speed cut fuel prediction error by 3&ndash;27%</span></a>'+
+      '<a class="ap-proof-item" href="'+GH+'/blob/main/docs/Batimetrix_Technical_Note_1_v3.pdf" target="_blank" rel="noopener">'+
+        '<b>Technical note</b><span>Methods, results and limits (draft, PDF)</span></a>'+
+      '<div class="ap-proof-data" id="ap-data-status">Research results, not measured fuel savings.</div>';
+    main.parentNode.insertBefore(strip, main);
+    fetch('/data_status').then(function(r){return r.json();}).then(function(d){
+      var parts=[];
+      if(d.ssh_end){ parts.push('Sea surface height to '+String(d.ssh_end).slice(0,10)); }
+      if(d.currents_date){ parts.push('surface currents '+String(d.currents_date).slice(0,10)); }
+      if(parts.length){
+        document.getElementById('ap-data-status').innerHTML=
+          'Live NASA data: '+parts.join(' &middot; ')+' &middot; updated weekly. Research results, not measured fuel savings.';
+      }
+    }).catch(function(){});
+    var foot=document.createElement('div'); foot.className='ap-footer';
+    foot.innerHTML=
+      'Batimetrix &middot; Built by Mehmet Sinan Bilge&ccedil;, independent researcher (ASU Online) &middot; '+
+      '<a href="mailto:mbilgec@asu.edu">mbilgec@asu.edu</a> &middot; <a href="'+GH+'" target="_blank" rel="noopener">GitHub</a><br>'+
+      'Data: NASA PO.DAAC (NASA-SSH, OSCAR v2.0), NOAA AIS. '+
+      'Draft research platform: savings and CII figures are model estimates, not measured results.';
+    main.parentNode.appendChild(foot);
+    ['.kpi.fuel .kpi-sub','.kpi.cash .kpi-sub','.kpi.co2 .kpi-sub'].forEach(function(q){
+      var el=document.querySelector(q); if(el){ el.textContent='Estimate, not measured'; }
+    });
+  }
+  if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',init);} else {init();}
+})();
+</script>
 <!-- APPLE THEME JS END -->
 </body>
 </html>
@@ -4664,6 +4714,14 @@ def ratelimit_handler(e):
         'message': 'Too many requests. Thalassa Security Layer active.',
         'retry_after': '60 seconds'
     }), 429
+
+
+@app.route("/data_status")
+def data_status():
+    m = SSH_LIVE_META or {}
+    return jsonify({"ssh_end": m.get("data_end"),
+                    "currents_date": m.get("currents_date"),
+                    "generated_utc": m.get("generated_utc")})
 
 if __name__ == '__main__':
     import os; app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5001)))
