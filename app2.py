@@ -136,13 +136,17 @@ ROUTES = {
     "istanbul_trabzon": {
         "name": "Istanbul → Trabzon",
         "waypoints": [
-            {"name":"Istanbul Strait","lat":41.10,"lon":29.05,"depth":35,"ssh":0.05},
-            {"name":"BS Entrance","lat":41.30,"lon":29.50,"depth":120,"ssh":0.07},
+            {"name":"Bosphorus Exit","lat":41.30,"lon":29.15,"depth":80,"ssh":0.05},
+            {"name":"Sile Offshore","lat":41.35,"lon":29.60,"depth":150,"ssh":0.07},
             {"name":"West BS","lat":41.80,"lon":30.50,"depth":650,"ssh":0.08},
-            {"name":"Zonguldak","lat":41.60,"lon":31.80,"depth":850,"ssh":0.08},
-            {"name":"Sinop","lat":42.00,"lon":35.10,"depth":950,"ssh":0.10},
-            {"name":"Samsun","lat":41.70,"lon":36.20,"depth":800,"ssh":0.11},
-            {"name":"Trabzon","lat":41.00,"lon":39.73,"depth":200,"ssh":0.06},
+            {"name":"Zonguldak Offshore","lat":41.65,"lon":31.75,"depth":850,"ssh":0.08},
+            {"name":"Cide Offshore","lat":42.10,"lon":33.00,"depth":1100,"ssh":0.09},
+            {"name":"Inebolu Offshore","lat":42.20,"lon":33.80,"depth":1200,"ssh":0.09},
+            {"name":"Ince Burun Offshore","lat":42.25,"lon":34.90,"depth":1000,"ssh":0.10},
+            {"name":"Sinop Offshore","lat":42.10,"lon":35.30,"depth":600,"ssh":0.10},
+            {"name":"Bafra Offshore","lat":41.95,"lon":36.00,"depth":200,"ssh":0.11},
+            {"name":"Samsun Offshore","lat":41.45,"lon":36.45,"depth":80,"ssh":0.11},
+            {"name":"Trabzon","lat":41.05,"lon":39.73,"depth":200,"ssh":0.06},
         ]
     },
     "istanbul_novorossiysk": {
@@ -3876,13 +3880,17 @@ var GLOBE_ROUTES = {
         name: "Istanbul → Trabzon",
         color: "#1ABC9C",
         waypoints: [
-            {name:"Istanbul Bogazi", lat:41.10, lon:29.05, depth:35},
-            {name:"Karadeniz Girisi", lat:41.30, lon:29.50, depth:120},
+            {name:"Bogaz Cikisi", lat:41.30, lon:29.15, depth:80},
+            {name:"Sile Aciklari", lat:41.35, lon:29.60, depth:150},
             {name:"Bati Karadeniz", lat:41.80, lon:30.50, depth:650},
-            {name:"Zonguldak", lat:41.60, lon:31.80, depth:850},
-            {name:"Sinop", lat:42.00, lon:35.10, depth:950},
-            {name:"Samsun", lat:41.70, lon:36.20, depth:800},
-            {name:"Trabzon", lat:41.00, lon:39.73, depth:200}
+            {name:"Zonguldak Ack.", lat:41.65, lon:31.75, depth:850},
+            {name:"Cide Ack.", lat:42.10, lon:33.00, depth:1100},
+            {name:"Inebolu Ack.", lat:42.20, lon:33.80, depth:1200},
+            {name:"Ince Burun Ack.", lat:42.25, lon:34.90, depth:1000},
+            {name:"Sinop Ack.", lat:42.10, lon:35.30, depth:600},
+            {name:"Bafra Ack.", lat:41.95, lon:36.00, depth:200},
+            {name:"Samsun Ack.", lat:41.45, lon:36.45, depth:80},
+            {name:"Trabzon", lat:41.05, lon:39.73, depth:200}
         ]
     },
     "istanbul_novorossiysk": {
