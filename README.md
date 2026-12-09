@@ -220,6 +220,54 @@ Values are mean leave-one-day-out reductions in within-vessel speed variance.
 
 ---
 
+<!-- MRV2025 -->
+## Vessel profiles calibrated with real fuel data (EU MRV 2025)
+
+Batimetrix vessel profiles are no longer assumptions. Daily fuel at a reference
+speed is calibrated with the **EU MRV 2025** public emission reports
+(EMSA THETIS-MRV): verified annual fuel, distance and time at sea for
+**17,528 ships**, of which **11,186** passed quality filters.
+
+**Method**
+- Per ship: average speed at sea = distance / time at sea; fuel per sea-day
+  (EU at-berth share removed); size from DWT carried or average cargo mass.
+- Ships similar to each profile (type + size) that sail within ±15% of the
+  reference speed; fuel locally normalised to that speed; **median** taken.
+- Fuel vs speed: `fuel = f0 · (0.15 + 0.85 · (v / v0)³)` — a 15% speed-independent
+  base load (auxiliary/hotel), fitted on MRV general cargo ships of 5–12k DWT.
+- CII uses the real annual distance (speed × 24 × days).
+
+| Profile | DWT | Ref. speed (kn) | Fuel (t/day) | Real ships used |
+|---|---:|---:|---:|---:|
+| Black Sea Cargo | 8,000 | 12 | 16 | 221 |
+| Handy Bulk | 35,000 | 13 | 23 | 137 |
+| Supramax Bulk | 58,000 | 13 | 29 | 224 |
+| Panamax Bulk | 75,000 | 13 | 31 | 183 |
+| Capesize Bulk | 180,000 | 13 | 53 | 31 (±20%) |
+| MR Product Tanker | 50,000 | 13 | 30 | 298 |
+| Aframax Tanker | 110,000 | 13 | 45 | 122 |
+| Suezmax Tanker | 160,000 | 13 | 46 | 92 |
+| VLCC Tanker | 300,000 | 13 | 70 | 38 (±20%) |
+| Feeder Container | 20,000 | 15 | 34 | 77 |
+| Panamax Container | 65,000 | 16 | 76 | 121 |
+| ULCV Container | 220,000 | 17 | 132 | 298 |
+| LNG Carrier | 100,000 | 17 | 90 | 161 |
+| ULCC Tanker | 400,000 | 13 | 95 | <30 (not calibrated) |
+| VLOC Valemax | 400,000 | 13 | 65 | <30 (not calibrated) |
+
+**Check:** for Black Sea Cargo the model gives 10.5 t/day at the fleet's median
+speed (10.1 kn); real median: 10.3 t/day (−2%). This is a calibration check on the
+same data, not an independent validation — independent validation needs
+voyage-level fuel data from a pilot vessel.
+
+**Limits:** MRV data are annual aggregates; "time at sea" includes waiting and slow
+steaming, so average speeds are slightly below sailing speeds. Only ships ≥5,000 GT
+calling EU/EEA ports are covered (this includes Black Sea ships calling Constanța,
+Varna and Burgas).
+
+Source: EU MRV public emission report 2025, European Commission / EMSA THETIS-MRV.
+
+
 ## Data Sources
 
 **Live inputs used in the platform today:**
