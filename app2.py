@@ -1747,6 +1747,12 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
       <span class="sb-icon">🔍</span>Gap Analyzer
     </div>
   </div>
+  <div class="sb-section">
+    <span class="sb-label">Fleet Data</span>
+    <div class="sb-item" onclick="sbNav('ship_tab',this)" id="sbnav_ship_tab">
+      <span class="sb-icon">&#128199;</span>Ship Card
+    </div>
+  </div>
 
   <div class="sb-foot">
     <div><span class="sb-dot"></span><span style="color:#0F9960">All systems active</span></div>
@@ -1994,7 +2000,8 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
         <div class="tab" onclick="showTab('ets_tab',this)">&#127758; EU ETS</div>
         <div class="tab" onclick="showTab('speed_tab',this)">&#9889; Speed AI</div>
         <div class="tab" onclick="showTab('fueleu_tab',this)">&#127807; FuelEU</div>
-        <div class="tab" onclick="showTab('gap_tab',this)">&#9883; Gap Analyzer</div>
+        <div class="tab" onclick="showTab('gap_tab',this)">&#9883; Gap Analyzer</div>
+        <div class="tab" onclick="showTab('ship_tab',this)">&#128199; Ship Card</div>
       </div>
 
       <!-- ANALYSIS TAB -->
@@ -3048,7 +3055,183 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
 
 
       <!-- EXECUTION GAP ANALYZER TAB -->
-      <div id="gap_tab" style="display:none">
+      <!-- SHIP_CARD_TAB -->
+<div id="ship_tab" style="display:none">
+<style>
+#ship_tab *{ box-sizing:border-box; }
+#ship_tab .sk-wrap{ max-width:980px; margin:0 auto; padding:8px 4px 24px; color:#1D1D1F; }
+#ship_tab h2{ font-size:22px; font-weight:700; margin:0 0 4px; }
+#ship_tab .sk-sub{ color:#6E6E73; font-size:13px; margin:0 0 16px; }
+#ship_tab .sk-search{ display:flex; gap:8px; }
+#ship_tab .sk-search input{ flex:1; min-width:0; padding:11px 14px; border:1px solid #D2D2D7; border-radius:10px; font-size:15px; background:#fff; color:#1D1D1F; }
+#ship_tab .sk-search button{ padding:11px 18px; border:0; border-radius:10px; background:#0071E3; color:#fff; font-size:15px; font-weight:600; cursor:pointer; }
+#ship_tab .sk-results{ margin-top:8px; border:1px solid #E5E5EA; border-radius:10px; overflow:hidden; display:none; background:#fff; }
+#ship_tab .sk-res{ padding:10px 14px; cursor:pointer; border-top:1px solid #F2F2F7; font-size:14px; }
+#ship_tab .sk-res:first-child{ border-top:0; }
+#ship_tab .sk-res:hover{ background:#F5F5F7; }
+#ship_tab .sk-res small{ color:#6E6E73; margin-left:6px; }
+#ship_tab .sk-msg{ margin-top:12px; color:#6E6E73; font-size:14px; }
+#ship_tab .sk-card{ margin-top:18px; display:none; }
+#ship_tab .sk-name{ font-size:24px; font-weight:700; }
+#ship_tab .sk-meta{ color:#6E6E73; font-size:13px; margin-top:2px; }
+#ship_tab .sk-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin:16px 0; }
+#ship_tab .sk-box{ border:1px solid #E5E5EA; border-radius:14px; padding:14px 16px; background:#fff; }
+#ship_tab .sk-lbl{ font-size:12px; color:#6E6E73; text-transform:uppercase; letter-spacing:.04em; }
+#ship_tab .sk-val{ font-size:26px; font-weight:700; margin-top:4px; }
+#ship_tab .sk-small{ font-size:13px; color:#6E6E73; margin-top:4px; line-height:1.4; }
+#ship_tab .sk-bar{ height:8px; background:#F2F2F7; border-radius:4px; margin-top:10px; overflow:hidden; }
+#ship_tab .sk-bar div{ height:100%; background:#34C759; border-radius:4px; width:0; }
+#ship_tab .sk-amber{ color:#B25000; }
+#ship_tab .sk-green{ color:#248A3D; }
+#ship_tab .sk-gray{ color:#6E6E73; }
+#ship_tab .sk-chartbox{ border:1px solid #E5E5EA; border-radius:14px; padding:14px 16px; background:#fff; }
+#ship_tab table{ width:100%; border-collapse:collapse; margin-top:14px; font-size:14px; }
+#ship_tab th{ text-align:right; color:#6E6E73; font-weight:600; padding:8px; border-bottom:1px solid #E5E5EA; }
+#ship_tab td{ text-align:right; padding:8px; border-bottom:1px solid #F2F2F7; }
+#ship_tab th:first-child, #ship_tab td:first-child{ text-align:left; }
+#ship_tab .sk-cta{ margin-top:16px; border-radius:14px; padding:14px 16px; background:#F5F5F7; font-size:14px; line-height:1.5; }
+#ship_tab .sk-cta a{ color:#0071E3; font-weight:600; text-decoration:none; }
+#ship_tab .sk-src{ margin-top:12px; font-size:12px; color:#86868B; }
+</style>
+<div class="sk-wrap">
+  <h2>&#128199; Ship Card</h2>
+  <p class="sk-sub">Verified fuel history of any ship over 5,000 GT that called EU/EEA ports, 2018&ndash;2025 (EU MRV). No hardware, no data upload.</p>
+  <div class="sk-search">
+    <input id="sk_q" type="text" placeholder="Ship name or IMO number, e.g. MEHMET AGA or 8914312" autocomplete="off">
+    <button id="sk_go" type="button">Search</button>
+  </div>
+  <div id="sk_results" class="sk-results"></div>
+  <div id="sk_msg" class="sk-msg"></div>
+
+  <div id="sk_card" class="sk-card">
+    <div class="sk-name" id="sk_name"></div>
+    <div class="sk-meta" id="sk_meta"></div>
+    <div class="sk-grid">
+      <div class="sk-box">
+        <div class="sk-lbl">Fleet ranking</div>
+        <div class="sk-val" id="sk_rank">&ndash;</div>
+        <div class="sk-small" id="sk_rank_txt"></div>
+        <div class="sk-bar"><div id="sk_rank_bar"></div></div>
+      </div>
+      <div class="sk-box">
+        <div class="sk-lbl">Latest year</div>
+        <div class="sk-val" id="sk_last">&ndash;</div>
+        <div class="sk-small" id="sk_last_txt"></div>
+      </div>
+      <div class="sk-box">
+        <div class="sk-lbl">Hull condition signal</div>
+        <div class="sk-val" id="sk_hull" style="font-size:19px">&ndash;</div>
+        <div class="sk-small" id="sk_hull_txt"></div>
+      </div>
+    </div>
+    <div class="sk-chartbox">
+      <div class="sk-lbl">Speed-normalised fuel vs this ship's own average (lower is better)</div>
+      <canvas id="sk_chart" height="110"></canvas>
+    </div>
+    <table>
+      <thead><tr><th>Year</th><th>Speed (kn)</th><th>Fuel (t/sea-day)</th><th>Total fuel (t)</th><th>More efficient than</th></tr></thead>
+      <tbody id="sk_tbody"></tbody>
+    </table>
+    <div class="sk-small" style="margin-top:8px">Hull signal is indicative, not a diagnosis: MRV has no dry-dock dates, and routes, loading and engines matter too. About 1 in 3 such signals may be chance.</div>
+    <div class="sk-cta">This card is built from annual totals. <b>Share voyage-level fuel data</b> and Batimetrix can separate the effect of currents and hull fouling voyage by voyage. <a href="https://github.com/Batimetrix/batimetrix" target="_blank" rel="noopener">Contact us &rarr;</a></div>
+    <div class="sk-src">Source: EU MRV public emission reports 2018&ndash;2025, European Commission / EMSA THETIS-MRV (CC BY 4.0). Derived and aggregated by Batimetrix.</div>
+  </div>
+</div>
+<script>
+(function(){
+  var q = document.getElementById('sk_q');
+  var res = document.getElementById('sk_results');
+  var msg = document.getElementById('sk_msg');
+  var timer = null, chart = null;
+
+  function el(tag, txt, cls){ var e = document.createElement(tag); if(txt !== undefined && txt !== null) e.textContent = txt; if(cls) e.className = cls; return e; }
+  function fmt(v, d){ return (v === null || v === undefined) ? '-' : Number(v).toFixed(d); }
+
+  function search(){
+    var s = q.value.trim();
+    res.style.display = 'none'; res.innerHTML = '';
+    if(/^[0-9]{7}$/.test(s)){ loadCard(s); return; }
+    if(s.length < 3){ msg.textContent = ''; return; }
+    fetch('/api/ship_search?q=' + encodeURIComponent(s)).then(function(r){ return r.json(); }).then(function(j){
+      var list = (j && j.results) || [];
+      if(!list.length){ msg.textContent = 'No ship found. Only ships over 5,000 GT that called EU/EEA ports are in EU MRV.'; return; }
+      msg.textContent = '';
+      list.forEach(function(it){
+        var row = el('div', it.name, 'sk-res');
+        row.appendChild(el('small', 'IMO ' + it.imo + ' · ' + it.type + ' · last report ' + it.last_year));
+        row.addEventListener('click', function(){ res.style.display = 'none'; q.value = it.name; loadCard(it.imo); });
+        res.appendChild(row);
+      });
+      res.style.display = 'block';
+    }).catch(function(){ msg.textContent = 'Search is not available right now.'; });
+  }
+
+  function hull(f){
+    var h = document.getElementById('sk_hull'), t = document.getElementById('sk_hull_txt');
+    var st = (f && f.status) || 'insufficient';
+    if(st === 'possible_fouling'){
+      h.textContent = 'Possible fouling'; h.className = 'sk-val sk-amber';
+      t.textContent = 'Efficiency worsening about ' + fmt(f.slope_pct_per_year, 1) + '% per year since ' + f.since_year + ' (R² ' + fmt(f.r2, 2) + '). Consider a hull and propeller inspection.';
+    } else if(st === 'recent_improvement'){
+      h.textContent = 'Recent improvement'; h.className = 'sk-val sk-green';
+      t.textContent = 'Clear one-year improvement in ' + f.since_year + ' (possible dry-dock or hull cleaning). Too few years since then for a trend.';
+    } else if(st === 'no_clear_signal'){
+      h.textContent = 'No clear signal'; h.className = 'sk-val sk-gray';
+      t.textContent = 'No steady efficiency loss since ' + f.since_year + '.';
+    } else {
+      h.textContent = 'Not enough data'; h.className = 'sk-val sk-gray';
+      t.textContent = 'At least 5 reporting years are needed.';
+    }
+  }
+
+  function loadCard(imo){
+    msg.textContent = 'Loading...';
+    fetch('/api/ship/' + encodeURIComponent(imo)).then(function(r){ return r.json().then(function(j){ return {ok: r.ok, j: j}; }); }).then(function(o){
+      var card = document.getElementById('sk_card');
+      if(!o.ok){ card.style.display = 'none'; msg.textContent = 'IMO ' + imo + ' is not in EU MRV 2018-2025 (only ships over 5,000 GT calling EU/EEA ports).'; return; }
+      var j = o.j; msg.textContent = '';
+      document.getElementById('sk_name').textContent = j.name;
+      document.getElementById('sk_meta').textContent = j.type + ' · IMO ' + j.imo + ' · ' + j.years.length + ' reporting years';
+      var bt = j.latest.better_than;
+      document.getElementById('sk_rank').textContent = (bt === null) ? '-' : ('Top ' + Math.max(1, Math.round(100 - bt)) + '%');
+      document.getElementById('sk_rank_txt').textContent = (bt === null) ? 'Not enough similar ships to compare.' :
+        'More efficient than ' + Math.round(bt) + '% of ' + j.latest.peers_n + ' similar ships (' + j.latest.year + ', speed-normalised).';
+      document.getElementById('sk_rank_bar').style.width = (bt === null ? 0 : bt) + '%';
+      var last = j.years[j.years.length - 1];
+      document.getElementById('sk_last').textContent = fmt(last.fuel_day, 1) + ' t/day';
+      document.getElementById('sk_last_txt').textContent = 'at ' + fmt(last.speed_kn, 1) + ' kn average speed at sea, ' + last.year + '.';
+      hull(j.fouling);
+
+      var tb = document.getElementById('sk_tbody'); tb.innerHTML = '';
+      j.years.forEach(function(y){
+        var tr = document.createElement('tr');
+        [String(y.year), fmt(y.speed_kn, 1), fmt(y.fuel_day, 1), fmt(y.fuel_t, 0),
+         (y.better_than === null ? '-' : Math.round(y.better_than) + '% of ' + y.peers_n)].forEach(function(v){ tr.appendChild(el('td', v)); });
+        tb.appendChild(tr);
+      });
+
+      if(window.Chart){
+        if(chart){ chart.destroy(); }
+        chart = new Chart(document.getElementById('sk_chart').getContext('2d'), {
+          type: 'line',
+          data: { labels: j.years.map(function(y){ return y.year; }),
+                  datasets: [ { label: 'vs own average (%)', data: j.years.map(function(y){ return y.trend_pct; }),
+                                borderColor: '#0071E3', backgroundColor: 'rgba(0,113,227,0.08)', fill: true, tension: 0.25, pointRadius: 4 } ] },
+          options: { plugins: { legend: { display: false } },
+                     scales: { y: { title: { display: true, text: '%' } } } }
+        });
+      }
+      card.style.display = 'block';
+    }).catch(function(){ msg.textContent = 'Ship card is not available right now.'; });
+  }
+
+  q.addEventListener('input', function(){ clearTimeout(timer); timer = setTimeout(search, 350); });
+  q.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ clearTimeout(timer); search(); } });
+  document.getElementById('sk_go').addEventListener('click', search);
+})();
+</script>
+</div>
+<div id="gap_tab" style="display:none">
 
         <!-- Header -->
         <div style="background:linear-gradient(135deg,#E74C3C11,#C0392B11);border:1px solid #E74C3C;border-radius:12px;padding:14px 20px;margin-bottom:16px;display:flex;align-items:center;gap:12px">
@@ -3344,12 +3527,12 @@ function sbNav(id, el) {
 }
 
 function showTab(id, el){
-  ["analysis_tab","cii_tab","table_tab","fleet_tab","ssh_tab","globe_tab","compare_tab","ets_tab","speed_tab","fueleu_tab","gap_tab"].forEach(function(t){
+  ["analysis_tab","cii_tab","table_tab","fleet_tab","ssh_tab","globe_tab","compare_tab","ets_tab","speed_tab","fueleu_tab","gap_tab","ship_tab"].forEach(function(t){
     document.getElementById(t).style.display="none";
   });
   document.querySelectorAll(".tab").forEach(function(t){t.classList.remove("active")});
   document.getElementById(id).style.display="block";
-  el.classList.add("active");
+  if(el) el.classList.add("active");
   if(id==="map_tab"){if(!map){initMap();} setTimeout(function(){if(map)map.invalidateSize();},200);}
   if(id==="globe_tab"){setTimeout(function(){initGlobe();initSatMap();},300);}
   if(id==="ssh_tab"){fetchSatelliteStatus();}
@@ -5088,7 +5271,7 @@ window.onload=function(){ renderFleet(); renderSSH(); startAIS(); document.getEl
 <!-- APPLE THEME JS START -->
 <script>
 (function(){
-  var core=['analysis_tab','table_tab','globe_tab','ssh_tab'];
+  var core=['analysis_tab','table_tab','globe_tab','ssh_tab','ship_tab'];
   function setup(){
     var bar=document.querySelector('.tabs');
     if(!bar||bar.querySelector('.ap-more')) return;
