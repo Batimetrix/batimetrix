@@ -144,53 +144,56 @@ ROUTES = {
     "istanbul_trabzon": {
         "name": "Istanbul → Trabzon",
         "waypoints": [
-            {"name":"Bosphorus Exit","lat":41.30,"lon":29.15,"depth":80,"ssh":0.05},
-            {"name":"Sile Offshore","lat":41.35,"lon":29.60,"depth":150,"ssh":0.07},
-            {"name":"West BS","lat":41.80,"lon":30.50,"depth":650,"ssh":0.08},
+            {"name":"Bosphorus Exit","lat":41.3,"lon":29.15,"depth":80,"ssh":0.05},
+            {"name":"Sile Offshore","lat":41.35,"lon":29.6,"depth":150,"ssh":0.07},
+            {"name":"West BS","lat":41.8,"lon":30.5,"depth":650,"ssh":0.08},
             {"name":"Zonguldak Offshore","lat":41.65,"lon":31.75,"depth":850,"ssh":0.08},
-            {"name":"Cide Offshore","lat":42.10,"lon":33.00,"depth":1100,"ssh":0.09},
-            {"name":"Inebolu Offshore","lat":42.20,"lon":33.80,"depth":1200,"ssh":0.09},
-            {"name":"Ince Burun Offshore","lat":42.25,"lon":34.90,"depth":1000,"ssh":0.10},
-            {"name":"Sinop Offshore","lat":42.10,"lon":35.30,"depth":600,"ssh":0.10},
-            {"name":"Bafra Offshore","lat":41.95,"lon":36.00,"depth":200,"ssh":0.11},
+            {"name":"Cide Offshore","lat":42.1,"lon":33.0,"depth":1100,"ssh":0.09},
+            {"name":"Inebolu Offshore","lat":42.2,"lon":33.8,"depth":1200,"ssh":0.09},
+            {"name":"Ince Burun Offshore","lat":42.25,"lon":34.9,"depth":1000,"ssh":0.1},
+            {"name":"Sinop Offshore","lat":42.1,"lon":35.3,"depth":600,"ssh":0.1},
+            {"name":"Bafra Offshore","lat":41.95,"lon":36.0,"depth":200,"ssh":0.11},
             {"name":"Samsun Offshore","lat":41.45,"lon":36.45,"depth":80,"ssh":0.11},
+            {"name":"Giresun Offshore","lat":41.25,"lon":38.4,"depth":500,"ssh":0.06},
+            {"name":"Trabzon Approach","lat":41.18,"lon":39.6,"depth":150,"ssh":0.06},
             {"name":"Trabzon","lat":41.05,"lon":39.73,"depth":200,"ssh":0.06},
         ]
     },
     "istanbul_novorossiysk": {
         "name": "Istanbul → Novorossiysk",
         "waypoints": [
-            {"name":"Istanbul Strait","lat":41.10,"lon":29.05,"depth":35,"ssh":0.05},
-            {"name":"West BS","lat":41.80,"lon":30.50,"depth":650,"ssh":0.08},
-            {"name":"Central BS","lat":42.10,"lon":33.00,"depth":1100,"ssh":0.09},
-            {"name":"Novorossiysk","lat":44.72,"lon":37.77,"depth":120,"ssh":0.06},
+            {"name":"Bosphorus Exit","lat":41.3,"lon":29.15,"depth":80,"ssh":0.05},
+            {"name":"West BS","lat":41.8,"lon":30.5,"depth":650,"ssh":0.08},
+            {"name":"Central BS","lat":42.1,"lon":33.0,"depth":1100,"ssh":0.09},
+            {"name":"Novorossiysk Approach","lat":44.6,"lon":37.7,"depth":80,"ssh":0.06},
         ]
     },
     "odessa_istanbul": {
         "name": "Odessa → Istanbul",
         "waypoints": [
-            {"name":"Odessa","lat":46.48,"lon":30.73,"depth":80,"ssh":0.07},
-            {"name":"West BS","lat":44.00,"lon":31.00,"depth":800,"ssh":0.10},
-            {"name":"Central BS","lat":42.50,"lon":32.00,"depth":1100,"ssh":0.09},
-            {"name":"Istanbul Strait","lat":41.10,"lon":29.05,"depth":35,"ssh":0.05},
+            {"name":"Odessa Approach","lat":46.3,"lon":30.9,"depth":20,"ssh":0.07},
+            {"name":"West BS","lat":44.0,"lon":31.0,"depth":800,"ssh":0.1},
+            {"name":"Central BS","lat":42.5,"lon":32.0,"depth":1100,"ssh":0.09},
+            {"name":"Bosphorus Exit","lat":41.3,"lon":29.15,"depth":80,"ssh":0.05},
         ]
     },
     "batumi_constanta": {
         "name": "Batumi → Constanta",
         "waypoints": [
-            {"name":"Batumi","lat":41.65,"lon":41.64,"depth":150,"ssh":0.07},
-            {"name":"East BS","lat":42.00,"lon":38.00,"depth":900,"ssh":0.09},
-            {"name":"Central BS","lat":42.20,"lon":33.00,"depth":1100,"ssh":0.08},
-            {"name":"Constanta","lat":44.17,"lon":28.65,"depth":60,"ssh":0.06},
+            {"name":"Batumi Approach","lat":41.7,"lon":41.5,"depth":50,"ssh":0.07},
+            {"name":"East BS","lat":42.0,"lon":38.0,"depth":900,"ssh":0.09},
+            {"name":"Ince Burun N","lat":42.35,"lon":35.0,"depth":1500,"ssh":0.08},
+            {"name":"Central BS","lat":42.2,"lon":33.0,"depth":1100,"ssh":0.08},
+            {"name":"Constanta Approach","lat":44.1,"lon":28.8,"depth":30,"ssh":0.06},
         ]
     },
     "karadeniz_sakin": {
         "name": "Black Sea — Calm",
         "waypoints": [
-            {"name":"Point 1","lat":41.50,"lon":30.00,"depth":600,"ssh":0.06},
-            {"name":"Point 2","lat":41.80,"lon":32.00,"depth":900,"ssh":0.08},
-            {"name":"Point 3","lat":42.10,"lon":34.00,"depth":1100,"ssh":0.09},
-            {"name":"Point 4","lat":42.00,"lon":36.00,"depth":950,"ssh":0.10},
+            {"name":"Point 1","lat":41.5,"lon":30.0,"depth":600,"ssh":0.06},
+            {"name":"Point 2","lat":41.8,"lon":32.0,"depth":900,"ssh":0.08},
+            {"name":"Point 3","lat":42.25,"lon":34.0,"depth":1200,"ssh":0.09},
+            {"name":"Point 4","lat":42.15,"lon":36.0,"depth":900,"ssh":0.1},
         ]
     },
     "atlantik": {
@@ -4519,16 +4522,18 @@ var GLOBE_ROUTES = {
         name: "Istanbul → Trabzon",
         color: "#1ABC9C",
         waypoints: [
-            {name:"Bogaz Cikisi", lat:41.30, lon:29.15, depth:80},
-            {name:"Sile Aciklari", lat:41.35, lon:29.60, depth:150},
-            {name:"Bati Karadeniz", lat:41.80, lon:30.50, depth:650},
-            {name:"Zonguldak Ack.", lat:41.65, lon:31.75, depth:850},
-            {name:"Cide Ack.", lat:42.10, lon:33.00, depth:1100},
-            {name:"Inebolu Ack.", lat:42.20, lon:33.80, depth:1200},
-            {name:"Ince Burun Ack.", lat:42.25, lon:34.90, depth:1000},
-            {name:"Sinop Ack.", lat:42.10, lon:35.30, depth:600},
-            {name:"Bafra Ack.", lat:41.95, lon:36.00, depth:200},
-            {name:"Samsun Ack.", lat:41.45, lon:36.45, depth:80},
+            {name:"Bosphorus Exit", lat:41.3, lon:29.15, depth:80},
+            {name:"Sile Offshore", lat:41.35, lon:29.6, depth:150},
+            {name:"West BS", lat:41.8, lon:30.5, depth:650},
+            {name:"Zonguldak Offshore", lat:41.65, lon:31.75, depth:850},
+            {name:"Cide Offshore", lat:42.1, lon:33.0, depth:1100},
+            {name:"Inebolu Offshore", lat:42.2, lon:33.8, depth:1200},
+            {name:"Ince Burun Offshore", lat:42.25, lon:34.9, depth:1000},
+            {name:"Sinop Offshore", lat:42.1, lon:35.3, depth:600},
+            {name:"Bafra Offshore", lat:41.95, lon:36.0, depth:200},
+            {name:"Samsun Offshore", lat:41.45, lon:36.45, depth:80},
+            {name:"Giresun Offshore", lat:41.25, lon:38.4, depth:500},
+            {name:"Trabzon Approach", lat:41.18, lon:39.6, depth:150},
             {name:"Trabzon", lat:41.05, lon:39.73, depth:200}
         ]
     },
@@ -4536,20 +4541,20 @@ var GLOBE_ROUTES = {
         name: "Istanbul → Novorossiysk",
         color: "#3498DB",
         waypoints: [
-            {name:"Istanbul Bogazi", lat:41.10, lon:29.05, depth:35},
-            {name:"Bati KB", lat:41.80, lon:30.50, depth:650},
-            {name:"Orta KB", lat:42.10, lon:33.00, depth:1100},
-            {name:"Novorossiysk", lat:44.72, lon:37.77, depth:120}
+            {name:"Bosphorus Exit", lat:41.3, lon:29.15, depth:80},
+            {name:"West BS", lat:41.8, lon:30.5, depth:650},
+            {name:"Central BS", lat:42.1, lon:33.0, depth:1100},
+            {name:"Novorossiysk Approach", lat:44.6, lon:37.7, depth:80}
         ]
     },
     "odessa_istanbul": {
         name: "Odessa → Istanbul",
         color: "#9B59B6",
         waypoints: [
-            {name:"Odessa", lat:46.48, lon:30.73, depth:80},
-            {name:"Bati KB", lat:44.00, lon:31.00, depth:800},
-            {name:"Orta KB", lat:42.50, lon:32.00, depth:1100},
-            {name:"Istanbul", lat:41.10, lon:29.05, depth:35}
+            {name:"Odessa Approach", lat:46.3, lon:30.9, depth:20},
+            {name:"West BS", lat:44.0, lon:31.0, depth:800},
+            {name:"Central BS", lat:42.5, lon:32.0, depth:1100},
+            {name:"Bosphorus Exit", lat:41.3, lon:29.15, depth:80}
         ]
     },
     "shanghai_rotterdam": {
@@ -4723,10 +4728,11 @@ var GLOBE_ROUTES = {
         name: "Batumi → Constanta",
         color: "#FF9800",
         waypoints: [
-            {name:"Batumi", lat:41.65, lon:41.64, depth:150},
-            {name:"Dogu KB", lat:42.00, lon:38.00, depth:900},
-            {name:"Orta KB", lat:42.20, lon:33.00, depth:1100},
-            {name:"Constanta", lat:44.17, lon:28.65, depth:60}
+            {name:"Batumi Approach", lat:41.7, lon:41.5, depth:50},
+            {name:"East BS", lat:42.0, lon:38.0, depth:900},
+            {name:"Ince Burun N", lat:42.35, lon:35.0, depth:1500},
+            {name:"Central BS", lat:42.2, lon:33.0, depth:1100},
+            {name:"Constanta Approach", lat:44.1, lon:28.8, depth:30}
         ]
     },
     "porthedland_qingdao": {
