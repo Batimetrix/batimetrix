@@ -114,23 +114,31 @@ CII_REF = {
     "Handy Bulk":        {"a":588.0, "c":0.3885, "d": [0.86,0.94,1.06,1.18]},
     "Black Sea Cargo":   {"a":588.0, "c":0.3885, "d": [0.83,0.94,1.06,1.19]},
 }
-VESSEL_PROFILE = {
-    "Aframax Tanker": {"dwt":110000,"fuel":45},
-    "Suezmax Tanker": {"dwt":160000,"fuel":55},
-    "MR Product Tanker": {"dwt":50000,"fuel":32},
-    "ULCC Tanker": {"dwt":400000,"fuel":95},
-    "Supramax Bulk": {"dwt":58000,"fuel":32},
-    "Panamax Bulk": {"dwt":75000,"fuel":32},
-    "VLOC Valemax": {"dwt":400000,"fuel":65},
-    "ULCV Container": {"dwt":220000,"fuel":150},
-    "Feeder Container": {"dwt":20000,"fuel":22},
-    "VLCC Tanker":       {"dwt":300000,"fuel":75},
-    "Panamax Container": {"dwt": 65000,"fuel": 80},
-    "Capesize Bulk":     {"dwt":180000,"fuel": 40},
-    "LNG Carrier":       {"dwt":100000,"fuel": 65},
-    "Handy Bulk":        {"dwt": 35000,"fuel": 25},
-    "Black Sea Cargo":   {"dwt":  8000,"fuel": 12},
+VESSEL_PROFILE = {  # MRV2025 calibrated: fuel t/day at ref speed (EU MRV 2025)
+    "Aframax Tanker"      : {"dwt":110000,"fuel": 45,"speed":13},
+    "Suezmax Tanker"      : {"dwt":160000,"fuel": 46,"speed":13},
+    "MR Product Tanker"   : {"dwt": 50000,"fuel": 30,"speed":13},
+    "ULCC Tanker"         : {"dwt":400000,"fuel": 95,"speed":13},
+    "Supramax Bulk"       : {"dwt": 58000,"fuel": 29,"speed":13},
+    "Panamax Bulk"        : {"dwt": 75000,"fuel": 31,"speed":13},
+    "VLOC Valemax"        : {"dwt":400000,"fuel": 65,"speed":13},
+    "ULCV Container"      : {"dwt":220000,"fuel":132,"speed":17},
+    "Feeder Container"    : {"dwt": 20000,"fuel": 34,"speed":15},
+    "VLCC Tanker"         : {"dwt":300000,"fuel": 70,"speed":13},
+    "Panamax Container"   : {"dwt": 65000,"fuel": 76,"speed":16},
+    "Capesize Bulk"       : {"dwt":180000,"fuel": 53,"speed":13},
+    "LNG Carrier"         : {"dwt":100000,"fuel": 90,"speed":17},
+    "Handy Bulk"          : {"dwt": 35000,"fuel": 23,"speed":13},
+    "Black Sea Cargo"     : {"dwt":  8000,"fuel": 16,"speed":12},
 }
+
+BASE_LOAD = 0.15  # share of fuel independent of speed (aux/hotel), EU MRV 2025 fit
+
+def fuel_at_speed(profile, speed):
+    """Daily fuel (t) at a given speed: base load + cubic propulsion part."""
+    v0 = float(profile.get("speed", 12)) or 12.0
+    r = max(0.0, float(speed)) / v0
+    return profile["fuel"] * (BASE_LOAD + (1 - BASE_LOAD) * r ** 3)
 
 ROUTES = {
     "istanbul_trabzon": {
@@ -4233,7 +4241,7 @@ function calcSpeedOpt() {
         s = Math.round(s * 2) / 2;
 
         // Admiralty formula: yakıt ∝ hız^3
-        var fuelRatio = Math.pow(s / maxSpeed, 3);
+        var fuelRatio = 0.15 + 0.85 * Math.pow(s / maxSpeed, 3); // base load 0.15 (EU MRV 2025)
         var fuelDay = fuelMax * fuelRatio;
 
         // SSH drag etkisi ekle
@@ -4354,7 +4362,7 @@ function calcSpeedOpt() {
         s = Math.round(s * 2) / 2;
 
         // Admiralty formula: yakıt ∝ hız^3
-        var fuelRatio = Math.pow(s / maxSpeed, 3);
+        var fuelRatio = 0.15 + 0.85 * Math.pow(s / maxSpeed, 3); // base load 0.15 (EU MRV 2025)
         var fuelDay = fuelMax * fuelRatio;
 
         // SSH drag etkisi ekle
@@ -5380,15 +5388,16 @@ def analyze():
 
     avg_drag = drag_total / len(route["waypoints"])
     sav_rate = max(0.0, min(0.15, 0.20 - avg_drag * 0.15))
-    fuel = profile["fuel"]; dwt = profile["dwt"]
+    fuel = fuel_at_speed(profile, speed); dwt = profile["dwt"]
+    annual_nm = max(1.0, speed * 24 * days)  # real annual distance for CII
     cost_savings = fuel * days * 650 * sav_rate
     co2_reduction = fuel * sav_rate * days * 3.151
 
     p = CII_REF.get(vessel,{"a":588.0,"c":0.3885,"d":[0.83,0.94,1.06,1.19]})
     cap = min(dwt, p.get("cap", dwt))
     req = p["a"] * (cap**(-p["c"])) * (1-11/100)
-    cii_b = (fuel*days*3.151*1_000_000)/(dwt*5000)
-    cii_a = (fuel*(1-sav_rate)*days*3.151*1_000_000)/(dwt*5000)
+    cii_b = (fuel*days*3.151*1_000_000)/(dwt*annual_nm)
+    cii_a = (fuel*(1-sav_rate)*days*3.151*1_000_000)/(dwt*annual_nm)
 
     def cii_grade(v, r, d=None):
         d = d or [0.86,0.94,1.06,1.18]
