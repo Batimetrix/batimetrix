@@ -267,6 +267,49 @@ Varna and Burgas).
 
 Source: EU MRV public emission report 2025, European Commission / EMSA THETIS-MRV.
 
+<!-- MRV8Y -->
+## 8 years of real fuel data (EU MRV 2018–2025)
+
+The profile calibration was re-run on every published EU MRV year:
+**107,302 ship reports**, of which **75,546 ship-years** passed quality filters.
+
+**1. The site's profiles match today's fleet.** For every calibrated profile the site
+value is within ±5% of the 2023–2025 average, except LNG (−7%, see below).
+
+| Profile | Site (t/day) | 2018 | 2021 | 2023 | 2024 | 2025 | 2023–25 avg. | Site vs 2023–25 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Black Sea Cargo (12 kn) | 16 | 18.5 | 16.0 | 16.1 | 16.3 | 15.8 | 16.1 | −0.4% |
+| Handy Bulk (13 kn) | 23 | 25.5 | 25.9 | 24.8 | 24.0 | 23.3 | 24.0 | −4.3% |
+| MR Product Tanker (13 kn) | 30 | 31.9 | 29.6 | 29.9 | 30.0 | 29.6 | 29.8 | +0.6% |
+| Aframax Tanker (13 kn) | 45 | 48.3 | 46.7 | 45.5 | 45.1 | 44.6 | 45.1 | −0.1% |
+| Panamax Container (16 kn) | 76 | 74.3 | 73.8 | 71.4 | 74.1 | 76.0 | 73.8 | +2.9% |
+| LNG Carrier (17 kn) | 90 | 148.3 | 118.1 | 109.0 | 92.9 | 89.8 | 97.2 | −7.4% |
+
+**2. The fleet got more efficient.** At the same speed, daily fuel fell 7–16% from
+2018 to 2025 for most ship types (Black Sea Cargo −15%, Suezmax −16%); LNG carriers
+−39%, consistent with steam-turbine ships being replaced by modern engines.
+Container ships rose 2–5%. Profiles therefore use the most recent year, not an
+average of old years.
+
+**3. A hull-fouling "sawtooth" signal.** 2,951 ships with ≥6 years of data were followed
+by IMO number (speed and fleet-year effects removed). Years with a >~10% one-year
+improvement (likely dry-docking / hull cleaning) were treated as events and compared
+with 200 placebos in which each ship's years were shuffled.
+- Most large one-year jumps are noise: the placebo shows a similar spike.
+- But between events there is a **slow degradation of about 1–2.4% per year**
+  (mean before events +1.35%/yr, after +2.39%/yr; median +1.74% and +1.09%),
+  while the placebo gives ~0% — **p ≤ 0.005** against 200 shuffles.
+- This is the pattern expected from hull fouling: slow loss, sudden recovery at
+  cleaning, slow loss again. It is **consistent with fouling, not proof**: MRV has
+  no dry-dock dates, and engine wear or route changes can produce a similar pattern.
+  Per-ship-type results are noisy.
+- Consequence for Batimetrix: a future fouling module should be calibrated to roughly
+  **1–2.5% per year** of fleet-level degradation, not to steeper literature curves.
+
+Reproduce: `mrv_multi.py` (calibration per year) and `mrv_fouling.py` (event study).
+Source: EU MRV public emission reports 2018–2025, European Commission / EMSA THETIS-MRV.
+
+
 
 ## Data Sources
 
