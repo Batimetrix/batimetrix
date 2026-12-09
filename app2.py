@@ -5428,6 +5428,99 @@ def analyze():
         "co2_azalma":round(co2_reduction,1),
     })
 
+# SHIP_CARD_API (EU MRV 2018-2025)
+import csv as _sc_csv
+import gzip as _sc_gzip
+import os as _sc_os
+
+_SHIP_CARDS = None
+
+
+def _ship_cards():
+    """Load ship_cards.csv.gz once: {imo: [rows sorted by year]}."""
+    global _SHIP_CARDS
+    if _SHIP_CARDS is None:
+        data = {}
+        path = _sc_os.path.join(_sc_os.path.dirname(_sc_os.path.abspath(__file__)), "ship_cards.csv.gz")
+        if _sc_os.path.exists(path):
+            with _sc_gzip.open(path, "rt", encoding="utf-8") as f:
+                for r in _sc_csv.DictReader(f):
+                    for k in ("speed_kn", "fuel_day", "fuel_t", "size_t", "better_than", "trend_pct"):
+                        r[k] = float(r[k]) if r[k] not in ("", "nan") else None
+                    r["year"] = int(r["year"])
+                    r["peers_n"] = int(float(r["peers_n"]))
+                    data.setdefault(int(r["imo"]), []).append(r)
+            for v in data.values():
+                v.sort(key=lambda x: x["year"])
+        _SHIP_CARDS = data
+    return _SHIP_CARDS
+
+
+def _fouling_signal(rows):
+    """Possible-fouling hint from the ship's own trend (EU MRV fleet finding:
+    ~1-2.4 %/yr slow degradation between big one-year improvements)."""
+    pts = [(r["year"], r["trend_pct"]) for r in rows if r["trend_pct"] is not None]
+    if len(pts) < 5:
+        return {"status": "insufficient", "note": "En az 5 yil veri gerekli."}
+    since = pts[0][0]
+    for (y0, t0), (y1, t1) in zip(pts[:-1], pts[1:]):
+        if (100 + t1) / (100 + t0) - 1 <= -0.10:     # >~10% one-year improvement
+            since = y1
+    seg = [(y, t) for y, t in pts if y >= since]
+    if len(seg) < 5:
+        return {"status": "recent_improvement", "since_year": since,
+                "note": f"{since} yilinda belirgin iyilesme (olasi havuz/temizlik); egilim icin veri az."}
+    n = len(seg)
+    my = sum(y for y, _ in seg) / n
+    mt = sum(t for _, t in seg) / n
+    sxx = sum((y - my) ** 2 for y, _ in seg)
+    sxy = sum((y - my) * (t - mt) for y, t in seg)
+    stt = sum((t - mt) ** 2 for _, t in seg)
+    slope = sxy / sxx
+    r2 = (sxy * sxy) / (sxx * stt) if stt > 0 else 0.0
+    # thresholds tuned against shuffled-year placebos: ~1/3 of flags may still be chance
+    status = "possible_fouling" if (slope >= 2.0 and r2 >= 0.8 and seg[-1][1] > 5) else "no_clear_signal"
+    return {"status": status, "since_year": since, "slope_pct_per_year": round(slope, 1),
+            "r2": round(r2, 2),
+            "note": "Olasi isaret, teshis degil: MRV'de havuz tarihleri yok; rota ve makine de etkiler. "
+                    "Bu tur isaretlerin yaklasik ucte biri rastlantisal olabilir."}
+
+
+@app.route("/api/ship/<int:imo>")
+@limiter.limit("30 per minute")
+def api_ship_card(imo):
+    rows = _ship_cards().get(imo)
+    if not rows:
+        return jsonify({"error": "not_found",
+                        "note": "Bu IMO EU MRV 2018-2025 verisinde yok (yalnizca 5000 GT ustu, AB limanlarina ugrayan gemiler)."}), 404
+    last = rows[-1]
+    return jsonify({
+        "imo": imo, "name": last["name"], "type": last["type"],
+        "years": [{k: r[k] for k in ("year", "speed_kn", "fuel_day", "fuel_t", "size_t",
+                                      "peers_n", "better_than", "trend_pct")} for r in rows],
+        "latest": {"year": last["year"], "better_than": last["better_than"], "peers_n": last["peers_n"]},
+        "fouling": _fouling_signal(rows),
+        "source": "EU MRV public emission reports 2018-2025 (European Commission / EMSA THETIS-MRV), "
+                  "CC BY 4.0; derived by Batimetrix",
+    })
+
+
+@app.route("/api/ship_search")
+@limiter.limit("30 per minute")
+def api_ship_search():
+    q = (request.args.get("q") or "").strip().upper()
+    if len(q) < 3:
+        return jsonify({"results": []})
+    out = []
+    for imo, rows in _ship_cards().items():
+        if q in rows[-1]["name"].upper() or q == str(imo):
+            out.append({"imo": imo, "name": rows[-1]["name"], "type": rows[-1]["type"],
+                        "last_year": rows[-1]["year"]})
+            if len(out) >= 10:
+                break
+    return jsonify({"results": out})
+
+
 @app.route('/api/satellite_status')
 @limiter.limit("5 per minute")
 def satellite_status():
