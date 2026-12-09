@@ -3058,7 +3058,7 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
       <!-- SHIP_CARD_TAB -->
 <div id="ship_tab" style="display:none">
 <style>
-#ship_tab *{ box-sizing:border-box; }
+#ship_tab *{ box-sizing:border-box; } /* SK_FIX_1 */ #ship_tab{ position:relative; z-index:5; } #ship_tab .sk-search, #ship_tab .sk-picks, #ship_tab .sk-results{ position:relative; z-index:6; } #ship_tab input, #ship_tab button{ pointer-events:auto; user-select:text; -webkit-user-select:text; } #ship_tab .sk-picks{ margin-top:10px; font-size:13px; color:#6E6E73; } #ship_tab .sk-picks button{ margin:4px 6px 0 0; padding:6px 12px; border:1px solid #D2D2D7; border-radius:16px; background:#fff; color:#1D1D1F; font-size:13px; cursor:pointer; } #ship_tab .sk-picks button:hover{ background:#F5F5F7; }
 #ship_tab .sk-wrap{ max-width:980px; margin:0 auto; padding:8px 4px 24px; color:#1D1D1F; }
 #ship_tab h2{ font-size:22px; font-weight:700; margin:0 0 4px; }
 #ship_tab .sk-sub{ color:#6E6E73; font-size:13px; margin:0 0 16px; }
@@ -3102,6 +3102,7 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
   </div>
   <div id="sk_results" class="sk-results"></div>
   <div id="sk_msg" class="sk-msg"></div>
+  <div class="sk-picks" id="sk_picks">Examples: <button type="button" data-imo="8914312">MEHMET AGA</button><button type="button" data-imo="7360605">MOBY VINCENT</button><button type="button" data-imo="9200029">MEHMET UNLU</button></div>
 
   <div id="sk_card" class="sk-card">
     <div class="sk-name" id="sk_name"></div>
@@ -3225,6 +3226,11 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
     }).catch(function(){ msg.textContent = 'Ship card is not available right now.'; });
   }
 
+  ['keydown','keypress','keyup'].forEach(function(t){ q.addEventListener(t, function(e){ e.stopPropagation(); }); });
+  document.querySelector('#ship_tab .sk-search').addEventListener('click', function(e){ if(e.target !== q && e.target.id !== 'sk_go'){ q.focus(); } });
+  Array.prototype.forEach.call(document.querySelectorAll('#sk_picks button'), function(b){
+    b.addEventListener('click', function(){ q.value = b.textContent; res.style.display = 'none'; loadCard(b.getAttribute('data-imo')); });
+  });
   q.addEventListener('input', function(){ clearTimeout(timer); timer = setTimeout(search, 350); });
   q.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ clearTimeout(timer); search(); } });
   document.getElementById('sk_go').addEventListener('click', search);
