@@ -3237,6 +3237,79 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
 })();
 </script>
 </div>
+<script>/* SK_OPEN_1 */
+(function(){
+  var home = null;
+  function hiddenTop(n){
+    var top = null;
+    while(n && n !== document.body && n !== document.documentElement){
+      if(window.getComputedStyle(n).display === 'none'){ top = n; }
+      n = n.parentElement;
+    }
+    return top;
+  }
+  function place(){
+    var t = document.getElementById('ship_tab');
+    if(!t){ return; }
+    if(home){
+      if(!hiddenTop(home.parent)){
+        var nx = (home.next && home.next.parentNode === home.parent) ? home.next : null;
+        home.parent.insertBefore(t, nx);
+        home = null;
+      }
+      return;
+    }
+    var h = hiddenTop(t.parentElement);
+    if(h && h.parentNode){
+      home = { parent: t.parentElement, next: t.nextSibling };
+      h.parentNode.insertBefore(t, h);
+    }
+  }
+  function init(){
+    var orig = window.showTab;
+    if(typeof orig !== 'function' || orig.skOpen){ return; }
+    var wrapped = function(id, el){
+      var r = orig.apply(this, arguments);
+      if(id === 'ship_tab'){
+        place();
+        var t = document.getElementById('ship_tab');
+        if(t){
+          t.style.display = 'block';
+          try { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch(e){}
+        }
+      } else if(home){
+        place();
+      }
+      return r;
+    };
+    wrapped.skOpen = true;
+    window.showTab = wrapped;
+
+    var s = window.location.search || '';
+    var m = s.match(/[?&]imo=([0-9]{7})/);
+    if(m || /[?&]ship=1/.test(s)){
+      var sb = document.getElementById('sbnav_ship_tab');
+      if(typeof window.sbNav === 'function' && sb){ window.sbNav('ship_tab', sb); }
+      else { window.showTab('ship_tab', null); }
+      if(m){
+        var q = document.getElementById('sk_q');
+        var go = document.getElementById('sk_go');
+        if(q && go){ q.value = m[1]; go.click(); }
+      }
+    }
+
+    var meta = document.getElementById('sk_meta');
+    if(meta && window.MutationObserver && window.history && window.history.replaceState){
+      new MutationObserver(function(){
+        var mm = (meta.textContent || '').match(/IMO ([0-9]{7})/);
+        if(mm){ window.history.replaceState(null, '', window.location.pathname + '?imo=' + mm[1]); }
+      }).observe(meta, { childList: true, characterData: true, subtree: true });
+    }
+  }
+  if(document.readyState === 'complete'){ setTimeout(init, 0); }
+  else { window.addEventListener('load', function(){ setTimeout(init, 0); }); }
+})();
+</script>
 <div id="gap_tab" style="display:none">
 
         <!-- Header -->
