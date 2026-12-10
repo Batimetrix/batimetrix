@@ -3237,54 +3237,81 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
 })();
 </script>
 </div>
-<script>/* SK_OPEN_1 */
+<script>/* SK_OPEN_3 */
 (function(){
-  var home = null;
-  function hiddenTop(n){
-    var top = null;
-    while(n && n !== document.body && n !== document.documentElement){
-      if(window.getComputedStyle(n).display === 'none'){ top = n; }
-      n = n.parentElement;
+  var info = window.skInfo = { map: 'yok', anchor: 'yok', mode: 'bekliyor' };
+  var anchor = null, hidden = [];
+  function desc(e){ return e ? ('<' + e.tagName.toLowerCase() + '> id=' + (e.id || '-') + ' class=' + String(e.className || '-').slice(0, 50)) : 'yok'; }
+  function vis(e){ return !!(e && e.offsetParent !== null && e.offsetHeight > 0); }
+  function findMap(){
+    var c = document.querySelectorAll('.leaflet-container');
+    for(var i = 0; i < c.length; i++){ if(vis(c[i]) && c[i].offsetHeight > 120){ return c[i]; } }
+    var all = document.querySelectorAll('[id]');
+    for(var j = 0; j < all.length; j++){
+      var e = all[j];
+      if(e.id.toLowerCase().indexOf('map') >= 0 && e.id !== 'ship_tab' && vis(e) && e.offsetHeight > 150){ return e; }
     }
-    return top;
+    var cv = document.querySelectorAll('canvas');
+    for(var k = 0; k < cv.length; k++){ if(vis(cv[k]) && cv[k].offsetHeight > 200 && cv[k].id !== 'sk_chart'){ return cv[k]; } }
+    return null;
   }
-  function place(){
+  function isStop(p){
+    if(!p || p === document.body || p === document.documentElement){ return true; }
+    var cl = p.classList;
+    return !!(cl && (cl.contains('content') || cl.contains('main') || cl.contains('main-wrap')));
+  }
+  function pin(){
     var t = document.getElementById('ship_tab');
-    if(!t){ return; }
-    if(home){
-      if(!hiddenTop(home.parent)){
-        var nx = (home.next && home.next.parentNode === home.parent) ? home.next : null;
-        home.parent.insertBefore(t, nx);
-        home = null;
-      }
-      return;
-    }
-    var h = hiddenTop(t.parentElement);
-    if(h && h.parentNode){
-      home = { parent: t.parentElement, next: t.nextSibling };
-      h.parentNode.insertBefore(t, h);
-    }
+    var m = findMap();
+    if(!t || !m){ return false; }
+    var a = m;
+    while(a.parentElement && !isStop(a.parentElement)){ a = a.parentElement; }
+    if(a === t || a.contains(t)){ return false; }
+    a.parentNode.insertBefore(t, a.nextSibling);
+    anchor = a;
+    info.map = desc(m); info.anchor = desc(a); info.mode = 'harita alti';
+    t.style.display = 'block';
+    t.style.marginTop = '16px';
+    return true;
   }
-  function init(){
+  function isTabThing(c){
+    if(c.id && /_tab$/.test(c.id)){ return true; }
+    if(c.classList && c.classList.contains('tab')){ return true; }
+    return !!(c.querySelector && c.querySelector('.tab'));
+  }
+  function focusOn(t){
+    var par = t.parentElement;
+    if(!par){ return; }
+    Array.prototype.forEach.call(par.children, function(c){
+      if(c === t || c.tagName === 'SCRIPT' || c.tagName === 'STYLE' || isTabThing(c)){ return; }
+      if(window.getComputedStyle(c).display === 'none'){ return; }
+      hidden.push([c, c.style.display]);
+      c.style.display = 'none';
+    });
+  }
+  function unfocus(){ hidden.forEach(function(p){ p[0].style.display = p[1]; }); hidden = []; }
+  function wrap(){
     var orig = window.showTab;
     if(typeof orig !== 'function' || orig.skOpen){ return; }
     var wrapped = function(id, el){
       var r = orig.apply(this, arguments);
-      if(id === 'ship_tab'){
-        place();
-        var t = document.getElementById('ship_tab');
-        if(t){
-          t.style.display = 'block';
-          try { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch(e){}
-        }
-      } else if(home){
-        place();
+      var t = document.getElementById('ship_tab');
+      if(!t){ return r; }
+      if(anchor){
+        t.style.display = (id === 'ship_tab' || vis(anchor)) ? 'block' : 'none';
+        if(id === 'ship_tab'){ try { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch(e){} }
+      } else if(id === 'ship_tab'){
+        unfocus(); focusOn(t); t.style.display = 'block';
+        try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch(e){ window.scrollTo(0, 0); }
+      } else {
+        unfocus();
       }
       return r;
     };
     wrapped.skOpen = true;
     window.showTab = wrapped;
-
+  }
+  function links(){
     var s = window.location.search || '';
     var m = s.match(/[?&]imo=([0-9]{7})/);
     if(m || /[?&]ship=1/.test(s)){
@@ -3292,12 +3319,10 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
       if(typeof window.sbNav === 'function' && sb){ window.sbNav('ship_tab', sb); }
       else { window.showTab('ship_tab', null); }
       if(m){
-        var q = document.getElementById('sk_q');
-        var go = document.getElementById('sk_go');
+        var q = document.getElementById('sk_q'), go = document.getElementById('sk_go');
         if(q && go){ q.value = m[1]; go.click(); }
       }
     }
-
     var meta = document.getElementById('sk_meta');
     if(meta && window.MutationObserver && window.history && window.history.replaceState){
       new MutationObserver(function(){
@@ -3305,6 +3330,19 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
         if(mm){ window.history.replaceState(null, '', window.location.pathname + '?imo=' + mm[1]); }
       }).observe(meta, { childList: true, characterData: true, subtree: true });
     }
+  }
+  function init(){
+    wrap();
+    var tries = 0;
+    (function attempt(){
+      if(pin() || tries >= 12){
+        if(!anchor){ info.mode = 'harita bulunamadi, en ustte acilir'; }
+        links();
+        return;
+      }
+      tries += 1;
+      setTimeout(attempt, 500);
+    })();
   }
   if(document.readyState === 'complete'){ setTimeout(init, 0); }
   else { window.addEventListener('load', function(){ setTimeout(init, 0); }); }
