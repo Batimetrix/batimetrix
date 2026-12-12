@@ -3094,146 +3094,217 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
 #ship_tab .sk-src{ margin-top:12px; font-size:12px; color:#86868B; }
 </style>
 <div class="sk-wrap">
-  <h2>&#128199; Ship Card</h2>
-  <p class="sk-sub">Verified fuel history of any ship over 5,000 GT that called EU/EEA ports, 2018&ndash;2025 (EU MRV). No hardware, no data upload.</p>
+  <h2>&#128199; <span data-sk="title">Ship Card</span></h2>
+  <p class="sk-sub" data-sk="sub"></p>
   <div class="sk-search">
-    <input id="sk_q" type="text" placeholder="Ship name or IMO number, e.g. MEHMET AGA or 8914312" autocomplete="off">
-    <button id="sk_go" type="button">Search</button>
+    <input id="sk_q" type="text" autocomplete="off">
+    <button id="sk_go" type="button" data-sk="search">Search</button>
   </div>
   <div id="sk_results" class="sk-results"></div>
   <div id="sk_msg" class="sk-msg"></div>
-  <div class="sk-picks" id="sk_picks">Examples: <button type="button" data-imo="8914312">MEHMET AGA</button><button type="button" data-imo="7360605">MOBY VINCENT</button><button type="button" data-imo="9200029">MEHMET UNLU</button></div>
+  <div class="sk-picks" id="sk_picks"><span data-sk="examples">Examples:</span> <button type="button" data-imo="8914312">MEHMET AGA</button><button type="button" data-imo="7360605">MOBY VINCENT</button><button type="button" data-imo="9200029">MEHMET UNLU</button></div>
 
   <div id="sk_card" class="sk-card">
     <div class="sk-name" id="sk_name"></div>
     <div class="sk-meta" id="sk_meta"></div>
     <div class="sk-grid">
       <div class="sk-box">
-        <div class="sk-lbl">Fleet ranking</div>
+        <div class="sk-lbl" data-sk="l_rank">Fleet ranking</div>
         <div class="sk-val" id="sk_rank">&ndash;</div>
         <div class="sk-small" id="sk_rank_txt"></div>
         <div class="sk-bar"><div id="sk_rank_bar"></div></div>
       </div>
       <div class="sk-box">
-        <div class="sk-lbl">Latest year</div>
+        <div class="sk-lbl" data-sk="l_last">Latest year</div>
         <div class="sk-val" id="sk_last">&ndash;</div>
         <div class="sk-small" id="sk_last_txt"></div>
       </div>
       <div class="sk-box">
-        <div class="sk-lbl">Hull condition signal</div>
+        <div class="sk-lbl" data-sk="l_hull">Hull condition signal</div>
         <div class="sk-val" id="sk_hull" style="font-size:19px">&ndash;</div>
         <div class="sk-small" id="sk_hull_txt"></div>
       </div>
     </div>
     <div class="sk-chartbox">
-      <div class="sk-lbl">Speed-normalised fuel vs this ship's own average (lower is better)</div>
+      <div class="sk-lbl" data-sk="chart_lbl"></div>
       <canvas id="sk_chart" height="110"></canvas>
     </div>
     <table>
-      <thead><tr><th>Year</th><th>Speed (kn)</th><th>Fuel (t/sea-day)</th><th>Total fuel (t)</th><th>More efficient than</th></tr></thead>
+      <thead><tr><th data-sk="th_year">Year</th><th data-sk="th_speed">Speed</th><th data-sk="th_fuel">Fuel</th><th data-sk="th_total">Total</th><th data-sk="th_better">Better than</th></tr></thead>
       <tbody id="sk_tbody"></tbody>
     </table>
-    <div class="sk-small" style="margin-top:8px">Hull signal is indicative, not a diagnosis: MRV has no dry-dock dates, and routes, loading and engines matter too. About 1 in 3 such signals may be chance.</div>
-    <div class="sk-cta">This card is built from annual totals. <b>Share voyage-level fuel data</b> and Batimetrix can separate the effect of currents and hull fouling voyage by voyage. <a href="https://github.com/Batimetrix/batimetrix" target="_blank" rel="noopener">Contact us &rarr;</a></div>
-    <div class="sk-src">Source: EU MRV public emission reports 2018&ndash;2025, European Commission / EMSA THETIS-MRV (CC BY 4.0). Derived and aggregated by Batimetrix.</div>
+    <div class="sk-small" style="margin-top:8px" data-sk="hull_note"></div>
+    <div class="sk-cta"><span data-sk="cta_a"></span><b data-sk="cta_b"></b><span data-sk="cta_c"></span><a href="https://github.com/Batimetrix/batimetrix" target="_blank" rel="noopener" data-sk="contact"></a></div>
+    <div class="sk-src" data-sk="src"></div>
   </div>
 </div>
-<script>
+<script>/* SK_I18N_1 */
 (function(){
+  var SK_T = {"en": {"tab": "Ship Card", "sb_section": "Fleet Data", "title": "Ship Card", "sub": "Verified fuel history of any ship over 5,000 GT that called EU/EEA ports, 2018–2025 (EU MRV). No hardware, no data upload.", "ph": "Ship name or IMO number, e.g. MEHMET AGA or 8914312", "search": "Search", "examples": "Examples:", "l_rank": "Fleet ranking", "l_last": "Latest year", "l_hull": "Hull condition signal", "chart_lbl": "Speed-normalised fuel vs this ship's own average (lower is better)", "th_year": "Year", "th_speed": "Speed (kn)", "th_fuel": "Fuel (t/sea-day)", "th_total": "Total fuel (t)", "th_better": "More efficient than", "hull_note": "Hull signal is indicative, not a diagnosis: MRV has no dry-dock dates, and routes, loading and engines matter too. About 1 in 3 such signals may be chance.", "cta_a": "This card is built from annual totals. ", "cta_b": "Share voyage-level fuel data", "cta_c": " and Batimetrix can separate the effect of currents and hull fouling voyage by voyage. ", "contact": "Contact us →", "src": "Source: EU MRV public emission reports 2018–2025, European Commission / EMSA THETIS-MRV (CC BY 4.0). Derived and aggregated by Batimetrix.", "no_ship": "No ship found. Only ships over 5,000 GT that called EU/EEA ports are in EU MRV.", "res_meta": "IMO $1 · $2 · last report $3", "search_na": "Search is not available right now.", "loading": "Loading...", "not_in": "IMO $1 is not in EU MRV 2018-2025 (only ships over 5,000 GT calling EU/EEA ports).", "meta": "$1 · IMO $2 · $3 reporting years", "top": "Top $1%", "rank_na": "Not enough similar ships to compare.", "rank_txt": "More efficient than $1% of $2 similar ships ($3, speed-normalised).", "t_day": "$1 t/day", "last_txt": "at $1 kn average speed at sea, $2.", "h_foul": "Possible fouling", "h_foul_txt": "Efficiency worsening about $1% per year since $2 (R² $3). Consider a hull and propeller inspection.", "h_impr": "Recent improvement", "h_impr_txt": "Clear one-year improvement in $1 (possible dry-dock or hull cleaning). Too few years since then for a trend.", "h_none": "No clear signal", "h_none_txt": "No steady efficiency loss since $1.", "h_ins": "Not enough data", "h_ins_txt": "At least 5 reporting years are needed.", "better_of": "$1% of $2", "chart_ds": "vs own average (%)", "card_na": "Ship card is not available right now."}, "tr": {"tab": "Gemi Karnesi", "sb_section": "Filo Verisi", "title": "Gemi Karnesi", "sub": "AB/AEA limanlarına uğrayan 5.000 GT üzeri her geminin doğrulanmış yakıt geçmişi, 2018–2025 (EU MRV). Donanım yok, veri yükleme yok.", "ph": "Gemi adı veya IMO numarası, örn. MEHMET AGA veya 8914312", "search": "Ara", "examples": "Örnekler:", "l_rank": "Filo sıralaması", "l_last": "Son yıl", "l_hull": "Karina durumu sinyali", "chart_lbl": "Hıza göre normalize yakıt, geminin kendi ortalamasına göre (düşük olan daha iyi)", "th_year": "Yıl", "th_speed": "Hız (kn)", "th_fuel": "Yakıt (t/deniz günü)", "th_total": "Toplam yakıt (t)", "th_better": "Daha verimli olduğu", "hull_note": "Karina sinyali bir gösterge, teşhis değil: MRV'de havuzlama tarihleri yok; rota, yükleme ve makine de etkili. Bu tür sinyallerin yaklaşık 3'te 1'i tesadüf olabilir.", "cta_a": "Bu karne yıllık toplamlardan oluşturuldu. ", "cta_b": "Sefer bazında yakıt verisini paylaşın", "cta_c": ", Batimetrix akıntı ve karina kirlenmesinin etkisini sefer sefer ayırsın. ", "contact": "Bize ulaşın →", "src": "Kaynak: EU MRV kamuya açık emisyon raporları 2018–2025, Avrupa Komisyonu / EMSA THETIS-MRV (CC BY 4.0). Batimetrix tarafından türetilmiş ve toplulaştırılmıştır.", "no_ship": "Gemi bulunamadı. EU MRV'de yalnızca AB/AEA limanlarına uğrayan 5.000 GT üzeri gemiler var.", "res_meta": "IMO $1 · $2 · son rapor $3", "search_na": "Arama şu anda kullanılamıyor.", "loading": "Yükleniyor...", "not_in": "IMO $1, EU MRV 2018-2025 verisinde yok (yalnızca AB/AEA limanlarına uğrayan 5.000 GT üzeri gemiler).", "meta": "$1 · IMO $2 · $3 raporlama yılı", "top": "En iyi %$1", "rank_na": "Karşılaştırma için yeterli benzer gemi yok.", "rank_txt": "$2 benzer gemiyle karşılaştırıldı: onların %$1 kadarından daha verimli ($3, hıza göre normalize).", "t_day": "$1 t/gün", "last_txt": "denizde ortalama $1 kn hızda, $2.", "h_foul": "Olası kirlenme", "h_foul_txt": "$2 yılından bu yana verimlilik yılda yaklaşık %$1 kötüleşiyor (R² $3). Karina ve pervane kontrolü düşünülebilir.", "h_impr": "Yakın zamanda iyileşme", "h_impr_txt": "$1 yılında belirgin bir yıllık iyileşme var (olası havuzlama veya karina temizliği). O tarihten bu yana eğilim için yeterli yıl yok.", "h_none": "Belirgin sinyal yok", "h_none_txt": "$1 yılından bu yana sürekli bir verim kaybı yok.", "h_ins": "Yeterli veri yok", "h_ins_txt": "En az 5 raporlama yılı gerekli.", "better_of": "%$1 / $2 gemi", "chart_ds": "kendi ortalamasına göre (%)", "card_na": "Gemi karnesi şu anda kullanılamıyor."}, "el": {"tab": "Κάρτα Πλοίου", "sb_section": "Δεδομένα Στόλου", "title": "Κάρτα Πλοίου", "sub": "Επαληθευμένο ιστορικό καυσίμου κάθε πλοίου άνω των 5.000 GT που προσέγγισε λιμάνια ΕΕ/ΕΟΧ, 2018–2025 (EU MRV). Χωρίς εξοπλισμό, χωρίς ανέβασμα δεδομένων.", "ph": "Όνομα πλοίου ή αριθμός IMO, π.χ. MEHMET AGA ή 8914312", "search": "Αναζήτηση", "examples": "Παραδείγματα:", "l_rank": "Κατάταξη στον στόλο", "l_last": "Τελευταίο έτος", "l_hull": "Ένδειξη κατάστασης γάστρας", "chart_lbl": "Καύσιμο κανονικοποιημένο ως προς την ταχύτητα, σε σχέση με τον μέσο όρο του πλοίου (χαμηλότερα είναι καλύτερα)", "th_year": "Έτος", "th_speed": "Ταχύτητα (kn)", "th_fuel": "Καύσιμο (t/ημέρα στη θάλασσα)", "th_total": "Συνολικό καύσιμο (t)", "th_better": "Πιο αποδοτικό από", "hull_note": "Η ένδειξη γάστρας είναι ενδεικτική, όχι διάγνωση: το MRV δεν έχει ημερομηνίες δεξαμενισμού, και οι διαδρομές, η φόρτωση και οι μηχανές παίζουν επίσης ρόλο. Περίπου 1 στις 3 τέτοιες ενδείξεις μπορεί να είναι τυχαία.", "cta_a": "Αυτή η κάρτα βασίζεται σε ετήσια σύνολα. ", "cta_b": "Μοιραστείτε δεδομένα καυσίμου ανά ταξίδι", "cta_c": " και η Batimetrix μπορεί να διαχωρίσει την επίδραση των ρευμάτων και της ρύπανσης γάστρας ταξίδι προς ταξίδι. ", "contact": "Επικοινωνία →", "src": "Πηγή: δημόσιες αναφορές εκπομπών EU MRV 2018–2025, Ευρωπαϊκή Επιτροπή / EMSA THETIS-MRV (CC BY 4.0). Παράγωγα και συγκεντρωτικά δεδομένα από την Batimetrix.", "no_ship": "Δεν βρέθηκε πλοίο. Στο EU MRV υπάρχουν μόνο πλοία άνω των 5.000 GT που προσέγγισαν λιμάνια ΕΕ/ΕΟΧ.", "res_meta": "IMO $1 · $2 · τελευταία αναφορά $3", "search_na": "Η αναζήτηση δεν είναι διαθέσιμη αυτή τη στιγμή.", "loading": "Φόρτωση...", "not_in": "Το IMO $1 δεν υπάρχει στο EU MRV 2018-2025 (μόνο πλοία άνω των 5.000 GT που προσεγγίζουν λιμάνια ΕΕ/ΕΟΧ).", "meta": "$1 · IMO $2 · $3 έτη αναφοράς", "top": "Κορυφαίο $1%", "rank_na": "Δεν υπάρχουν αρκετά παρόμοια πλοία για σύγκριση.", "rank_txt": "Πιο αποδοτικό από το $1% των $2 παρόμοιων πλοίων ($3, κανονικοποίηση ως προς την ταχύτητα).", "t_day": "$1 t/ημέρα", "last_txt": "με μέση ταχύτητα $1 kn στη θάλασσα, $2.", "h_foul": "Πιθανή ρύπανση", "h_foul_txt": "Η αποδοτικότητα χειροτερεύει περίπου $1% τον χρόνο από το $2 (R² $3). Εξετάστε επιθεώρηση γάστρας και έλικας.", "h_impr": "Πρόσφατη βελτίωση", "h_impr_txt": "Σαφής βελτίωση μέσα σε ένα έτος το $1 (πιθανός δεξαμενισμός ή καθαρισμός γάστρας). Πολύ λίγα έτη από τότε για τάση.", "h_none": "Καμία σαφής ένδειξη", "h_none_txt": "Καμία σταθερή απώλεια αποδοτικότητας από το $1.", "h_ins": "Ανεπαρκή δεδομένα", "h_ins_txt": "Χρειάζονται τουλάχιστον 5 έτη αναφοράς.", "better_of": "$1% από $2", "chart_ds": "έναντι του μέσου όρου (%)", "card_na": "Η κάρτα πλοίου δεν είναι διαθέσιμη αυτή τη στιγμή."}, "zh": {"tab": "船舶档案", "sb_section": "船队数据", "title": "船舶档案", "sub": "2018–2025 年所有停靠欧盟/欧洲经济区港口、5,000 总吨以上船舶的经核实燃油记录（EU MRV）。无需硬件，无需上传数据。", "ph": "船名或 IMO 编号，例如 MEHMET AGA 或 8914312", "search": "搜索", "examples": "示例：", "l_rank": "船队排名", "l_last": "最近年份", "l_hull": "船体状况信号", "chart_lbl": "按航速归一化的燃油消耗，相对本船自身平均值（越低越好）", "th_year": "年份", "th_speed": "航速（节）", "th_fuel": "燃油（吨/航行日）", "th_total": "总燃油（吨）", "th_better": "效率高于", "hull_note": "船体信号仅供参考，并非诊断：MRV 没有坞修日期，航线、装载和主机也有影响。此类信号中约三分之一可能是偶然。", "cta_a": "本档案基于年度汇总数据。", "cta_b": "分享航次级燃油数据", "cta_c": "，Batimetrix 即可逐航次区分洋流与船体污底的影响。", "contact": "联系我们 →", "src": "来源：EU MRV 公开排放报告 2018–2025，欧盟委员会 / EMSA THETIS-MRV（CC BY 4.0）。由 Batimetrix 推导和汇总。", "no_ship": "未找到船舶。EU MRV 只收录停靠欧盟/欧洲经济区港口、5,000 总吨以上的船舶。", "res_meta": "IMO $1 · $2 · 最近报告 $3", "search_na": "搜索暂时不可用。", "loading": "加载中...", "not_in": "IMO $1 不在 EU MRV 2018-2025 中（仅收录停靠欧盟/欧洲经济区港口、5,000 总吨以上的船舶）。", "meta": "$1 · IMO $2 · $3 个报告年度", "top": "前 $1%", "rank_na": "可比较的同类船舶不足。", "rank_txt": "效率高于 $2 艘同类船舶中的 $1%（$3 年，按航速归一化）。", "t_day": "$1 吨/天", "last_txt": "海上平均航速 $1 节，$2 年。", "h_foul": "可能污底", "h_foul_txt": "自 $2 年以来效率每年下降约 $1%（R² $3）。建议检查船体和螺旋桨。", "h_impr": "近期改善", "h_impr_txt": "$1 年出现明显的一年期改善（可能是坞修或船体清洁）。此后年数太少，无法判断趋势。", "h_none": "无明显信号", "h_none_txt": "自 $1 年以来没有持续的效率下降。", "h_ins": "数据不足", "h_ins_txt": "至少需要 5 个报告年度。", "better_of": "$2 艘中的 $1%", "chart_ds": "相对自身平均值（%）", "card_na": "船舶档案暂时不可用。"}, "ru": {"tab": "Карточка судна", "sb_section": "Данные флота", "title": "Карточка судна", "sub": "Проверенная история расхода топлива любого судна свыше 5000 GT, заходившего в порты ЕС/ЕЭЗ, 2018–2025 (EU MRV). Без оборудования и без загрузки данных.", "ph": "Название судна или номер IMO, например MEHMET AGA или 8914312", "search": "Поиск", "examples": "Примеры:", "l_rank": "Рейтинг во флоте", "l_last": "Последний год", "l_hull": "Сигнал состояния корпуса", "chart_lbl": "Расход топлива с поправкой на скорость относительно собственного среднего судна (чем ниже, тем лучше)", "th_year": "Год", "th_speed": "Скорость (уз)", "th_fuel": "Топливо (т/ходовые сутки)", "th_total": "Всего топлива (т)", "th_better": "Эффективнее, чем", "hull_note": "Сигнал корпуса — ориентир, а не диагноз: в MRV нет дат докования, а ещё влияют маршруты, загрузка и двигатели. Примерно 1 из 3 таких сигналов может быть случайным.", "cta_a": "Карточка построена по годовым итогам. ", "cta_b": "Поделитесь данными о топливе по рейсам", "cta_c": ", и Batimetrix разделит влияние течений и обрастания корпуса для каждого рейса. ", "contact": "Связаться с нами →", "src": "Источник: публичные отчёты о выбросах EU MRV 2018–2025, Европейская комиссия / EMSA THETIS-MRV (CC BY 4.0). Производные и агрегированные данные Batimetrix.", "no_ship": "Судно не найдено. В EU MRV есть только суда свыше 5000 GT, заходившие в порты ЕС/ЕЭЗ.", "res_meta": "IMO $1 · $2 · последний отчёт $3", "search_na": "Поиск сейчас недоступен.", "loading": "Загрузка...", "not_in": "IMO $1 нет в EU MRV 2018-2025 (только суда свыше 5000 GT, заходящие в порты ЕС/ЕЭЗ).", "meta": "$1 · IMO $2 · лет отчётности: $3", "top": "Топ $1%", "rank_na": "Недостаточно похожих судов для сравнения.", "rank_txt": "Эффективнее, чем $1% из $2 похожих судов ($3, с поправкой на скорость).", "t_day": "$1 т/сут", "last_txt": "при средней скорости $1 уз в море, $2.", "h_foul": "Возможное обрастание", "h_foul_txt": "Эффективность ухудшается примерно на $1% в год с $2 (R² $3). Рекомендуется осмотр корпуса и винта.", "h_impr": "Недавнее улучшение", "h_impr_txt": "Заметное улучшение за один год в $1 (возможно докование или очистка корпуса). С тех пор прошло слишком мало лет для оценки тенденции.", "h_none": "Явного сигнала нет", "h_none_txt": "Устойчивой потери эффективности с $1 нет.", "h_ins": "Недостаточно данных", "h_ins_txt": "Нужно не менее 5 лет отчётности.", "better_of": "$1% из $2", "chart_ds": "к собственному среднему (%)", "card_na": "Карточка судна сейчас недоступна."}, "es": {"tab": "Ficha del buque", "sb_section": "Datos de flota", "title": "Ficha del buque", "sub": "Historial verificado de combustible de cualquier buque de más de 5.000 GT que hizo escala en puertos de la UE/EEE, 2018–2025 (EU MRV). Sin hardware ni carga de datos.", "ph": "Nombre del buque o número IMO, p. ej. MEHMET AGA o 8914312", "search": "Buscar", "examples": "Ejemplos:", "l_rank": "Posición en la flota", "l_last": "Último año", "l_hull": "Señal de estado del casco", "chart_lbl": "Combustible normalizado por velocidad frente a la media propia del buque (más bajo es mejor)", "th_year": "Año", "th_speed": "Velocidad (nudos)", "th_fuel": "Combustible (t/día de mar)", "th_total": "Combustible total (t)", "th_better": "Más eficiente que", "hull_note": "La señal del casco es orientativa, no un diagnóstico: MRV no tiene fechas de dique seco, y también influyen las rutas, la carga y los motores. Aproximadamente 1 de cada 3 señales así puede deberse al azar.", "cta_a": "Esta ficha se basa en totales anuales. ", "cta_b": "Comparta datos de combustible por viaje", "cta_c": " y Batimetrix podrá separar el efecto de las corrientes y del ensuciamiento del casco viaje a viaje. ", "contact": "Contáctenos →", "src": "Fuente: informes públicos de emisiones EU MRV 2018–2025, Comisión Europea / EMSA THETIS-MRV (CC BY 4.0). Datos derivados y agregados por Batimetrix.", "no_ship": "No se encontró ningún buque. En EU MRV solo figuran buques de más de 5.000 GT que hicieron escala en puertos de la UE/EEE.", "res_meta": "IMO $1 · $2 · último informe $3", "search_na": "La búsqueda no está disponible en este momento.", "loading": "Cargando...", "not_in": "El IMO $1 no está en EU MRV 2018-2025 (solo buques de más de 5.000 GT que hacen escala en puertos de la UE/EEE).", "meta": "$1 · IMO $2 · $3 años con informe", "top": "Top $1%", "rank_na": "No hay suficientes buques similares para comparar.", "rank_txt": "Más eficiente que el $1% de $2 buques similares ($3, normalizado por velocidad).", "t_day": "$1 t/día", "last_txt": "a $1 nudos de velocidad media en el mar, $2.", "h_foul": "Posible ensuciamiento", "h_foul_txt": "La eficiencia empeora alrededor de un $1% al año desde $2 (R² $3). Conviene inspeccionar el casco y la hélice.", "h_impr": "Mejora reciente", "h_impr_txt": "Mejora clara en un año en $1 (posible dique seco o limpieza del casco). Han pasado pocos años desde entonces para ver una tendencia.", "h_none": "Sin señal clara", "h_none_txt": "Sin pérdida continua de eficiencia desde $1.", "h_ins": "Datos insuficientes", "h_ins_txt": "Se necesitan al menos 5 años con informe.", "better_of": "$1% de $2", "chart_ds": "frente a su media (%)", "card_na": "La ficha del buque no está disponible en este momento."}, "fr": {"tab": "Fiche navire", "sb_section": "Données de flotte", "title": "Fiche navire", "sub": "Historique de carburant vérifié de tout navire de plus de 5 000 GT ayant fait escale dans un port UE/EEE, 2018–2025 (EU MRV). Sans matériel, sans envoi de données.", "ph": "Nom du navire ou numéro IMO, p. ex. MEHMET AGA ou 8914312", "search": "Rechercher", "examples": "Exemples :", "l_rank": "Classement dans la flotte", "l_last": "Dernière année", "l_hull": "Signal d’état de la coque", "chart_lbl": "Carburant normalisé par la vitesse par rapport à la moyenne propre du navire (plus bas = mieux)", "th_year": "Année", "th_speed": "Vitesse (nœuds)", "th_fuel": "Carburant (t/jour de mer)", "th_total": "Carburant total (t)", "th_better": "Plus efficace que", "hull_note": "Le signal de coque est indicatif, pas un diagnostic : MRV ne contient pas de dates de cale sèche, et les routes, le chargement et les moteurs jouent aussi. Environ 1 signal sur 3 de ce type peut être dû au hasard.", "cta_a": "Cette fiche repose sur des totaux annuels. ", "cta_b": "Partagez vos données de carburant par voyage", "cta_c": " et Batimetrix pourra séparer l’effet des courants et de l’encrassement de la coque, voyage par voyage. ", "contact": "Nous contacter →", "src": "Source : rapports publics d’émissions EU MRV 2018–2025, Commission européenne / EMSA THETIS-MRV (CC BY 4.0). Données dérivées et agrégées par Batimetrix.", "no_ship": "Aucun navire trouvé. EU MRV ne couvre que les navires de plus de 5 000 GT ayant fait escale dans un port UE/EEE.", "res_meta": "IMO $1 · $2 · dernier rapport $3", "search_na": "La recherche n’est pas disponible pour le moment.", "loading": "Chargement...", "not_in": "L’IMO $1 ne figure pas dans EU MRV 2018-2025 (uniquement les navires de plus de 5 000 GT faisant escale dans un port UE/EEE).", "meta": "$1 · IMO $2 · $3 années de déclaration", "top": "Top $1 %", "rank_na": "Pas assez de navires similaires pour comparer.", "rank_txt": "Plus efficace que $1 % des $2 navires similaires ($3, normalisé par la vitesse).", "t_day": "$1 t/jour", "last_txt": "à $1 nœuds de vitesse moyenne en mer, $2.", "h_foul": "Encrassement possible", "h_foul_txt": "L’efficacité se dégrade d’environ $1 % par an depuis $2 (R² $3). Envisagez une inspection de la coque et de l’hélice.", "h_impr": "Amélioration récente", "h_impr_txt": "Nette amélioration sur un an en $1 (cale sèche ou nettoyage de coque possible). Trop peu d’années depuis pour dégager une tendance.", "h_none": "Pas de signal clair", "h_none_txt": "Pas de perte d’efficacité continue depuis $1.", "h_ins": "Données insuffisantes", "h_ins_txt": "Au moins 5 années de déclaration sont nécessaires.", "better_of": "$1 % de $2", "chart_ds": "par rapport à sa moyenne (%)", "card_na": "La fiche navire n’est pas disponible pour le moment."}};
+  var SK_TYPES = {"bulk carrier": {"tr": "Dökme yük gemisi", "el": "Φορτηγό χύδην φορτίου", "zh": "散货船", "ru": "Балкер", "es": "Granelero", "fr": "Vraquier"}, "oil tanker": {"tr": "Petrol tankeri", "el": "Δεξαμενόπλοιο πετρελαίου", "zh": "油轮", "ru": "Нефтяной танкер", "es": "Petrolero", "fr": "Pétrolier"}, "chemical tanker": {"tr": "Kimyasal tankeri", "el": "Δεξαμενόπλοιο χημικών", "zh": "化学品船", "ru": "Химический танкер", "es": "Quimiquero", "fr": "Chimiquier"}, "container ship": {"tr": "Konteyner gemisi", "el": "Πλοίο εμπορευματοκιβωτίων", "zh": "集装箱船", "ru": "Контейнеровоз", "es": "Portacontenedores", "fr": "Porte-conteneurs"}, "general cargo ship": {"tr": "Genel kargo gemisi", "el": "Πλοίο γενικού φορτίου", "zh": "杂货船", "ru": "Судно для генеральных грузов", "es": "Buque de carga general", "fr": "Cargo de marchandises diverses"}, "ro-ro ship": {"tr": "Ro-ro gemisi", "el": "Πλοίο ro-ro", "zh": "滚装船", "ru": "Ро-ро судно", "es": "Buque ro-ro", "fr": "Navire roulier"}, "ro-pax ship": {"tr": "Ro-pax gemisi", "el": "Πλοίο ro-pax", "zh": "客滚船", "ru": "Ро-пакс", "es": "Buque ro-pax", "fr": "Navire ro-pax"}, "passenger ship": {"tr": "Yolcu gemisi", "el": "Επιβατηγό πλοίο", "zh": "客船", "ru": "Пассажирское судно", "es": "Buque de pasaje", "fr": "Navire à passagers"}, "passenger ship (cruise passenger ship)": {"tr": "Yolcu gemisi (kruvaziyer)", "el": "Επιβατηγό πλοίο (κρουαζιερόπλοιο)", "zh": "客船（邮轮）", "ru": "Пассажирское судно (круизное)", "es": "Buque de pasaje (crucero)", "fr": "Navire à passagers (croisière)"}, "lng carrier": {"tr": "LNG tankeri", "el": "Πλοίο μεταφοράς LNG", "zh": "LNG 运输船", "ru": "Газовоз СПГ", "es": "Metanero (LNG)", "fr": "Méthanier"}, "gas carrier": {"tr": "Gaz tankeri", "el": "Πλοίο μεταφοράς αερίου", "zh": "液化气船", "ru": "Газовоз", "es": "Gasero", "fr": "Transporteur de gaz"}, "refrigerated cargo carrier": {"tr": "Frigorifik kargo gemisi", "el": "Ψυγειοφόρο πλοίο", "zh": "冷藏船", "ru": "Рефрижераторное судно", "es": "Buque frigorífico", "fr": "Navire frigorifique"}, "vehicle carrier": {"tr": "Araç taşıyıcı", "el": "Οχηματαγωγό πλοίο", "zh": "汽车运输船", "ru": "Автомобилевоз", "es": "Buque portavehículos", "fr": "Transporteur de véhicules"}, "combination carrier": {"tr": "Kombine taşıyıcı", "el": "Πλοίο συνδυασμένων φορτίων", "zh": "兼用船", "ru": "Комбинированное судно", "es": "Buque combinado", "fr": "Transporteur mixte"}, "container/ro-ro cargo ship": {"tr": "Konteyner/ro-ro kargo gemisi", "el": "Πλοίο εμπορευματοκιβωτίων/ro-ro", "zh": "集装箱/滚装货船", "ru": "Контейнерное/ро-ро судно", "es": "Portacontenedores/ro-ro", "fr": "Porte-conteneurs/roulier"}, "other ship types": {"tr": "Diğer gemi tipleri", "el": "Άλλοι τύποι πλοίων", "zh": "其他船型", "ru": "Другие типы судов", "es": "Otros tipos de buque", "fr": "Autres types de navires"}};
+  var SK_LOC = {"en": "en-US", "tr": "tr-TR", "el": "el-GR", "zh": "zh-CN", "ru": "ru-RU", "es": "es-ES", "fr": "fr-FR"};
+  var W = document.getElementById('ship_tab');
   var q = document.getElementById('sk_q');
   var res = document.getElementById('sk_results');
-  var msg = document.getElementById('sk_msg');
-  var timer = null, chart = null;
+  var msgEl = document.getElementById('sk_msg');
+  var timer = null, chart = null, cur = 'en', lastCard = null, lastList = null, lastMsg = null;
 
+  function g(id){ return document.getElementById(id); }
+  function siteLang(){
+    var s = g('lang_sel');
+    var l = (s && s.value) ? s.value : (document.documentElement.getAttribute('lang') || 'en');
+    l = String(l).slice(0, 2).toLowerCase();
+    return SK_T[l] ? l : 'en';
+  }
+  function t(k, a){
+    var s = (SK_T[cur] && SK_T[cur][k]) || SK_T.en[k] || k;
+    (a || []).forEach(function(v, i){ s = s.split('$' + (i + 1)).join(String(v)); });
+    return s;
+  }
   function el(tag, txt, cls){ var e = document.createElement(tag); if(txt !== undefined && txt !== null) e.textContent = txt; if(cls) e.className = cls; return e; }
-  function fmt(v, d){ return (v === null || v === undefined) ? '-' : Number(v).toFixed(d); }
+  function num(v, d){ return (v === null || v === undefined) ? '-' : Number(v).toLocaleString(SK_LOC[cur] || 'en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  function typeName(s){ var m = SK_TYPES[String(s || '').toLowerCase()]; return (m && m[cur]) ? m[cur] : s; }
+  function say(k, a){ lastMsg = k ? [k, a || []] : null; msgEl.textContent = k ? t(k, a) : ''; }
+
+  function navLabels(){
+    var sb = g('sbnav_ship_tab');
+    if(sb){
+      var nodes = sb.childNodes;
+      for(var i = nodes.length - 1; i >= 0; i--){
+        if(nodes[i].nodeType === 3 && nodes[i].nodeValue.trim()){ nodes[i].nodeValue = t('tab'); break; }
+      }
+      var sec = sb.parentNode ? sb.parentNode.querySelector('.sb-label') : null;
+      if(sec){ sec.textContent = t('sb_section'); }
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(tb){
+      var oc = tb.getAttribute('onclick') || '';
+      if(oc.indexOf("'ship_tab'") >= 0){ tb.textContent = '📇 ' + t('tab'); }
+    });
+  }
+
+  function renderList(list){
+    res.innerHTML = '';
+    list.forEach(function(it){
+      var row = el('div', it.name, 'sk-res');
+      row.appendChild(el('small', t('res_meta', [it.imo, typeName(it.type), it.last_year])));
+      row.addEventListener('click', function(){ res.style.display = 'none'; lastList = null; q.value = it.name; loadCard(it.imo); });
+      res.appendChild(row);
+    });
+    res.style.display = list.length ? 'block' : 'none';
+  }
 
   function search(){
     var s = q.value.trim();
-    res.style.display = 'none'; res.innerHTML = '';
+    res.style.display = 'none'; res.innerHTML = ''; lastList = null;
     if(/^[0-9]{7}$/.test(s)){ loadCard(s); return; }
-    if(s.length < 3){ msg.textContent = ''; return; }
+    if(s.length < 3){ say(null); return; }
     fetch('/api/ship_search?q=' + encodeURIComponent(s)).then(function(r){ return r.json(); }).then(function(j){
       var list = (j && j.results) || [];
-      if(!list.length){ msg.textContent = 'No ship found. Only ships over 5,000 GT that called EU/EEA ports are in EU MRV.'; return; }
-      msg.textContent = '';
-      list.forEach(function(it){
-        var row = el('div', it.name, 'sk-res');
-        row.appendChild(el('small', 'IMO ' + it.imo + ' · ' + it.type + ' · last report ' + it.last_year));
-        row.addEventListener('click', function(){ res.style.display = 'none'; q.value = it.name; loadCard(it.imo); });
-        res.appendChild(row);
-      });
-      res.style.display = 'block';
-    }).catch(function(){ msg.textContent = 'Search is not available right now.'; });
+      if(!list.length){ say('no_ship'); return; }
+      say(null);
+      lastList = list;
+      renderList(list);
+    }).catch(function(){ say('search_na'); });
   }
 
   function hull(f){
-    var h = document.getElementById('sk_hull'), t = document.getElementById('sk_hull_txt');
+    var h = g('sk_hull'), x = g('sk_hull_txt');
     var st = (f && f.status) || 'insufficient';
     if(st === 'possible_fouling'){
-      h.textContent = 'Possible fouling'; h.className = 'sk-val sk-amber';
-      t.textContent = 'Efficiency worsening about ' + fmt(f.slope_pct_per_year, 1) + '% per year since ' + f.since_year + ' (R² ' + fmt(f.r2, 2) + '). Consider a hull and propeller inspection.';
+      h.textContent = t('h_foul'); h.className = 'sk-val sk-amber';
+      x.textContent = t('h_foul_txt', [num(f.slope_pct_per_year, 1), f.since_year, num(f.r2, 2)]);
     } else if(st === 'recent_improvement'){
-      h.textContent = 'Recent improvement'; h.className = 'sk-val sk-green';
-      t.textContent = 'Clear one-year improvement in ' + f.since_year + ' (possible dry-dock or hull cleaning). Too few years since then for a trend.';
+      h.textContent = t('h_impr'); h.className = 'sk-val sk-green';
+      x.textContent = t('h_impr_txt', [f.since_year]);
     } else if(st === 'no_clear_signal'){
-      h.textContent = 'No clear signal'; h.className = 'sk-val sk-gray';
-      t.textContent = 'No steady efficiency loss since ' + f.since_year + '.';
+      h.textContent = t('h_none'); h.className = 'sk-val sk-gray';
+      x.textContent = t('h_none_txt', [f.since_year]);
     } else {
-      h.textContent = 'Not enough data'; h.className = 'sk-val sk-gray';
-      t.textContent = 'At least 5 reporting years are needed.';
+      h.textContent = t('h_ins'); h.className = 'sk-val sk-gray';
+      x.textContent = t('h_ins_txt');
     }
   }
 
-  function loadCard(imo){
-    msg.textContent = 'Loading...';
-    fetch('/api/ship/' + encodeURIComponent(imo)).then(function(r){ return r.json().then(function(j){ return {ok: r.ok, j: j}; }); }).then(function(o){
-      var card = document.getElementById('sk_card');
-      if(!o.ok){ card.style.display = 'none'; msg.textContent = 'IMO ' + imo + ' is not in EU MRV 2018-2025 (only ships over 5,000 GT calling EU/EEA ports).'; return; }
-      var j = o.j; msg.textContent = '';
-      document.getElementById('sk_name').textContent = j.name;
-      document.getElementById('sk_meta').textContent = j.type + ' · IMO ' + j.imo + ' · ' + j.years.length + ' reporting years';
-      var bt = j.latest.better_than;
-      document.getElementById('sk_rank').textContent = (bt === null) ? '-' : ('Top ' + Math.max(1, Math.round(100 - bt)) + '%');
-      document.getElementById('sk_rank_txt').textContent = (bt === null) ? 'Not enough similar ships to compare.' :
-        'More efficient than ' + Math.round(bt) + '% of ' + j.latest.peers_n + ' similar ships (' + j.latest.year + ', speed-normalised).';
-      document.getElementById('sk_rank_bar').style.width = (bt === null ? 0 : bt) + '%';
-      var last = j.years[j.years.length - 1];
-      document.getElementById('sk_last').textContent = fmt(last.fuel_day, 1) + ' t/day';
-      document.getElementById('sk_last_txt').textContent = 'at ' + fmt(last.speed_kn, 1) + ' kn average speed at sea, ' + last.year + '.';
-      hull(j.fouling);
-
-      var tb = document.getElementById('sk_tbody'); tb.innerHTML = '';
-      j.years.forEach(function(y){
-        var tr = document.createElement('tr');
-        [String(y.year), fmt(y.speed_kn, 1), fmt(y.fuel_day, 1), fmt(y.fuel_t, 0),
-         (y.better_than === null ? '-' : Math.round(y.better_than) + '% of ' + y.peers_n)].forEach(function(v){ tr.appendChild(el('td', v)); });
-        tb.appendChild(tr);
+  function renderCard(j){
+    g('sk_name').textContent = j.name;
+    g('sk_meta').textContent = t('meta', [typeName(j.type), j.imo, j.years.length]);
+    var bt = j.latest.better_than;
+    g('sk_rank').textContent = (bt === null) ? '-' : t('top', [Math.max(1, Math.round(100 - bt))]);
+    g('sk_rank_txt').textContent = (bt === null) ? t('rank_na') : t('rank_txt', [Math.round(bt), j.latest.peers_n, j.latest.year]);
+    g('sk_rank_bar').style.width = (bt === null ? 0 : bt) + '%';
+    var last = j.years[j.years.length - 1];
+    g('sk_last').textContent = t('t_day', [num(last.fuel_day, 1)]);
+    g('sk_last_txt').textContent = t('last_txt', [num(last.speed_kn, 1), last.year]);
+    hull(j.fouling);
+    var tb = g('sk_tbody'); tb.innerHTML = '';
+    j.years.forEach(function(y){
+      var tr = document.createElement('tr');
+      [String(y.year), num(y.speed_kn, 1), num(y.fuel_day, 1), num(y.fuel_t, 0),
+       (y.better_than === null ? '-' : t('better_of', [Math.round(y.better_than), y.peers_n]))].forEach(function(v){ tr.appendChild(el('td', v)); });
+      tb.appendChild(tr);
+    });
+    if(window.Chart){
+      if(chart){ chart.destroy(); }
+      chart = new Chart(g('sk_chart').getContext('2d'), {
+        type: 'line',
+        data: { labels: j.years.map(function(y){ return y.year; }),
+                datasets: [ { label: t('chart_ds'), data: j.years.map(function(y){ return y.trend_pct; }),
+                              borderColor: '#0071E3', backgroundColor: 'rgba(0,113,227,0.08)', fill: true, tension: 0.25, pointRadius: 4 } ] },
+        options: { plugins: { legend: { display: false } }, scales: { y: { title: { display: true, text: '%' } } } }
       });
-
-      if(window.Chart){
-        if(chart){ chart.destroy(); }
-        chart = new Chart(document.getElementById('sk_chart').getContext('2d'), {
-          type: 'line',
-          data: { labels: j.years.map(function(y){ return y.year; }),
-                  datasets: [ { label: 'vs own average (%)', data: j.years.map(function(y){ return y.trend_pct; }),
-                                borderColor: '#0071E3', backgroundColor: 'rgba(0,113,227,0.08)', fill: true, tension: 0.25, pointRadius: 4 } ] },
-          options: { plugins: { legend: { display: false } },
-                     scales: { y: { title: { display: true, text: '%' } } } }
-        });
-      }
-      card.style.display = 'block';
-    }).catch(function(){ msg.textContent = 'Ship card is not available right now.'; });
+    }
+    g('sk_card').style.display = 'block';
   }
 
-  ['keydown','keypress','keyup'].forEach(function(t){ q.addEventListener(t, function(e){ e.stopPropagation(); }); });
+  function loadCard(imo){
+    say('loading');
+    fetch('/api/ship/' + encodeURIComponent(imo)).then(function(r){ return r.json().then(function(j){ return { ok: r.ok, j: j }; }); }).then(function(o){
+      if(!o.ok){ g('sk_card').style.display = 'none'; lastCard = null; say('not_in', [imo]); return; }
+      say(null);
+      lastCard = o.j;
+      renderCard(o.j);
+    }).catch(function(){ say('card_na'); });
+  }
+
+  function applyStatic(){
+    W.querySelectorAll('[data-sk]').forEach(function(e){ e.textContent = t(e.getAttribute('data-sk')); });
+    q.placeholder = t('ph');
+    navLabels();
+    if(lastList && res.style.display !== 'none'){ renderList(lastList); }
+    if(lastCard){ renderCard(lastCard); }
+    if(lastMsg){ msgEl.textContent = t(lastMsg[0], lastMsg[1]); }
+  }
+  function relang(force){
+    var l = siteLang();
+    if(l === cur && !force){ return; }
+    cur = l;
+    applyStatic();
+  }
+
+  ['keydown','keypress','keyup'].forEach(function(ev){ q.addEventListener(ev, function(e){ e.stopPropagation(); }); });
   document.querySelector('#ship_tab .sk-search').addEventListener('click', function(e){ if(e.target !== q && e.target.id !== 'sk_go'){ q.focus(); } });
   Array.prototype.forEach.call(document.querySelectorAll('#sk_picks button'), function(b){
-    b.addEventListener('click', function(){ q.value = b.textContent; res.style.display = 'none'; loadCard(b.getAttribute('data-imo')); });
+    b.addEventListener('click', function(){ q.value = b.textContent; res.style.display = 'none'; lastList = null; loadCard(b.getAttribute('data-imo')); });
   });
   q.addEventListener('input', function(){ clearTimeout(timer); timer = setTimeout(search, 350); });
   q.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ clearTimeout(timer); search(); } });
-  document.getElementById('sk_go').addEventListener('click', search);
+  g('sk_go').addEventListener('click', search);
+
+  var ls = g('lang_sel');
+  if(ls){ ls.addEventListener('change', function(){ setTimeout(function(){ relang(false); }, 0); }); }
+  window.addEventListener('load', function(){
+    var o = window.setLang;
+    if(typeof o === 'function' && !o.skWrapped){
+      var w = function(){ var r = o.apply(this, arguments); setTimeout(function(){ relang(false); }, 0); return r; };
+      w.skWrapped = true;
+      if(o.rcWrapped){ w.rcWrapped = true; }
+      window.setLang = w;
+    }
+    relang(false);
+  });
+  var ticks = 0;
+  (function tick(){ relang(false); ticks += 1; if(ticks < 24){ setTimeout(tick, 500); } })();
+  relang(true);
 })();
 </script>
 </div>
