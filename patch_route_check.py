@@ -6,15 +6,19 @@ Batimetrix patch: "Route Check" - Emission Control Areas + wave forecast on a ro
           -> ECA distance, ECA fuel and extra cost, wave-based best departure
     Uses eca_zones.py and wave_model.py (same folder) and waves_blacksea.json
     (written by fetch_waves.py). Missing files never break the site.
- 2) Panel #rc_wrap: shown right under the Ship Card (follows it on the page).
+ 2) Panel #rc_wrap: shown right under the Ship Card (follows it on the page),
+    in the 7 site languages (follows the site's language menu; texts in rc_i18n.py).
 Idempotent, all-or-nothing, backup first, compiles after writing.
 No backslashes and no '{{', '{%', '{#' in the injected HTML (Python string + Jinja safe).
 Usage: python patch_route_check.py
 """
+import json as _json
 import py_compile
 import re
 import shutil
 import sys
+
+import rc_i18n as _i18n
 
 FILE = "app2.py"
 BACKUP = "app2_backup_routecheck.py"
@@ -126,7 +130,7 @@ def route_check():
 
 '''
 
-PANEL = MARK_UI + """
+PANEL_TEMPLATE = MARK_UI + """
 <div id="rc_wrap" style="display:none">
 <style>
 #rc_wrap{ position:relative; z-index:5; margin-top:16px; }
@@ -154,27 +158,27 @@ PANEL = MARK_UI + """
 #rc_wrap .rc-foot{ font-size:12px; color:#8E8E93; margin-top:12px; line-height:1.45; }
 </style>
 <div class="rc-in">
-  <h2>Route Check</h2>
-  <p class="rc-sub">Emission Control Areas on the route and the wave forecast for the next days. Open data, no hardware.</p>
+  <h2 data-rc="title">Route Check</h2>
+  <p class="rc-sub" data-rc="sub"></p>
   <div class="rc-form">
-    <div><label for="rc_route">Route</label><select id="rc_route"></select></div>
-    <div><label for="rc_vessel">Vessel type</label><select id="rc_vessel"></select></div>
-    <div><label for="rc_speed">Speed (kn)</label><input id="rc_speed" type="number" min="3" max="30" step="0.5" value="12"></div>
-    <div><label for="rc_vlsfo">VLSFO 0.5% (USD/t)</label><input id="rc_vlsfo" type="number" min="0" step="10" value="650"></div>
-    <div><label for="rc_mgo">MGO 0.1% (USD/t)</label><input id="rc_mgo" type="number" min="0" step="10" value="850"></div>
-    <div><label class="rc-chk"><input id="rc_rev" type="checkbox"> Reverse direction</label></div>
-    <div><button id="rc_go" type="button">Check route</button></div>
+    <div><label for="rc_route" data-rc="l_route">Route</label><select id="rc_route"></select></div>
+    <div><label for="rc_vessel" data-rc="l_vessel">Vessel type</label><select id="rc_vessel"></select></div>
+    <div><label for="rc_speed" data-rc="l_speed">Speed (kn)</label><input id="rc_speed" type="number" min="3" max="30" step="0.5" value="12"></div>
+    <div><label for="rc_vlsfo" data-rc="l_vlsfo">VLSFO</label><input id="rc_vlsfo" type="number" min="0" step="10" value="650"></div>
+    <div><label for="rc_mgo" data-rc="l_mgo">MGO</label><input id="rc_mgo" type="number" min="0" step="10" value="850"></div>
+    <div><label class="rc-chk"><input id="rc_rev" type="checkbox"> <span data-rc="l_rev">Reverse direction</span></label></div>
+    <div><button id="rc_go" type="button" data-rc="btn">Check route</button></div>
   </div>
   <div id="rc_msg" class="rc-msg"></div>
   <div id="rc_out" class="rc-out">
     <div class="rc-grid">
-      <div class="rc-box"><div class="rc-lbl">Distance</div><div class="rc-val" id="rc_dist">-</div><div class="rc-small" id="rc_time"></div></div>
-      <div class="rc-box"><div class="rc-lbl">Inside ECA</div><div class="rc-val" id="rc_eca">-</div><div class="rc-small" id="rc_eca_zone"></div></div>
-      <div class="rc-box"><div class="rc-lbl">Fuel burned in ECA</div><div class="rc-val" id="rc_eca_fuel">-</div><div class="rc-small" id="rc_fuel_total"></div></div>
-      <div class="rc-box"><div class="rc-lbl">Extra cost from ECA</div><div class="rc-val" id="rc_eca_cost">-</div><div class="rc-small">Price gap between MGO 0.1% and VLSFO 0.5%, per voyage. Ships with a scrubber may pay less.</div></div>
+      <div class="rc-box"><div class="rc-lbl" data-rc="b_dist">Distance</div><div class="rc-val" id="rc_dist">-</div><div class="rc-small" id="rc_time"></div></div>
+      <div class="rc-box"><div class="rc-lbl" data-rc="b_eca">Inside ECA</div><div class="rc-val" id="rc_eca">-</div><div class="rc-small" id="rc_eca_zone"></div></div>
+      <div class="rc-box"><div class="rc-lbl" data-rc="b_eca_fuel">Fuel burned in ECA</div><div class="rc-val" id="rc_eca_fuel">-</div><div class="rc-small" id="rc_fuel_total"></div></div>
+      <div class="rc-box"><div class="rc-lbl" data-rc="b_cost">Extra cost from ECA</div><div class="rc-val" id="rc_eca_cost">-</div><div class="rc-small" data-rc="cost_note"></div></div>
     </div>
     <div class="rc-box">
-      <div class="rc-lbl">Waves &middot; when to leave</div>
+      <div class="rc-lbl" data-rc="w_title">Waves</div>
       <div class="rc-val" id="rc_wave_main" style="font-size:18px;line-height:1.35">-</div>
       <div id="rc_bars" class="rc-bars"></div>
       <div class="rc-axis"><span id="rc_ax0"></span><span id="rc_ax1"></span></div>
@@ -183,20 +187,57 @@ PANEL = MARK_UI + """
     <div class="rc-foot" id="rc_foot"></div>
   </div>
 </div>
-<script>
+<script>/* RC_I18N_1 */
 (function(){
   var W = document.getElementById('rc_wrap');
   if(!W){ return; }
+  var RC_T = RC_T_JSON;
+  var RC_LOC = RC_LOC_JSON;
   function g(id){ return document.getElementById(id); }
   ['keydown','keypress','keyup'].forEach(function(ev){ W.addEventListener(ev, function(e){ e.stopPropagation(); }); });
-  function fmt(n, d){ return Number(n).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d }); }
+
+  var cur = 'en', vessels = {}, routes = [], last = null, lastErr = null;
+  function siteLang(){
+    var s = g('lang_sel');
+    var l = (s && s.value) ? s.value : (document.documentElement.getAttribute('lang') || 'en');
+    l = String(l).slice(0, 2).toLowerCase();
+    return RC_T[l] ? l : 'en';
+  }
+  function t(k, a){
+    var s = (RC_T[cur] && RC_T[cur][k]) || RC_T.en[k] || k;
+    (a || []).forEach(function(v, i){ s = s.split('$' + (i + 1)).join(String(v)); });
+    return s;
+  }
+  function fmt(n, d){ return Number(n).toLocaleString(RC_LOC[cur] || 'en-US', { maximumFractionDigits: d, minimumFractionDigits: d }); }
   function when(iso){
     var d = new Date(iso);
     if(isNaN(d.getTime())){ return iso; }
-    return d.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleString(RC_LOC[cur] || 'en-US', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   }
-  function msg(t){ g('rc_msg').textContent = t || ''; }
-  var vessels = {};
+  function zoneName(z){
+    if(z.indexOf('Mediterranean') === 0){ return t('zone_med'); }
+    if(z.indexOf('North Sea') === 0){ return t('zone_neu'); }
+    return z;
+  }
+  function msg(k, a){ lastErr = k ? [k, a] : null; g('rc_msg').textContent = k ? t(k, a) : ''; }
+  function msgRaw(s){ lastErr = null; g('rc_msg').textContent = s; }
+
+  function applyStatic(){
+    W.querySelectorAll('[data-rc]').forEach(function(el){ el.textContent = t(el.getAttribute('data-rc')); });
+    var rs = g('rc_route');
+    Array.prototype.forEach.call(rs.options, function(o){
+      var r = routes.filter(function(x){ return x.key === o.value; })[0];
+      if(r){ o.textContent = r.name + (r.waves ? t('waves_tag') : ''); }
+    });
+    if(lastErr){ g('rc_msg').textContent = t(lastErr[0], lastErr[1]); }
+  }
+  function relang(force){
+    var l = siteLang();
+    if(l === cur && !force){ return; }
+    cur = l;
+    applyStatic();
+    if(last){ render(last); }
+  }
 
   function place(){
     var s = g('ship_tab');
@@ -205,22 +246,35 @@ PANEL = MARK_UI + """
     W.style.display = show ? 'block' : 'none';
   }
   var ticks = 0;
-  (function tick(){ place(); ticks += 1; if(ticks < 24){ setTimeout(tick, 500); } })();
+  (function tick(){ place(); relang(false); ticks += 1; if(ticks < 24){ setTimeout(tick, 500); } })();
   var s0 = g('ship_tab');
   if(s0 && window.MutationObserver){ new MutationObserver(place).observe(s0, { attributes: true, attributeFilter: ['style'] }); }
+  var ls = g('lang_sel');
+  if(ls){ ls.addEventListener('change', function(){ setTimeout(function(){ relang(false); }, 0); }); }
+  window.addEventListener('load', function(){
+    var o = window.setLang;
+    if(typeof o === 'function' && !o.rcWrapped){
+      var w = function(){ var r = o.apply(this, arguments); setTimeout(function(){ relang(false); }, 0); return r; };
+      w.rcWrapped = true;
+      window.setLang = w;
+    }
+    relang(false);
+  });
 
   function opt(sel, value, text){ var o = document.createElement('option'); o.value = value; o.textContent = text; sel.appendChild(o); }
+  relang(true);
 
   fetch('/api/route_check/options').then(function(r){ return r.json(); }).then(function(o){
     var rs = g('rc_route'), vs = g('rc_vessel');
-    (o.routes || []).forEach(function(r){ opt(rs, r.key, r.name + (r.waves ? '  (waves)' : '')); });
+    routes = o.routes || [];
+    routes.forEach(function(r){ opt(rs, r.key, r.name + (r.waves ? t('waves_tag') : '')); });
     (o.vessels || []).forEach(function(v){ vessels[v.name] = v; opt(vs, v.name, v.name); });
     if(rs.querySelector('option[value="istanbul_trabzon"]')){ rs.value = 'istanbul_trabzon'; }
     if(vessels['Black Sea Cargo']){ vs.value = 'Black Sea Cargo'; }
     var v = vessels[vs.value];
     if(v && v.speed){ g('rc_speed').value = v.speed; }
-    if(o.error){ msg('Route check is not fully installed on the server: ' + o.error); }
-  }).catch(function(){ msg('Route list could not be loaded.'); });
+    if(o.error){ msg('not_installed', [o.error]); }
+  }).catch(function(){ msg('load_fail'); });
 
   g('rc_vessel').addEventListener('change', function(){
     var v = vessels[this.value];
@@ -233,14 +287,14 @@ PANEL = MARK_UI + """
     g('rc_ax0').textContent = '';
     g('rc_ax1').textContent = '';
     if(!w){
-      g('rc_wave_main').textContent = 'No wave forecast for this route yet. Black Sea routes only for now.';
+      g('rc_wave_main').textContent = t('no_waves');
       g('rc_wave_note').textContent = '';
       return;
     }
     var deps = w.departures || [];
     if(!deps.length){
-      g('rc_wave_main').textContent = 'The wave forecast is out of date. It needs a refresh.';
-      g('rc_wave_note').textContent = 'Forecast made ' + (w.generated_utc ? when(w.generated_utc) : '?') + '.';
+      g('rc_wave_main').textContent = t('old_waves');
+      g('rc_wave_note').textContent = t('made', [w.generated_utc ? when(w.generated_utc) : '?']);
       return;
     }
     var best = deps[0], worst = deps[0], partial = false;
@@ -255,20 +309,38 @@ PANEL = MARK_UI + """
       var b = document.createElement('div');
       b.className = 'rc-bar' + (d === best ? ' best' : (d === now ? ' now' : ''));
       b.style.height = Math.max(2, Math.round(100 * d.extra_pct / top)) + '%';
-      b.title = when(d.depart) + ': +' + fmt(d.extra_pct, 1) + '% time and fuel, max wave ' + fmt(d.max_hs, 1) + ' m';
+      b.title = t('bar_tip', [when(d.depart), fmt(d.extra_pct, 1), fmt(d.max_hs, 1)]);
       bars.appendChild(b);
     });
     g('rc_ax0').textContent = when(deps[0].depart);
     g('rc_ax1').textContent = when(deps[deps.length - 1].depart);
     if(best === now){
-      g('rc_wave_main').textContent = 'Leaving now is the best option: +' + fmt(now.extra_pct, 1) + '% time and fuel from waves.';
+      g('rc_wave_main').textContent = t('best_now', [fmt(now.extra_pct, 1)]);
     } else {
-      g('rc_wave_main').textContent = 'Best departure ' + when(best.depart) + ': +' + fmt(best.extra_pct, 1) +
-        '% time and fuel. Leaving now: +' + fmt(now.extra_pct, 1) + '%.';
+      g('rc_wave_main').textContent = t('best_dep', [when(best.depart), fmt(best.extra_pct, 1), fmt(now.extra_pct, 1)]);
     }
-    g('rc_wave_note').textContent = 'Blue bar = leave now, green bar = best departure. Highest wave on the best departure: ' +
-      fmt(best.max_hs, 1) + ' m. Forecast made ' + when(w.generated_utc) + '. Engine setting held constant; Aertssen speed-loss method.' +
-      (partial ? ' Some departures run past the end of the forecast; the last forecast hour is used for the rest.' : '');
+    g('rc_wave_note').textContent = t('w_note', [fmt(best.max_hs, 1), when(w.generated_utc)]) + (partial ? ((cur === 'zh') ? '' : ' ') + t('partial') : '');
+  }
+
+  function render(d){
+    g('rc_dist').textContent = fmt(d.total_nm, 0) + ' nm';
+    g('rc_time').textContent = t('time_fmt', [fmt(d.hours, 1), fmt(d.speed_kn, 1)]);
+    g('rc_eca').textContent = fmt(d.eca_nm, 0) + ' nm';
+    if(d.eca_nm > 0){
+      var z = d.eca_entries && d.eca_entries.length ? d.eca_entries[0] : null;
+      var sp = (cur === 'zh') ? '' : ' ';
+      g('rc_eca_zone').textContent = t('eca_pct', [fmt(d.eca_pct, 1)]) +
+        (z ? sp + t('eca_enter', [zoneName(z.zone), fmt(z.lat, 2), fmt(z.lon, 2)]) : '') + sp + t('eca_limit');
+    } else {
+      g('rc_eca_zone').textContent = t('no_eca');
+    }
+    g('rc_eca_fuel').textContent = fmt(d.fuel_eca_t, 1) + ' t';
+    g('rc_fuel_total').textContent = t('whole', [fmt(d.fuel_total_t, 1), fmt(d.fuel_day_t, 1)]);
+    g('rc_eca_cost').textContent = '$' + fmt(d.extra_cost_usd, 0);
+    renderWaves(d.waves);
+    var ni = (d.eca_not_included || []).length ? t('foot_ni', [d.eca_not_included.join(', ')]) : '';
+    g('rc_foot').textContent = t('foot', [ni]);
+    g('rc_out').style.display = 'block';
   }
 
   function check(){
@@ -278,36 +350,22 @@ PANEL = MARK_UI + """
       '&vlsfo=' + encodeURIComponent(g('rc_vlsfo').value) +
       '&mgo=' + encodeURIComponent(g('rc_mgo').value) +
       '&reverse=' + (g('rc_rev').checked ? '1' : '0');
-    msg('Checking...');
+    msg('checking');
     fetch('/api/route_check?' + p).then(function(r){ return r.json(); }).then(function(d){
-      if(d.error){ msg(d.error); g('rc_out').style.display = 'none'; return; }
-      msg('');
-      g('rc_dist').textContent = fmt(d.total_nm, 0) + ' nm';
-      g('rc_time').textContent = fmt(d.hours, 1) + ' h at ' + fmt(d.speed_kn, 1) + ' kn, calm water';
-      g('rc_eca').textContent = fmt(d.eca_nm, 0) + ' nm';
-      if(d.eca_nm > 0){
-        var z = d.eca_entries && d.eca_entries.length ? d.eca_entries[0] : null;
-        g('rc_eca_zone').textContent = fmt(d.eca_pct, 1) + '% of the route' +
-          (z ? '. Enters the ' + z.zone + ' near ' + fmt(z.lat, 2) + ', ' + fmt(z.lon, 2) + '.' : '.') +
-          ' Sulphur limit there: 0.10%.';
-      } else {
-        g('rc_eca_zone').textContent = 'No Emission Control Area on this route. 0.50% sulphur fuel is allowed.';
-      }
-      g('rc_eca_fuel').textContent = fmt(d.fuel_eca_t, 1) + ' t';
-      g('rc_fuel_total').textContent = 'Whole voyage: ' + fmt(d.fuel_total_t, 1) + ' t (' + fmt(d.fuel_day_t, 1) + ' t/day, EU MRV calibrated).';
-      g('rc_eca_cost').textContent = '$' + fmt(d.extra_cost_usd, 0);
-      renderWaves(d.waves);
-      g('rc_foot').textContent = 'Estimates for planning, not for navigation or compliance. ECA limits approximate the MARPOL Annex VI boundaries' +
-        ((d.eca_not_included || []).length ? '; not yet included: ' + d.eca_not_included.join(', ') : '') +
-        '. Waves: Generated using E.U. Copernicus Marine Service Information. Fuel prices are your inputs.';
-      g('rc_out').style.display = 'block';
-    }).catch(function(){ msg('Route check failed. Please try again.'); });
+      if(d.error){ msgRaw(d.error); g('rc_out').style.display = 'none'; last = null; return; }
+      msg(null);
+      last = d;
+      render(d);
+    }).catch(function(){ msg('fail'); });
   }
   g('rc_go').addEventListener('click', check);
 })();
 </script>
 </div>
 """
+PANEL = (PANEL_TEMPLATE
+         .replace("RC_T_JSON", _json.dumps(_i18n.RC_T, ensure_ascii=False, separators=(", ", ": ")))
+         .replace("RC_LOC_JSON", _json.dumps(_i18n.LOCALE, ensure_ascii=False, separators=(", ", ": "))))
 
 
 def main():
