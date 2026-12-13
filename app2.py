@@ -3328,11 +3328,17 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
 #rc_wrap .rc-lbl{ font-size:12px; color:#6E6E73; text-transform:uppercase; letter-spacing:.04em; }
 #rc_wrap .rc-val{ font-size:24px; font-weight:700; margin-top:4px; color:#1D1D1F; }
 #rc_wrap .rc-small{ font-size:13px; color:#6E6E73; margin-top:6px; line-height:1.45; }
-#rc_wrap .rc-bars{ display:flex; align-items:flex-end; gap:2px; height:90px; margin-top:12px; border-bottom:1px solid #E5E5EA; }
-#rc_wrap .rc-bar{ flex:1; background:#C7C7CC; border-radius:3px 3px 0 0; min-height:2px; }
+#rc_wrap .rc-bars{ position:relative; display:flex; gap:2px; height:90px; margin-top:12px; }
+#rc_wrap .rc-col{ position:relative; flex:1; height:100%; }
+#rc_wrap .rc-bar{ position:absolute; left:0; right:0; background:#C7C7CC; border-radius:3px; }
 #rc_wrap .rc-bar.best{ background:#34C759; }
 #rc_wrap .rc-bar.now{ background:#0071E3; }
+#rc_wrap .rc-bar.neg{ background:#A8E6B8; }
+#rc_wrap .rc-zero{ position:absolute; left:0; right:0; height:0; border-top:1px solid #AEAEB2; }
 #rc_wrap .rc-axis{ display:flex; justify-content:space-between; font-size:11px; color:#6E6E73; margin-top:4px; }
+#rc_wrap .rc-maxis{ gap:2px; }
+#rc_wrap .rc-maxis span{ flex:1; text-align:center; }
+#rc_wrap .rc-parts{ font-size:14px; color:#1D1D1F; margin-top:6px; }
 #rc_wrap .rc-foot{ font-size:12px; color:#8E8E93; margin-top:12px; line-height:1.45; }
 </style>
 <div class="rc-in">
@@ -3358,18 +3364,27 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
     <div class="rc-box">
       <div class="rc-lbl" data-rc="w_title">Waves</div>
       <div class="rc-val" id="rc_wave_main" style="font-size:18px;line-height:1.35">-</div>
+      <div class="rc-parts" id="rc_parts"></div>
       <div id="rc_bars" class="rc-bars"></div>
       <div class="rc-axis"><span id="rc_ax0"></span><span id="rc_ax1"></span></div>
       <div class="rc-small" id="rc_wave_note"></div>
     </div>
+    <div class="rc-box" id="rc_hist" style="display:none;margin-top:12px">
+      <div class="rc-lbl" id="rc_htitle"></div>
+      <div class="rc-val" id="rc_hmain" style="font-size:18px;line-height:1.35"></div>
+      <div class="rc-parts" id="rc_hparts"></div>
+      <div id="rc_hbars" class="rc-bars"></div>
+      <div class="rc-axis rc-maxis" id="rc_hax"></div>
+      <div class="rc-small" id="rc_hnote"></div>
+    </div>
     <div class="rc-foot" id="rc_foot"></div>
   </div>
 </div>
-<script>/* RC_I18N_1 */
+<script>/* RC_I18N_1 */ /* RC_V2 */
 (function(){
   var W = document.getElementById('rc_wrap');
   if(!W){ return; }
-  var RC_T = {"en": {"title": "Route Check", "sub": "Emission Control Areas on the route and the wave forecast for the next days. Open data, no hardware.", "l_route": "Route", "l_vessel": "Vessel type", "l_speed": "Speed (kn)", "l_vlsfo": "VLSFO 0.5% (USD/t)", "l_mgo": "MGO 0.1% (USD/t)", "l_rev": "Reverse direction", "btn": "Check route", "b_dist": "Distance", "b_eca": "Inside ECA", "b_eca_fuel": "Fuel burned in ECA", "b_cost": "Extra cost from ECA", "cost_note": "Price gap between MGO 0.1% and VLSFO 0.5%, per voyage. Ships with a scrubber may pay less.", "w_title": "Waves · when to leave", "time_fmt": "$1 h at $2 kn, calm water", "eca_pct": "$1% of the route.", "eca_enter": "Enters the $1 near $2, $3.", "eca_limit": "Sulphur limit there: 0.10%.", "no_eca": "No Emission Control Area on this route. 0.50% sulphur fuel is allowed.", "whole": "Whole voyage: $1 t ($2 t/day, EU MRV calibrated).", "no_waves": "No wave forecast for this route yet. Black Sea routes only for now.", "old_waves": "The wave forecast is out of date. It needs a refresh.", "made": "Forecast made $1.", "best_now": "Leaving now is the best option: +$1% time and fuel from waves.", "best_dep": "Best departure $1: +$2% time and fuel. Leaving now: +$3%.", "w_note": "Blue bar = leave now, green bar = best departure. Highest wave on the best departure: $1 m. Forecast made $2. Engine setting held constant; Aertssen speed-loss method.", "partial": "Some departures run past the end of the forecast; the last forecast hour is used for the rest.", "bar_tip": "$1: +$2% time and fuel, max wave $3 m", "foot": "Estimates for planning, not for navigation or compliance. ECA limits approximate the MARPOL Annex VI boundaries$1. Waves: Generated using E.U. Copernicus Marine Service Information. Fuel prices are your inputs.", "foot_ni": "; not yet included: $1", "checking": "Checking...", "fail": "Route check failed. Please try again.", "load_fail": "Route list could not be loaded.", "not_installed": "Route check is not fully installed on the server: $1", "waves_tag": " (waves)", "zone_med": "Mediterranean SOx ECA", "zone_neu": "North Sea & Baltic SOx ECA"}, "tr": {"title": "Rota Kontrolü", "sub": "Rotadaki Emisyon Kontrol Alanları ve önümüzdeki günlerin dalga tahmini. Açık veri, donanım yok.", "l_route": "Rota", "l_vessel": "Gemi tipi", "l_speed": "Hız (kn)", "l_vlsfo": "VLSFO %0,5 (USD/t)", "l_mgo": "MGO %0,1 (USD/t)", "l_rev": "Ters yön", "btn": "Rotayı kontrol et", "b_dist": "Mesafe", "b_eca": "ECA içinde", "b_eca_fuel": "ECA'da yakılan yakıt", "b_cost": "ECA kaynaklı ek maliyet", "cost_note": "Sefer başına MGO %0,1 ile VLSFO %0,5 arasındaki fiyat farkı. Scrubber'lı gemiler daha az ödeyebilir.", "w_title": "Dalgalar · ne zaman çıkmalı", "time_fmt": "$2 knotta $1 saat, durgun suda", "eca_pct": "Rotanın %$1 kadarı.", "eca_enter": "$1 bölgesine $2, $3 yakınında giriyor.", "eca_limit": "Orada kükürt sınırı: %0,10.", "no_eca": "Bu rotada Emisyon Kontrol Alanı yok. %0,50 kükürtlü yakıt kullanılabilir.", "whole": "Tüm sefer: $1 t (günde $2 t, EU MRV ile kalibre).", "no_waves": "Bu rota için henüz dalga tahmini yok. Şimdilik sadece Karadeniz rotaları.", "old_waves": "Dalga tahmini eskimiş. Yenilenmesi gerekiyor.", "made": "Tahmin zamanı: $1.", "best_now": "Şimdi çıkmak en iyi seçenek: dalgalardan +%$1 süre ve yakıt.", "best_dep": "En iyi kalkış $1: +%$2 süre ve yakıt. Şimdi çıkarsan: +%$3.", "w_note": "Mavi çubuk = şimdi çık, yeşil çubuk = en iyi kalkış. En iyi kalkışta en yüksek dalga: $1 m. Tahmin zamanı: $2. Motor ayarı sabit varsayıldı; Aertssen hız kaybı yöntemi.", "partial": "Bazı kalkışlar tahmin süresinin sonunu aşıyor; kalan kısım için son tahmin saati kullanıldı.", "bar_tip": "$1: +%$2 süre ve yakıt, en yüksek dalga $3 m", "foot": "Planlama için tahminlerdir; seyir veya mevzuat uyumu için kullanılmaz. ECA sınırları MARPOL Ek VI sınırlarına yaklaşık olarak çizildi$1. Dalgalar: Generated using E.U. Copernicus Marine Service Information. Yakıt fiyatları sizin girdiğiniz değerlerdir.", "foot_ni": "; henüz eklenmeyenler: $1", "checking": "Kontrol ediliyor...", "fail": "Rota kontrolü başarısız oldu. Lütfen tekrar deneyin.", "load_fail": "Rota listesi yüklenemedi.", "not_installed": "Rota kontrolü sunucuda tam kurulu değil: $1", "waves_tag": " (dalga)", "zone_med": "Akdeniz SOx ECA", "zone_neu": "Kuzey Denizi ve Baltık SOx ECA"}, "el": {"title": "Έλεγχος Διαδρομής", "sub": "Περιοχές Ελέγχου Εκπομπών στη διαδρομή και πρόγνωση κυμάτων για τις επόμενες ημέρες. Ανοιχτά δεδομένα, χωρίς εξοπλισμό.", "l_route": "Διαδρομή", "l_vessel": "Τύπος πλοίου", "l_speed": "Ταχύτητα (kn)", "l_vlsfo": "VLSFO 0,5% (USD/t)", "l_mgo": "MGO 0,1% (USD/t)", "l_rev": "Αντίστροφη κατεύθυνση", "btn": "Έλεγχος διαδρομής", "b_dist": "Απόσταση", "b_eca": "Εντός ECA", "b_eca_fuel": "Καύσιμο εντός ECA", "b_cost": "Επιπλέον κόστος λόγω ECA", "cost_note": "Διαφορά τιμής MGO 0,1% και VLSFO 0,5%, ανά ταξίδι. Πλοία με scrubber μπορεί να πληρώνουν λιγότερα.", "w_title": "Κύματα · πότε να αναχωρήσετε", "time_fmt": "$1 ώρες με $2 kn, σε ήρεμα νερά", "eca_pct": "$1% της διαδρομής.", "eca_enter": "Εισέρχεται στη ζώνη «$1» κοντά στο $2, $3.", "eca_limit": "Όριο θείου εκεί: 0,10%.", "no_eca": "Δεν υπάρχει Περιοχή Ελέγχου Εκπομπών σε αυτή τη διαδρομή. Επιτρέπεται καύσιμο με 0,50% θείο.", "whole": "Όλο το ταξίδι: $1 t ($2 t/ημέρα, βαθμονόμηση EU MRV).", "no_waves": "Δεν υπάρχει ακόμη πρόγνωση κυμάτων για αυτή τη διαδρομή. Προς το παρόν μόνο διαδρομές Μαύρης Θάλασσας.", "old_waves": "Η πρόγνωση κυμάτων είναι παλιά. Χρειάζεται ανανέωση.", "made": "Πρόγνωση: $1.", "best_now": "Η αναχώρηση τώρα είναι η καλύτερη επιλογή: +$1% χρόνος και καύσιμο λόγω κυμάτων.", "best_dep": "Καλύτερη αναχώρηση $1: +$2% χρόνος και καύσιμο. Αναχώρηση τώρα: +$3%.", "w_note": "Μπλε στήλη = αναχώρηση τώρα, πράσινη στήλη = καλύτερη αναχώρηση. Μέγιστο κύμα στην καλύτερη αναχώρηση: $1 m. Πρόγνωση: $2. Σταθερή ρύθμιση μηχανής· μέθοδος απώλειας ταχύτητας Aertssen.", "partial": "Ορισμένες αναχωρήσεις ξεπερνούν το τέλος της πρόγνωσης· για το υπόλοιπο χρησιμοποιείται η τελευταία ώρα πρόγνωσης.", "bar_tip": "$1: +$2% χρόνος και καύσιμο, μέγιστο κύμα $3 m", "foot": "Εκτιμήσεις για σχεδιασμό, όχι για ναυσιπλοΐα ή συμμόρφωση. Τα όρια ECA προσεγγίζουν τα όρια του Παραρτήματος VI της MARPOL$1. Κύματα: Generated using E.U. Copernicus Marine Service Information. Οι τιμές καυσίμων είναι δικές σας.", "foot_ni": "· δεν περιλαμβάνονται ακόμη: $1", "checking": "Έλεγχος...", "fail": "Ο έλεγχος διαδρομής απέτυχε. Δοκιμάστε ξανά.", "load_fail": "Η λίστα διαδρομών δεν φορτώθηκε.", "not_installed": "Ο έλεγχος διαδρομής δεν είναι πλήρως εγκατεστημένος στον διακομιστή: $1", "waves_tag": " (κύματα)", "zone_med": "Μεσόγειος SOx ECA", "zone_neu": "Βόρεια Θάλασσα & Βαλτική SOx ECA"}, "zh": {"title": "航线检查", "sub": "航线上的排放控制区与未来几天的海浪预报。开放数据，无需硬件。", "l_route": "航线", "l_vessel": "船型", "l_speed": "航速（节）", "l_vlsfo": "VLSFO 0.5%（美元/吨）", "l_mgo": "MGO 0.1%（美元/吨）", "l_rev": "反向航行", "btn": "检查航线", "b_dist": "距离", "b_eca": "ECA 内航程", "b_eca_fuel": "ECA 内燃油消耗", "b_cost": "ECA 额外成本", "cost_note": "每航次 MGO 0.1% 与 VLSFO 0.5% 的价差。装有脱硫塔的船舶可能支付更少。", "w_title": "海浪 · 何时出发", "time_fmt": "$2 节航速下 $1 小时（静水）", "eca_pct": "占航线的 $1%。", "eca_enter": "在 $2, $3 附近进入 $1。", "eca_limit": "该区域硫含量上限：0.10%。", "no_eca": "本航线不经过排放控制区，可使用硫含量 0.50% 的燃油。", "whole": "整个航次：$1 吨（每天 $2 吨，经 EU MRV 校准）。", "no_waves": "本航线暂无海浪预报。目前仅支持黑海航线。", "old_waves": "海浪预报已过期，需要更新。", "made": "预报发布时间：$1。", "best_now": "现在出发是最佳选择：海浪导致时间和燃油 +$1%。", "best_dep": "最佳出发时间 $1：时间和燃油 +$2%。现在出发：+$3%。", "w_note": "蓝色柱 = 现在出发，绿色柱 = 最佳出发。最佳出发时的最大浪高：$1 米。预报发布时间：$2。假设主机设定不变；采用 Aertssen 失速方法。", "partial": "部分出发时间超出预报范围，超出部分使用最后一个预报时次。", "bar_tip": "$1：时间和燃油 +$2%，最大浪高 $3 米", "foot": "仅供规划参考的估算，不用于航行或合规。ECA 边界为 MARPOL 附则 VI 边界的近似$1。海浪：Generated using E.U. Copernicus Marine Service Information。燃油价格由您输入。", "foot_ni": "；尚未包含：$1", "checking": "检查中...", "fail": "航线检查失败，请重试。", "load_fail": "无法加载航线列表。", "not_installed": "服务器上的航线检查未完整安装：$1", "waves_tag": "（海浪）", "zone_med": "地中海 SOx ECA", "zone_neu": "北海和波罗的海 SOx ECA"}, "ru": {"title": "Проверка маршрута", "sub": "Районы контроля выбросов на маршруте и прогноз волнения на ближайшие дни. Открытые данные, без оборудования.", "l_route": "Маршрут", "l_vessel": "Тип судна", "l_speed": "Скорость (уз)", "l_vlsfo": "VLSFO 0,5% (USD/т)", "l_mgo": "MGO 0,1% (USD/т)", "l_rev": "Обратное направление", "btn": "Проверить маршрут", "b_dist": "Расстояние", "b_eca": "В районе ECA", "b_eca_fuel": "Топливо в районе ECA", "b_cost": "Доп. расходы из-за ECA", "cost_note": "Разница в цене MGO 0,1% и VLSFO 0,5% за рейс. Судам со скруббером это может обойтись дешевле.", "w_title": "Волнение · когда выходить", "time_fmt": "$1 ч при $2 уз, на тихой воде", "eca_pct": "$1% маршрута.", "eca_enter": "Вход в район «$1» около $2, $3.", "eca_limit": "Предел содержания серы там: 0,10%.", "no_eca": "На этом маршруте нет районов контроля выбросов. Разрешено топливо с 0,50% серы.", "whole": "Весь рейс: $1 т ($2 т/сут, калибровка по EU MRV).", "no_waves": "Прогноза волнения для этого маршрута пока нет. Сейчас только маршруты по Чёрному морю.", "old_waves": "Прогноз волнения устарел. Его нужно обновить.", "made": "Прогноз от $1.", "best_now": "Выйти сейчас — лучший вариант: +$1% времени и топлива из-за волн.", "best_dep": "Лучший выход $1: +$2% времени и топлива. Выход сейчас: +$3%.", "w_note": "Синий столбец = выход сейчас, зелёный = лучший выход. Наибольшая волна при лучшем выходе: $1 м. Прогноз от $2. Режим двигателя постоянный; метод потери скорости Aertssen.", "partial": "Некоторые рейсы выходят за пределы прогноза; для остатка используется последний час прогноза.", "bar_tip": "$1: +$2% времени и топлива, макс. волна $3 м", "foot": "Оценки для планирования, не для навигации и не для подтверждения соответствия. Границы ECA приближённо повторяют границы Приложения VI МАРПОЛ$1. Волнение: Generated using E.U. Copernicus Marine Service Information. Цены на топливо вводите вы.", "foot_ni": "; пока не включены: $1", "checking": "Проверка...", "fail": "Не удалось проверить маршрут. Попробуйте ещё раз.", "load_fail": "Не удалось загрузить список маршрутов.", "not_installed": "Проверка маршрута не полностью установлена на сервере: $1", "waves_tag": " (волнение)", "zone_med": "Средиземное море SOx ECA", "zone_neu": "Северное и Балтийское моря SOx ECA"}, "es": {"title": "Comprobación de ruta", "sub": "Zonas de Control de Emisiones en la ruta y previsión de oleaje para los próximos días. Datos abiertos, sin hardware.", "l_route": "Ruta", "l_vessel": "Tipo de buque", "l_speed": "Velocidad (nudos)", "l_vlsfo": "VLSFO 0,5% (USD/t)", "l_mgo": "MGO 0,1% (USD/t)", "l_rev": "Sentido inverso", "btn": "Comprobar ruta", "b_dist": "Distancia", "b_eca": "Dentro de ECA", "b_eca_fuel": "Combustible en ECA", "b_cost": "Coste extra por ECA", "cost_note": "Diferencia de precio entre MGO 0,1% y VLSFO 0,5%, por viaje. Los buques con scrubber pueden pagar menos.", "w_title": "Oleaje · cuándo zarpar", "time_fmt": "$1 h a $2 nudos, en aguas tranquilas", "eca_pct": "$1% de la ruta.", "eca_enter": "Entra en la zona «$1» cerca de $2, $3.", "eca_limit": "Límite de azufre allí: 0,10%.", "no_eca": "No hay Zona de Control de Emisiones en esta ruta. Se permite combustible con 0,50% de azufre.", "whole": "Viaje completo: $1 t ($2 t/día, calibrado con EU MRV).", "no_waves": "Todavía no hay previsión de oleaje para esta ruta. Por ahora solo rutas del mar Negro.", "old_waves": "La previsión de oleaje está desactualizada. Hay que actualizarla.", "made": "Previsión del $1.", "best_now": "Zarpar ahora es la mejor opción: +$1% de tiempo y combustible por el oleaje.", "best_dep": "Mejor salida $1: +$2% de tiempo y combustible. Zarpar ahora: +$3%.", "w_note": "Barra azul = zarpar ahora, barra verde = mejor salida. Ola máxima en la mejor salida: $1 m. Previsión del $2. Régimen del motor constante; método de pérdida de velocidad de Aertssen.", "partial": "Algunas salidas superan el final de la previsión; para el resto se usa la última hora prevista.", "bar_tip": "$1: +$2% de tiempo y combustible, ola máx. $3 m", "foot": "Estimaciones para planificación, no para navegación ni cumplimiento normativo. Los límites ECA aproximan los del Anexo VI de MARPOL$1. Oleaje: Generated using E.U. Copernicus Marine Service Information. Los precios del combustible los introduce usted.", "foot_ni": "; aún no incluidas: $1", "checking": "Comprobando...", "fail": "La comprobación de la ruta falló. Inténtelo de nuevo.", "load_fail": "No se pudo cargar la lista de rutas.", "not_installed": "La comprobación de ruta no está completamente instalada en el servidor: $1", "waves_tag": " (oleaje)", "zone_med": "ECA SOx del Mediterráneo", "zone_neu": "ECA SOx del mar del Norte y Báltico"}, "fr": {"title": "Vérification d’itinéraire", "sub": "Zones de contrôle des émissions sur l’itinéraire et prévision des vagues pour les prochains jours. Données ouvertes, sans matériel.", "l_route": "Itinéraire", "l_vessel": "Type de navire", "l_speed": "Vitesse (nœuds)", "l_vlsfo": "VLSFO 0,5 % (USD/t)", "l_mgo": "MGO 0,1 % (USD/t)", "l_rev": "Sens inverse", "btn": "Vérifier l’itinéraire", "b_dist": "Distance", "b_eca": "Dans une ECA", "b_eca_fuel": "Carburant brûlé en ECA", "b_cost": "Surcoût lié aux ECA", "cost_note": "Écart de prix entre MGO 0,1 % et VLSFO 0,5 %, par voyage. Les navires équipés d’un scrubber peuvent payer moins.", "w_title": "Vagues · quand partir", "time_fmt": "$1 h à $2 nœuds, en eau calme", "eca_pct": "$1 % de l’itinéraire.", "eca_enter": "Entre dans la zone « $1 » près de $2, $3.", "eca_limit": "Limite de soufre : 0,10 %.", "no_eca": "Aucune zone de contrôle des émissions sur cet itinéraire. Le carburant à 0,50 % de soufre est autorisé.", "whole": "Voyage complet : $1 t ($2 t/jour, calibré avec EU MRV).", "no_waves": "Pas encore de prévision des vagues pour cet itinéraire. Uniquement la mer Noire pour l’instant.", "old_waves": "La prévision des vagues est périmée. Elle doit être actualisée.", "made": "Prévision du $1.", "best_now": "Partir maintenant est la meilleure option : +$1 % de temps et de carburant dus aux vagues.", "best_dep": "Meilleur départ $1 : +$2 % de temps et de carburant. Départ maintenant : +$3 %.", "w_note": "Barre bleue = départ maintenant, barre verte = meilleur départ. Vague maximale au meilleur départ : $1 m. Prévision du $2. Régime moteur constant ; méthode de perte de vitesse d’Aertssen.", "partial": "Certains départs dépassent la fin de la prévision ; la dernière heure prévue est utilisée pour la suite.", "bar_tip": "$1 : +$2 % de temps et de carburant, vague max. $3 m", "foot": "Estimations pour la planification, pas pour la navigation ni la conformité. Les limites ECA approchent celles de l’Annexe VI de MARPOL$1. Vagues : Generated using E.U. Copernicus Marine Service Information. Les prix du carburant sont vos données.", "foot_ni": " ; pas encore incluses : $1", "checking": "Vérification...", "fail": "La vérification a échoué. Veuillez réessayer.", "load_fail": "Impossible de charger la liste des itinéraires.", "not_installed": "La vérification d’itinéraire n’est pas entièrement installée sur le serveur : $1", "waves_tag": " (vagues)", "zone_med": "ECA SOx de Méditerranée", "zone_neu": "ECA SOx mer du Nord et Baltique"}};
+  var RC_T = {"en": {"title": "Route Check", "sub": "Emission Control Areas on the route, and the wave and current forecast for the next days. Open data, no hardware.", "l_route": "Route", "l_vessel": "Vessel type", "l_speed": "Speed (kn)", "l_vlsfo": "VLSFO 0.5% (USD/t)", "l_mgo": "MGO 0.1% (USD/t)", "l_rev": "Reverse direction", "btn": "Check route", "b_dist": "Distance", "b_eca": "Inside ECA", "b_eca_fuel": "Fuel burned in ECA", "b_cost": "Extra cost from ECA", "cost_note": "Price gap between MGO 0.1% and VLSFO 0.5%, per voyage. Ships with a scrubber may pay less.", "w_title": "Waves and currents · when to leave", "time_fmt": "$1 h at $2 kn, calm water", "eca_pct": "$1% of the route.", "eca_enter": "Enters the $1 near $2, $3.", "eca_limit": "Sulphur limit there: 0.10%.", "no_eca": "No Emission Control Area on this route. 0.50% sulphur fuel is allowed.", "whole": "Whole voyage: $1 t ($2 t/day, EU MRV calibrated).", "no_waves": "No wave forecast for this route yet. Black Sea routes only for now.", "old_waves": "The wave forecast is out of date. It needs a refresh.", "made": "Forecast made $1.", "best_now": "Leaving now is the best option: $1 time and fuel.", "best_dep": "Best departure $1: $2 time and fuel. Leaving now: $3.", "w_note": "Blue bar = leave now, green bar = best departure; below the line = faster than in calm water (the current helps). Highest wave on the best departure: $1 m. Forecast made $2. Engine setting held constant; Aertssen speed-loss method plus the current along the route.", "partial": "Some departures run past the end of the forecast; the last forecast hour is used for the rest.", "bar_tip": "$1: $2 time and fuel (waves $3, currents $4), max wave $5 m", "foot": "Estimates for planning, not for navigation or compliance. ECA limits approximate the MARPOL Annex VI boundaries$1. Waves and currents: Generated using E.U. Copernicus Marine Service Information. Fuel prices are your inputs.", "foot_ni": "; not yet included: $1", "checking": "Checking...", "fail": "Route check failed. Please try again.", "load_fail": "Route list could not be loaded.", "not_installed": "Route check is not fully installed on the server: $1", "waves_tag": " (forecast)", "zone_med": "Mediterranean SOx ECA", "zone_neu": "North Sea & Baltic SOx ECA", "pct": "$1%", "parts": "Waves $1 · currents $2", "parts_nocur": "Waves $1 · no current forecast for this route", "h_title": "History · $1 years on this route", "h_main": "In $1 this direction normally costs $2 time and fuel; 1 day in 10: $3.", "h_tip": "$1: average $2, 1 day in 10 $3", "h_year": "All year: average $1, 1 day in 10 $2, worst day $3.", "h_note": "Daily departures $1 to $2 at $3 UTC, reference ship $4 DWT at $5 kn, engine setting held constant. Reanalysis: Generated using E.U. Copernicus Marine Service Information.", "months": "January,February,March,April,May,June,July,August,September,October,November,December"}, "tr": {"title": "Rota Kontrolü", "sub": "Rotadaki Emisyon Kontrol Alanları ile önümüzdeki günlerin dalga ve akıntı tahmini. Açık veri, donanım yok.", "l_route": "Rota", "l_vessel": "Gemi tipi", "l_speed": "Hız (kn)", "l_vlsfo": "VLSFO %0,5 (USD/t)", "l_mgo": "MGO %0,1 (USD/t)", "l_rev": "Ters yön", "btn": "Rotayı kontrol et", "b_dist": "Mesafe", "b_eca": "ECA içinde", "b_eca_fuel": "ECA'da yakılan yakıt", "b_cost": "ECA kaynaklı ek maliyet", "cost_note": "Sefer başına MGO %0,1 ile VLSFO %0,5 arasındaki fiyat farkı. Scrubber'lı gemiler daha az ödeyebilir.", "w_title": "Dalga ve akıntı · ne zaman çıkmalı", "time_fmt": "$2 knotta $1 saat, durgun suda", "eca_pct": "Rotanın %$1 kadarı.", "eca_enter": "$1 bölgesine $2, $3 yakınında giriyor.", "eca_limit": "Orada kükürt sınırı: %0,10.", "no_eca": "Bu rotada Emisyon Kontrol Alanı yok. %0,50 kükürtlü yakıt kullanılabilir.", "whole": "Tüm sefer: $1 t (günde $2 t, EU MRV ile kalibre).", "no_waves": "Bu rota için henüz dalga tahmini yok. Şimdilik sadece Karadeniz rotaları.", "old_waves": "Dalga tahmini eskimiş. Yenilenmesi gerekiyor.", "made": "Tahmin zamanı: $1.", "best_now": "Şimdi çıkmak en iyi seçenek: süre ve yakıtta $1.", "best_dep": "En iyi kalkış $1: süre ve yakıtta $2. Şimdi çıkarsan: $3.", "w_note": "Mavi çubuk = şimdi çık, yeşil çubuk = en iyi kalkış; çizginin altı = durgun sudan hızlı (akıntı itiyor). En iyi kalkışta en yüksek dalga: $1 m. Tahmin zamanı: $2. Motor ayarı sabit varsayıldı; Aertssen hız kaybı yöntemi ve rota boyunca akıntı.", "partial": "Bazı kalkışlar tahmin süresinin sonunu aşıyor; kalan kısım için son tahmin saati kullanıldı.", "bar_tip": "$1: süre ve yakıtta $2 (dalga $3, akıntı $4), en yüksek dalga $5 m", "foot": "Planlama için tahminlerdir; seyir veya mevzuat uyumu için kullanılmaz. ECA sınırları MARPOL Ek VI sınırlarına yaklaşık olarak çizildi$1. Dalga ve akıntı: Generated using E.U. Copernicus Marine Service Information. Yakıt fiyatları sizin girdiğiniz değerlerdir.", "foot_ni": "; henüz eklenmeyenler: $1", "checking": "Kontrol ediliyor...", "fail": "Rota kontrolü başarısız oldu. Lütfen tekrar deneyin.", "load_fail": "Rota listesi yüklenemedi.", "not_installed": "Rota kontrolü sunucuda tam kurulu değil: $1", "waves_tag": " (tahmin)", "zone_med": "Akdeniz SOx ECA", "zone_neu": "Kuzey Denizi ve Baltık SOx ECA", "pct": "%$1", "parts": "Dalga $1 · akıntı $2", "parts_nocur": "Dalga $1 · bu rota için akıntı tahmini yok", "h_title": "Geçmiş · bu rotada $1 yıl", "h_main": "$1 ayında bu yön normalde süre ve yakıtta $2; 10 günde 1: $3.", "h_tip": "$1: ortalama $2, 10 günde 1 $3", "h_year": "Tüm yıl: ortalama $1, 10 günde 1 $2, en kötü gün $3.", "h_note": "$1 – $2 arası her gün $3 UTC kalkış, referans gemi $4 DWT, $5 knot, motor ayarı sabit. Yeniden analiz verisi: Generated using E.U. Copernicus Marine Service Information.", "months": "Ocak,Şubat,Mart,Nisan,Mayıs,Haziran,Temmuz,Ağustos,Eylül,Ekim,Kasım,Aralık"}, "el": {"title": "Έλεγχος Διαδρομής", "sub": "Περιοχές Ελέγχου Εκπομπών στη διαδρομή και πρόγνωση κυμάτων και ρευμάτων για τις επόμενες ημέρες. Ανοιχτά δεδομένα, χωρίς εξοπλισμό.", "l_route": "Διαδρομή", "l_vessel": "Τύπος πλοίου", "l_speed": "Ταχύτητα (kn)", "l_vlsfo": "VLSFO 0,5% (USD/t)", "l_mgo": "MGO 0,1% (USD/t)", "l_rev": "Αντίστροφη κατεύθυνση", "btn": "Έλεγχος διαδρομής", "b_dist": "Απόσταση", "b_eca": "Εντός ECA", "b_eca_fuel": "Καύσιμο εντός ECA", "b_cost": "Επιπλέον κόστος λόγω ECA", "cost_note": "Διαφορά τιμής MGO 0,1% και VLSFO 0,5%, ανά ταξίδι. Πλοία με scrubber μπορεί να πληρώνουν λιγότερα.", "w_title": "Κύματα και ρεύματα · πότε να αναχωρήσετε", "time_fmt": "$1 ώρες με $2 kn, σε ήρεμα νερά", "eca_pct": "$1% της διαδρομής.", "eca_enter": "Εισέρχεται στη ζώνη «$1» κοντά στο $2, $3.", "eca_limit": "Όριο θείου εκεί: 0,10%.", "no_eca": "Δεν υπάρχει Περιοχή Ελέγχου Εκπομπών σε αυτή τη διαδρομή. Επιτρέπεται καύσιμο με 0,50% θείο.", "whole": "Όλο το ταξίδι: $1 t ($2 t/ημέρα, βαθμονόμηση EU MRV).", "no_waves": "Δεν υπάρχει ακόμη πρόγνωση κυμάτων για αυτή τη διαδρομή. Προς το παρόν μόνο διαδρομές Μαύρης Θάλασσας.", "old_waves": "Η πρόγνωση κυμάτων είναι παλιά. Χρειάζεται ανανέωση.", "made": "Πρόγνωση: $1.", "best_now": "Η αναχώρηση τώρα είναι η καλύτερη επιλογή: $1 χρόνος και καύσιμο.", "best_dep": "Καλύτερη αναχώρηση $1: $2 χρόνος και καύσιμο. Αναχώρηση τώρα: $3.", "w_note": "Μπλε στήλη = αναχώρηση τώρα, πράσινη στήλη = καλύτερη αναχώρηση· κάτω από τη γραμμή = ταχύτερα από ό,τι σε ήρεμα νερά (βοηθά το ρεύμα). Μέγιστο κύμα στην καλύτερη αναχώρηση: $1 m. Πρόγνωση: $2. Σταθερή ρύθμιση μηχανής· μέθοδος απώλειας ταχύτητας Aertssen και ρεύμα κατά μήκος της διαδρομής.", "partial": "Ορισμένες αναχωρήσεις ξεπερνούν το τέλος της πρόγνωσης· για το υπόλοιπο χρησιμοποιείται η τελευταία ώρα πρόγνωσης.", "bar_tip": "$1: $2 χρόνος και καύσιμο (κύματα $3, ρεύματα $4), μέγιστο κύμα $5 m", "foot": "Εκτιμήσεις για σχεδιασμό, όχι για ναυσιπλοΐα ή συμμόρφωση. Τα όρια ECA προσεγγίζουν τα όρια του Παραρτήματος VI της MARPOL$1. Κύματα και ρεύματα: Generated using E.U. Copernicus Marine Service Information. Οι τιμές καυσίμων είναι δικές σας.", "foot_ni": "· δεν περιλαμβάνονται ακόμη: $1", "checking": "Έλεγχος...", "fail": "Ο έλεγχος διαδρομής απέτυχε. Δοκιμάστε ξανά.", "load_fail": "Η λίστα διαδρομών δεν φορτώθηκε.", "not_installed": "Ο έλεγχος διαδρομής δεν είναι πλήρως εγκατεστημένος στον διακομιστή: $1", "waves_tag": " (πρόγνωση)", "zone_med": "Μεσόγειος SOx ECA", "zone_neu": "Βόρεια Θάλασσα & Βαλτική SOx ECA", "pct": "$1%", "parts": "Κύματα $1 · ρεύματα $2", "parts_nocur": "Κύματα $1 · δεν υπάρχει πρόγνωση ρευμάτων για αυτή τη διαδρομή", "h_title": "Ιστορικό · $1 έτη σε αυτή τη διαδρομή", "h_main": "$1: αυτή η κατεύθυνση κοστίζει συνήθως $2 σε χρόνο και καύσιμο· 1 ημέρα στις 10: $3.", "h_tip": "$1: μέσος όρος $2, 1 ημέρα στις 10 $3", "h_year": "Όλο το έτος: μέσος όρος $1, 1 ημέρα στις 10 $2, χειρότερη ημέρα $3.", "h_note": "Καθημερινές αναχωρήσεις από $1 έως $2 στις $3 UTC, πλοίο αναφοράς $4 DWT στους $5 κόμβους, σταθερή ρύθμιση μηχανής. Επανανάλυση: Generated using E.U. Copernicus Marine Service Information.", "months": "Ιανουάριος,Φεβρουάριος,Μάρτιος,Απρίλιος,Μάιος,Ιούνιος,Ιούλιος,Αύγουστος,Σεπτέμβριος,Οκτώβριος,Νοέμβριος,Δεκέμβριος"}, "zh": {"title": "航线检查", "sub": "航线上的排放控制区与未来几天的海浪和海流预报。开放数据，无需硬件。", "l_route": "航线", "l_vessel": "船型", "l_speed": "航速（节）", "l_vlsfo": "VLSFO 0.5%（美元/吨）", "l_mgo": "MGO 0.1%（美元/吨）", "l_rev": "反向航行", "btn": "检查航线", "b_dist": "距离", "b_eca": "ECA 内航程", "b_eca_fuel": "ECA 内燃油消耗", "b_cost": "ECA 额外成本", "cost_note": "每航次 MGO 0.1% 与 VLSFO 0.5% 的价差。装有脱硫塔的船舶可能支付更少。", "w_title": "海浪与海流 · 何时出发", "time_fmt": "$2 节航速下 $1 小时（静水）", "eca_pct": "占航线的 $1%。", "eca_enter": "在 $2, $3 附近进入 $1。", "eca_limit": "该区域硫含量上限：0.10%。", "no_eca": "本航线不经过排放控制区，可使用硫含量 0.50% 的燃油。", "whole": "整个航次：$1 吨（每天 $2 吨，经 EU MRV 校准）。", "no_waves": "本航线暂无海浪预报。目前仅支持黑海航线。", "old_waves": "海浪预报已过期，需要更新。", "made": "预报发布时间：$1。", "best_now": "现在出发是最佳选择：时间和燃油 $1。", "best_dep": "最佳出发时间 $1：时间和燃油 $2。现在出发：$3。", "w_note": "蓝色柱 = 现在出发，绿色柱 = 最佳出发；线以下 = 比静水更快（海流助推）。最佳出发时的最大浪高：$1 米。预报发布时间：$2。假设主机设定不变；采用 Aertssen 失速方法并计入沿航线海流。", "partial": "部分出发时间超出预报范围，超出部分使用最后一个预报时次。", "bar_tip": "$1：时间和燃油 $2（海浪 $3，海流 $4），最大浪高 $5 米", "foot": "仅供规划参考的估算，不用于航行或合规。ECA 边界为 MARPOL 附则 VI 边界的近似$1。海浪与海流：Generated using E.U. Copernicus Marine Service Information。燃油价格由您输入。", "foot_ni": "；尚未包含：$1", "checking": "检查中...", "fail": "航线检查失败，请重试。", "load_fail": "无法加载航线列表。", "not_installed": "服务器上的航线检查未完整安装：$1", "waves_tag": "（预报）", "zone_med": "地中海 SOx ECA", "zone_neu": "北海和波罗的海 SOx ECA", "pct": "$1%", "parts": "海浪 $1 · 海流 $2", "parts_nocur": "海浪 $1 · 该航线暂无海流预报", "h_title": "历史 · 本航线 $1 年", "h_main": "$1，该方向通常使时间和燃油 $2；每10天中有1天：$3。", "h_tip": "$1：平均 $2，每10天中有1天 $3", "h_year": "全年：平均 $1，每10天中有1天 $2，最差一天 $3。", "h_note": "$1 至 $2 每天 $3 UTC 出发，参考船 $4 载重吨、$5 节，主机设定不变。再分析数据：Generated using E.U. Copernicus Marine Service Information。", "months": "一月,二月,三月,四月,五月,六月,七月,八月,九月,十月,十一月,十二月"}, "ru": {"title": "Проверка маршрута", "sub": "Районы контроля выбросов на маршруте и прогноз волнения и течений на ближайшие дни. Открытые данные, без оборудования.", "l_route": "Маршрут", "l_vessel": "Тип судна", "l_speed": "Скорость (уз)", "l_vlsfo": "VLSFO 0,5% (USD/т)", "l_mgo": "MGO 0,1% (USD/т)", "l_rev": "Обратное направление", "btn": "Проверить маршрут", "b_dist": "Расстояние", "b_eca": "В районе ECA", "b_eca_fuel": "Топливо в районе ECA", "b_cost": "Доп. расходы из-за ECA", "cost_note": "Разница в цене MGO 0,1% и VLSFO 0,5% за рейс. Судам со скруббером это может обойтись дешевле.", "w_title": "Волнение и течения · когда выходить", "time_fmt": "$1 ч при $2 уз, на тихой воде", "eca_pct": "$1% маршрута.", "eca_enter": "Вход в район «$1» около $2, $3.", "eca_limit": "Предел содержания серы там: 0,10%.", "no_eca": "На этом маршруте нет районов контроля выбросов. Разрешено топливо с 0,50% серы.", "whole": "Весь рейс: $1 т ($2 т/сут, калибровка по EU MRV).", "no_waves": "Прогноза волнения для этого маршрута пока нет. Сейчас только маршруты по Чёрному морю.", "old_waves": "Прогноз волнения устарел. Его нужно обновить.", "made": "Прогноз от $1.", "best_now": "Выйти сейчас — лучший вариант: $1 времени и топлива.", "best_dep": "Лучший выход $1: $2 времени и топлива. Выход сейчас: $3.", "w_note": "Синий столбец = выход сейчас, зелёный = лучший выход; ниже линии = быстрее, чем на спокойной воде (помогает течение). Наибольшая волна при лучшем выходе: $1 м. Прогноз от $2. Режим двигателя постоянный; метод потери скорости Aertssen и течение вдоль маршрута.", "partial": "Некоторые рейсы выходят за пределы прогноза; для остатка используется последний час прогноза.", "bar_tip": "$1: $2 времени и топлива (волнение $3, течения $4), макс. волна $5 м", "foot": "Оценки для планирования, не для навигации и не для подтверждения соответствия. Границы ECA приближённо повторяют границы Приложения VI МАРПОЛ$1. Волнение и течения: Generated using E.U. Copernicus Marine Service Information. Цены на топливо вводите вы.", "foot_ni": "; пока не включены: $1", "checking": "Проверка...", "fail": "Не удалось проверить маршрут. Попробуйте ещё раз.", "load_fail": "Не удалось загрузить список маршрутов.", "not_installed": "Проверка маршрута не полностью установлена на сервере: $1", "waves_tag": " (прогноз)", "zone_med": "Средиземное море SOx ECA", "zone_neu": "Северное и Балтийское моря SOx ECA", "pct": "$1%", "parts": "Волнение $1 · течения $2", "parts_nocur": "Волнение $1 · прогноза течений для этого маршрута нет", "h_title": "История · $1 г. на этом маршруте", "h_main": "Месяц $1: в этом направлении обычно $2 времени и топлива; 1 день из 10: $3.", "h_tip": "$1: в среднем $2, 1 день из 10 $3", "h_year": "Весь год: в среднем $1, 1 день из 10 $2, худший день $3.", "h_note": "Ежедневные выходы с $1 по $2 в $3 UTC, эталонное судно $4 DWT, $5 уз., режим двигателя постоянный. Реанализ: Generated using E.U. Copernicus Marine Service Information.", "months": "январь,февраль,март,апрель,май,июнь,июль,август,сентябрь,октябрь,ноябрь,декабрь"}, "es": {"title": "Comprobación de ruta", "sub": "Zonas de Control de Emisiones en la ruta y previsión de oleaje y corrientes para los próximos días. Datos abiertos, sin hardware.", "l_route": "Ruta", "l_vessel": "Tipo de buque", "l_speed": "Velocidad (nudos)", "l_vlsfo": "VLSFO 0,5% (USD/t)", "l_mgo": "MGO 0,1% (USD/t)", "l_rev": "Sentido inverso", "btn": "Comprobar ruta", "b_dist": "Distancia", "b_eca": "Dentro de ECA", "b_eca_fuel": "Combustible en ECA", "b_cost": "Coste extra por ECA", "cost_note": "Diferencia de precio entre MGO 0,1% y VLSFO 0,5%, por viaje. Los buques con scrubber pueden pagar menos.", "w_title": "Oleaje y corrientes · cuándo zarpar", "time_fmt": "$1 h a $2 nudos, en aguas tranquilas", "eca_pct": "$1% de la ruta.", "eca_enter": "Entra en la zona «$1» cerca de $2, $3.", "eca_limit": "Límite de azufre allí: 0,10%.", "no_eca": "No hay Zona de Control de Emisiones en esta ruta. Se permite combustible con 0,50% de azufre.", "whole": "Viaje completo: $1 t ($2 t/día, calibrado con EU MRV).", "no_waves": "Todavía no hay previsión de oleaje para esta ruta. Por ahora solo rutas del mar Negro.", "old_waves": "La previsión de oleaje está desactualizada. Hay que actualizarla.", "made": "Previsión del $1.", "best_now": "Zarpar ahora es la mejor opción: $1 de tiempo y combustible.", "best_dep": "Mejor salida $1: $2 de tiempo y combustible. Zarpar ahora: $3.", "w_note": "Barra azul = zarpar ahora, barra verde = mejor salida; bajo la línea = más rápido que en aguas tranquilas (ayuda la corriente). Ola máxima en la mejor salida: $1 m. Previsión del $2. Régimen del motor constante; método de pérdida de velocidad de Aertssen y corriente a lo largo de la ruta.", "partial": "Algunas salidas superan el final de la previsión; para el resto se usa la última hora prevista.", "bar_tip": "$1: $2 de tiempo y combustible (oleaje $3, corrientes $4), ola máx. $5 m", "foot": "Estimaciones para planificación, no para navegación ni cumplimiento normativo. Los límites ECA aproximan los del Anexo VI de MARPOL$1. Oleaje y corrientes: Generated using E.U. Copernicus Marine Service Information. Los precios del combustible los introduce usted.", "foot_ni": "; aún no incluidas: $1", "checking": "Comprobando...", "fail": "La comprobación de la ruta falló. Inténtelo de nuevo.", "load_fail": "No se pudo cargar la lista de rutas.", "not_installed": "La comprobación de ruta no está completamente instalada en el servidor: $1", "waves_tag": " (previsión)", "zone_med": "ECA SOx del Mediterráneo", "zone_neu": "ECA SOx del mar del Norte y Báltico", "pct": "$1%", "parts": "Oleaje $1 · corrientes $2", "parts_nocur": "Oleaje $1 · sin previsión de corrientes para esta ruta", "h_title": "Histórico · $1 años en esta ruta", "h_main": "En $1, este sentido suele costar $2 de tiempo y combustible; 1 día de cada 10: $3.", "h_tip": "$1: media $2, 1 día de cada 10 $3", "h_year": "Todo el año: media $1, 1 día de cada 10 $2, peor día $3.", "h_note": "Salidas diarias del $1 al $2 a las $3 UTC, buque de referencia de $4 TPM a $5 nudos, régimen del motor constante. Reanálisis: Generated using E.U. Copernicus Marine Service Information.", "months": "enero,febrero,marzo,abril,mayo,junio,julio,agosto,septiembre,octubre,noviembre,diciembre"}, "fr": {"title": "Vérification d’itinéraire", "sub": "Zones de contrôle des émissions sur l’itinéraire et prévision des vagues et des courants pour les prochains jours. Données ouvertes, sans matériel.", "l_route": "Itinéraire", "l_vessel": "Type de navire", "l_speed": "Vitesse (nœuds)", "l_vlsfo": "VLSFO 0,5 % (USD/t)", "l_mgo": "MGO 0,1 % (USD/t)", "l_rev": "Sens inverse", "btn": "Vérifier l’itinéraire", "b_dist": "Distance", "b_eca": "Dans une ECA", "b_eca_fuel": "Carburant brûlé en ECA", "b_cost": "Surcoût lié aux ECA", "cost_note": "Écart de prix entre MGO 0,1 % et VLSFO 0,5 %, par voyage. Les navires équipés d’un scrubber peuvent payer moins.", "w_title": "Vagues et courants · quand partir", "time_fmt": "$1 h à $2 nœuds, en eau calme", "eca_pct": "$1 % de l’itinéraire.", "eca_enter": "Entre dans la zone « $1 » près de $2, $3.", "eca_limit": "Limite de soufre : 0,10 %.", "no_eca": "Aucune zone de contrôle des émissions sur cet itinéraire. Le carburant à 0,50 % de soufre est autorisé.", "whole": "Voyage complet : $1 t ($2 t/jour, calibré avec EU MRV).", "no_waves": "Pas encore de prévision des vagues pour cet itinéraire. Uniquement la mer Noire pour l’instant.", "old_waves": "La prévision des vagues est périmée. Elle doit être actualisée.", "made": "Prévision du $1.", "best_now": "Partir maintenant est la meilleure option : $1 de temps et de carburant.", "best_dep": "Meilleur départ $1 : $2 de temps et de carburant. Départ maintenant : $3.", "w_note": "Barre bleue = départ maintenant, barre verte = meilleur départ ; sous la ligne = plus rapide qu’en eau calme (le courant aide). Vague maximale au meilleur départ : $1 m. Prévision du $2. Régime moteur constant ; méthode de perte de vitesse d’Aertssen et courant le long de l’itinéraire.", "partial": "Certains départs dépassent la fin de la prévision ; la dernière heure prévue est utilisée pour la suite.", "bar_tip": "$1 : $2 de temps et de carburant (vagues $3, courants $4), vague max. $5 m", "foot": "Estimations pour la planification, pas pour la navigation ni la conformité. Les limites ECA approchent celles de l’Annexe VI de MARPOL$1. Vagues et courants : Generated using E.U. Copernicus Marine Service Information. Les prix du carburant sont vos données.", "foot_ni": " ; pas encore incluses : $1", "checking": "Vérification...", "fail": "La vérification a échoué. Veuillez réessayer.", "load_fail": "Impossible de charger la liste des itinéraires.", "not_installed": "La vérification d’itinéraire n’est pas entièrement installée sur le serveur : $1", "waves_tag": " (prévision)", "zone_med": "ECA SOx de Méditerranée", "zone_neu": "ECA SOx mer du Nord et Baltique", "pct": "$1 %", "parts": "Vagues $1 · courants $2", "parts_nocur": "Vagues $1 · pas de prévision de courants pour cet itinéraire", "h_title": "Historique · $1 ans sur cet itinéraire", "h_main": "En $1, ce sens coûte en général $2 de temps et de carburant ; 1 jour sur 10 : $3.", "h_tip": "$1 : moyenne $2, 1 jour sur 10 $3", "h_year": "Toute l’année : moyenne $1, 1 jour sur 10 $2, pire jour $3.", "h_note": "Départs quotidiens du $1 au $2 à $3 UTC, navire de référence de $4 tpl à $5 nœuds, régime moteur constant. Réanalyse : Generated using E.U. Copernicus Marine Service Information.", "months": "janvier,février,mars,avril,mai,juin,juillet,août,septembre,octobre,novembre,décembre"}};
   var RC_LOC = {"en": "en-US", "tr": "tr-TR", "el": "el-GR", "zh": "zh-CN", "ru": "ru-RU", "es": "es-ES", "fr": "fr-FR"};
   function g(id){ return document.getElementById(id); }
   ['keydown','keypress','keyup'].forEach(function(ev){ W.addEventListener(ev, function(e){ e.stopPropagation(); }); });
@@ -3387,6 +3402,52 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
     return s;
   }
   function fmt(n, d){ return Number(n).toLocaleString(RC_LOC[cur] || 'en-US', { maximumFractionDigits: d, minimumFractionDigits: d }); }
+  function pct(v){
+    var n = Number(v);
+    if(v === null || v === undefined || !isFinite(n)){ return '-'; }
+    var body = t('pct', [fmt(Math.abs(n), 1)]);
+    if(Math.abs(n) < 0.05){ return body; }
+    return (n > 0 ? '+' : '−') + body;
+  }
+  function monthName(i, style){
+    if(style === 'long'){
+      var names = t('months').split(',');
+      if(names.length === 12){ return names[i]; }
+    }
+    return new Date(Date.UTC(2021, i, 15)).toLocaleString(RC_LOC[cur] || 'en-US', { month: style, timeZone: 'UTC' });
+  }
+  function cap(s){ s = String(s); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function ymon(iso){
+    var d = new Date(iso);
+    if(isNaN(d.getTime())){ return iso || '?'; }
+    return d.toLocaleDateString(RC_LOC[cur] || 'en-US', { year: 'numeric', month: 'short', timeZone: 'UTC' });
+  }
+  function isNum(v){ return typeof v === 'number' && isFinite(v); }
+  function chart(box, vals, cls, tips){
+    box.innerHTML = '';
+    var nums = vals.filter(isNum);
+    if(!nums.length){ return; }
+    var lo = Math.min(0, Math.min.apply(null, nums)), hi = Math.max(0.5, Math.max.apply(null, nums));
+    function y(v){ return 100 * (hi - v) / (hi - lo); }
+    var z = document.createElement('div');
+    z.className = 'rc-zero';
+    z.style.top = y(0) + '%';
+    box.appendChild(z);
+    vals.forEach(function(v, i){
+      var c = document.createElement('div');
+      c.className = 'rc-col';
+      c.title = tips[i] || '';
+      if(isNum(v)){
+        var b = document.createElement('div');
+        var top = y(Math.max(v, 0)), bot = y(Math.min(v, 0));
+        b.className = 'rc-bar ' + cls(i, v);
+        b.style.top = top + '%';
+        b.style.height = Math.max(1.5, bot - top) + '%';
+        c.appendChild(b);
+      }
+      box.appendChild(c);
+    });
+  }
   function when(iso){
     var d = new Date(iso);
     if(isNaN(d.getTime())){ return iso; }
@@ -3459,11 +3520,13 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
     if(v && v.speed){ g('rc_speed').value = v.speed; }
   });
 
+  function wp(d){ return isNum(d.waves_pct) ? d.waves_pct : d.extra_pct; }
   function renderWaves(w){
     var bars = g('rc_bars');
     bars.innerHTML = '';
     g('rc_ax0').textContent = '';
     g('rc_ax1').textContent = '';
+    g('rc_parts').textContent = '';
     if(!w){
       g('rc_wave_main').textContent = t('no_waves');
       g('rc_wave_note').textContent = '';
@@ -3475,29 +3538,55 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
       g('rc_wave_note').textContent = t('made', [w.generated_utc ? when(w.generated_utc) : '?']);
       return;
     }
-    var best = deps[0], worst = deps[0], partial = false;
+    var best = deps[0], partial = false, hasCur = false;
     deps.forEach(function(d){
       if(d.extra_pct < best.extra_pct){ best = d; }
-      if(d.extra_pct > worst.extra_pct){ worst = d; }
       if(d.partial){ partial = true; }
+      if(isNum(d.cur_pct)){ hasCur = true; }
     });
     var now = deps[0];
-    var top = Math.max(worst.extra_pct, 1);
-    deps.forEach(function(d){
-      var b = document.createElement('div');
-      b.className = 'rc-bar' + (d === best ? ' best' : (d === now ? ' now' : ''));
-      b.style.height = Math.max(2, Math.round(100 * d.extra_pct / top)) + '%';
-      b.title = t('bar_tip', [when(d.depart), fmt(d.extra_pct, 1), fmt(d.max_hs, 1)]);
-      bars.appendChild(b);
-    });
+    chart(bars, deps.map(function(d){ return d.extra_pct; }),
+      function(i, v){ return deps[i] === best ? 'best' : (deps[i] === now ? 'now' : (v < 0 ? 'neg' : '')); },
+      deps.map(function(d){
+        return t('bar_tip', [when(d.depart), pct(d.extra_pct), pct(wp(d)), pct(d.cur_pct), fmt(d.max_hs, 1)]);
+      }));
     g('rc_ax0').textContent = when(deps[0].depart);
     g('rc_ax1').textContent = when(deps[deps.length - 1].depart);
     if(best === now){
-      g('rc_wave_main').textContent = t('best_now', [fmt(now.extra_pct, 1)]);
+      g('rc_wave_main').textContent = t('best_now', [pct(now.extra_pct)]);
     } else {
-      g('rc_wave_main').textContent = t('best_dep', [when(best.depart), fmt(best.extra_pct, 1), fmt(now.extra_pct, 1)]);
+      g('rc_wave_main').textContent = t('best_dep', [when(best.depart), pct(best.extra_pct), pct(now.extra_pct)]);
     }
-    g('rc_wave_note').textContent = t('w_note', [fmt(best.max_hs, 1), when(w.generated_utc)]) + (partial ? ((cur === 'zh') ? '' : ' ') + t('partial') : '');
+    g('rc_parts').textContent = hasCur ? t('parts', [pct(wp(best)), pct(best.cur_pct)]) : t('parts_nocur', [pct(wp(best))]);
+    var sp = (cur === 'zh') ? '' : ' ';
+    g('rc_wave_note').textContent = t('w_note', [fmt(best.max_hs, 1), when(w.generated_utc)]) + (partial ? sp + t('partial') : '');
+  }
+
+  function renderHist(h){
+    var box = g('rc_hist');
+    if(!h || !h.by_month || !h.by_month.length){ box.style.display = 'none'; return; }
+    box.style.display = 'block';
+    var m = new Date().getUTCMonth();
+    var ms = h.by_month;
+    chart(g('rc_hbars'), ms.map(function(x){ return x ? x.mean : null; }),
+      function(i, v){ return i === m ? 'now' : (v < 0 ? 'neg' : ''); },
+      ms.map(function(x, i){ return x ? t('h_tip', [cap(monthName(i, 'long')), pct(x.mean), pct(x.p90)]) : ''; }));
+    var ax = g('rc_hax');
+    ax.innerHTML = '';
+    for(var i = 0; i < 12; i++){
+      var e = document.createElement('span');
+      e.textContent = monthName(i, 'narrow');
+      ax.appendChild(e);
+    }
+    var yrs = (Date.parse(h.last) - Date.parse(h.first)) / (365.25 * 86400000);
+    g('rc_htitle').textContent = t('h_title', [isNum(yrs) ? fmt(yrs, 1) : '?']);
+    var x = ms[m];
+    g('rc_hmain').textContent = x ? t('h_main', [monthName(m, 'long'), pct(x.mean), pct(x.p90)]) : '';
+    g('rc_hparts').textContent = x ? t('parts', [pct(x.waves), pct(x.currents)]) : '';
+    var a = h.all || {};
+    var sp = (cur === 'zh') ? '' : ' ';
+    g('rc_hnote').textContent = t('h_year', [pct(a.mean), pct(a.p90), pct(a.worst)]) + sp +
+      t('h_note', [ymon(h.first), ymon(h.last), h.departure_utc || '06:00', fmt(h.dwt || 0, 0), fmt(h.speed_kn || 0, 0)]);
   }
 
   function render(d){
@@ -3516,6 +3605,7 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
     g('rc_fuel_total').textContent = t('whole', [fmt(d.fuel_total_t, 1), fmt(d.fuel_day_t, 1)]);
     g('rc_eca_cost').textContent = '$' + fmt(d.extra_cost_usd, 0);
     renderWaves(d.waves);
+    renderHist(d.history);
     var ni = (d.eca_not_included || []).length ? t('foot_ni', [d.eca_not_included.join(', ')]) : '';
     g('rc_foot').textContent = t('foot', [ni]);
     g('rc_out').style.display = 'block';
@@ -6125,6 +6215,7 @@ def api_ship_search():
 
 
 # ROUTE_CHECK_API (ECA + waves)
+# RC_V2 (currents + history)
 import json as _rc_json
 import os as _rc_os
 try:
@@ -6135,20 +6226,43 @@ except Exception as _rc_e:  # noqa
     _RC_ERR = str(_rc_e)
     _RC_NOT_INCLUDED = []
 
-_RC_WAVES = {"mtime": None, "data": None}
+_RC_FILES = {}
+
+
+def _rc_load(name):
+    """JSON file next to app2.py, re-read only when it changes. None if missing or broken."""
+    path = _rc_os.path.join(_rc_os.path.dirname(_rc_os.path.abspath(__file__)), name)
+    c = _RC_FILES.setdefault(name, {"mtime": None, "data": None})
+    try:
+        mt = _rc_os.path.getmtime(path)
+        if c["mtime"] != mt:
+            with open(path, encoding="utf-8") as f:
+                c["data"] = _rc_json.load(f)
+            c["mtime"] = mt
+    except (OSError, ValueError):
+        return None
+    return c["data"]
 
 
 def _rc_waves():
-    path = _rc_os.path.join(_rc_os.path.dirname(_rc_os.path.abspath(__file__)), "waves_blacksea.json")
-    try:
-        mt = _rc_os.path.getmtime(path)
-        if _RC_WAVES["mtime"] != mt:
-            with open(path, encoding="utf-8") as f:
-                _RC_WAVES["data"] = _rc_json.load(f)
-            _RC_WAVES["mtime"] = mt
-    except (OSError, ValueError):
+    return _rc_load("waves_blacksea.json")
+
+
+def _rc_hist():
+    return _rc_load("history_routes.json")
+
+
+def _rc_history(key, reverse):
+    h = _rc_hist() or {}
+    hr = h.get("routes", {}).get(key)
+    sm = ((hr or {}).get("summary") or {}).get("rev" if reverse else "fwd")
+    if not sm:
         return None
-    return _RC_WAVES["data"]
+    keep = ("n", "mean", "p90", "waves", "currents", "worst")
+    months = [None if m is None else dict((k, m.get(k)) for k in keep) for m in sm.get("by_month", [])]
+    return {"first": hr.get("first"), "last": hr.get("last"), "n_days": hr.get("n_days"),
+            "speed_kn": h.get("speed_kn"), "dwt": h.get("dwt"), "departure_utc": h.get("departure_utc", "06:00"),
+            "all": dict((k, (sm.get("all") or {}).get(k)) for k in keep), "by_month": months}
 
 
 def _rc_wps(route):
@@ -6165,7 +6279,8 @@ def _rc_name(key, route):
 def route_check_options():
     waves = _rc_waves() or {}
     wr = waves.get("routes", {})
-    routes = [{"key": k, "name": _rc_name(k, r), "waves": k in wr} for k, r in ROUTES.items()]
+    hr = (_rc_hist() or {}).get("routes", {})
+    routes = [{"key": k, "name": _rc_name(k, r), "waves": k in wr, "hist": k in hr} for k, r in ROUTES.items()]
     routes.sort(key=lambda x: (not x["waves"], str(x["name"])))
     vessels = [{"name": n, "dwt": p.get("dwt"), "speed": p.get("speed")} for n, p in VESSEL_PROFILE.items()]
     return jsonify({"routes": routes, "vessels": vessels,
@@ -6215,13 +6330,15 @@ def route_check():
         "extra_cost_usd": round(fuel_eca * max(0.0, mgo - vlsfo)),
         "eca_not_included": _RC_NOT_INCLUDED,
         "waves": None,
+        "history": _rc_history(key, reverse),
     }
     waves = _rc_waves()
     rw = (waves or {}).get("routes", {}).get(key)
     if rw:
         deps = _rc_departures(rw, speed, prof.get("dwt", 10000), "container" in vessel.lower(), reverse)
         res["waves"] = {"generated_utc": waves.get("generated_utc"),
-                        "source": waves.get("source"), "departures": deps}
+                        "source": waves.get("source"), "departures": deps,
+                        "currents": bool(rw.get("u"))}
     return jsonify(res)
 
 

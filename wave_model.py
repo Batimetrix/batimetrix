@@ -22,6 +22,7 @@ Forecast JSON (from fetch_waves.py):
   {"routes": {key: {"pts": [[lat, lon], ...], "times": [iso, ...],
                     "hs": [[dm per point] per time], "dir": [[deg] per time]}}}
   hs in decimetres (int) or null on land, dir = direction waves come FROM (deg).
+  Optional currents: "cur_times": [iso, ...] (daily), "u"/"v": [[cm/s east/north per point] per day].
 """
 import math
 from datetime import datetime, timezone
@@ -119,15 +120,35 @@ def _iso(ts):
     return datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def voyage(rw, t0, speed_kn, dwt, container=False, reverse=False):
-    """Simulate one departure at epoch t0. Returns hours, calm hours, max Hs, coverage."""
+MS_TO_KN = 1.943844
+
+
+def _cur_epochs(rw):
+    ct = rw.get("_ct_epochs")
+    if ct is None:
+        ct = [_epoch(t) for t in rw.get("cur_times") or []]
+        rw["_ct_epochs"] = ct
+    return ct
+
+
+def has_currents(rw):
+    return bool(rw.get("u")) and bool(_cur_epochs(rw))
+
+
+def voyage(rw, t0, speed_kn, dwt, container=False, reverse=False, use_waves=True, use_cur=True):
+    """Simulate one departure at epoch t0 with constant engine setting.
+    Speed over ground = speed * (1 - wave loss) + current along the track.
+    Returns hours, calm hours, max Hs, mean along-track current (kn), coverage."""
     pts = rw["pts"][::-1] if reverse else rw["pts"]
     n_p = len(pts)
     times = [_epoch(t) for t in rw["times"]]
     dt = (times[1] - times[0]) if len(times) > 1 else 3600.0
+    ct = _cur_epochs(rw) if (use_cur and rw.get("u")) else []
+    dtc = (ct[1] - ct[0]) if len(ct) > 1 else 86400.0
     t = t0
     hours = calm = 0.0
     max_hs = 0.0
+    along_sum = dist_sum = 0.0
     beyond = False
     for i in range(n_p - 1):
         la1, lo1 = pts[i]
@@ -135,43 +156,66 @@ def voyage(rw, t0, speed_kn, dwt, container=False, reverse=False):
         d = haversine_nm(la1, lo1, la2, lo2)
         if d <= 0:
             continue
+        hdg = bearing_deg(la1, lo1, la2, lo2)
+        j = (n_p - 1 - i) if reverse else i          # index in the stored order
         k = int(round((t - times[0]) / dt))
         if k >= len(times):
             beyond = True
         k = min(max(k, 0), len(times) - 1)
-        j = (n_p - 1 - i) if reverse else i          # index in the stored order
-        hs_dm = rw["hs"][k][j]
-        wdir = rw["dir"][k][j]
-        hs = None if hs_dm is None else hs_dm / 10.0
-        rel = None if wdir is None else relative_angle(bearing_deg(la1, lo1, la2, lo2), wdir)
-        x = speed_loss(hs, rel, dwt, container)
-        if hs is not None:
-            max_hs = max(max_hs, hs)
-        seg_h = d / (speed_kn * (1.0 - x))
+        x = 0.0
+        if use_waves:
+            hs_dm = rw["hs"][k][j]
+            wdir = rw["dir"][k][j]
+            hs = None if hs_dm is None else hs_dm / 10.0
+            rel = None if wdir is None else relative_angle(hdg, wdir)
+            x = speed_loss(hs, rel, dwt, container)
+            if hs is not None:
+                max_hs = max(max_hs, hs)
+        along = 0.0
+        if ct:
+            kc = int(round((t - ct[0]) / dtc))
+            kc = min(max(kc, 0), len(ct) - 1)
+            u, v = rw["u"][kc][j], rw["v"][kc][j]
+            if u is not None and v is not None:
+                h = math.radians(hdg)
+                along = (u * math.sin(h) + v * math.cos(h)) / 100.0 * MS_TO_KN   # cm/s -> kn
+        sog = max(1.0, speed_kn * (1.0 - x) + along)
+        seg_h = d / sog
         hours += seg_h
         calm += d / speed_kn
+        along_sum += along * d
+        dist_sum += d
         t += seg_h * 3600.0
-    return {"hours": hours, "calm_hours": calm, "max_hs": max_hs, "beyond_forecast": beyond}
+    return {"hours": hours, "calm_hours": calm, "max_hs": max_hs, "beyond_forecast": beyond,
+            "along_kn": (along_sum / dist_sum) if dist_sum else 0.0}
 
 
 def departures(rw, speed_kn, dwt, container=False, reverse=False, now_ts=None):
-    """Every forecast step from now on as a departure. Fuel/time extra % for each."""
+    """Every forecast step from now on as a departure. Fuel/time extra % for each:
+    total (waves + currents), waves only and currents only (None without a current forecast)."""
     times = [_epoch(t) for t in rw["times"]]
     if not times:
         return []
     now_ts = now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
+    cur_ok = has_currents(rw)
     out = []
     for t0 in times:
         if t0 < now_ts - 3 * 3600:
             continue
-        v = voyage(rw, t0, speed_kn, dwt, container, reverse)
+        v = voyage(rw, t0, speed_kn, dwt, container, reverse, True, cur_ok)
         if v["calm_hours"] <= 0:
             continue
         if v["beyond_forecast"] and out:
             break    # later departures would run past the forecast: not comparable
+        calm = v["calm_hours"]
+        w_only = voyage(rw, t0, speed_kn, dwt, container, reverse, True, False) if cur_ok else v
+        c_only = voyage(rw, t0, speed_kn, dwt, container, reverse, False, True) if cur_ok else None
         out.append({
             "depart": _iso(t0),
-            "extra_pct": round((v["hours"] / v["calm_hours"] - 1.0) * 100.0, 1),
+            "extra_pct": round((v["hours"] / calm - 1.0) * 100.0, 1),
+            "waves_pct": round((w_only["hours"] / calm - 1.0) * 100.0, 1),
+            "cur_pct": None if c_only is None else round((c_only["hours"] / calm - 1.0) * 100.0, 1),
+            "cur_kn": round(v["along_kn"], 2) if cur_ok else None,
             "hours": round(v["hours"], 1),
             "max_hs": round(v["max_hs"], 1),
             "partial": v["beyond_forecast"],
