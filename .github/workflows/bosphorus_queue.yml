@@ -1,0 +1,56 @@
+# Bosphorus queue sampler: every 4 hours, listens to aisstream.io for 6 minutes and
+# appends ONE line of counts (no MMSI, names or positions) to bosphorus_queue.csv
+# on the separate "data" branch, so the site on Render (main branch) is not redeployed.
+# Needs the repository secret AISSTREAM_KEY (Settings > Secrets and variables > Actions).
+name: Bosphorus queue sample
+
+on:
+  schedule:
+    - cron: "23 */4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bosphorus-queue
+  cancel-in-progress: false
+
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install websocket client
+        run: pip install "websockets>=12,<16"
+
+      - name: Open the data branch
+        run: |
+          if git fetch --depth=1 origin data:data; then
+            git worktree add databranch data
+          else
+            git worktree add --detach databranch
+            cd databranch
+            git checkout --orphan data
+            git rm -rf --quiet . || true
+          fi
+
+      - name: Sample AIS for 6 minutes
+        env:
+          AISSTREAM_KEY: ${{ secrets.AISSTREAM_KEY }}
+        run: python bosphorus_queue.py --minutes 6 --out databranch/bosphorus_queue.csv
+
+      - name: Save the counts on the data branch
+        run: |
+          cd databranch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bosphorus_queue.csv
+          git commit -m "Bosphorus queue sample" || exit 0
+          git push origin data

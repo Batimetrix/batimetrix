@@ -23,6 +23,7 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 
 DATASET_IDS = ["cmems_mod_blk_wav_anfc_2.5km_PT1H-i"]
+CUR_DATASET_IDS = ["cmems_mod_blk_phy-cur_anfc_2.5km_P1D-m"]   # daily surface currents (forecast)
 DOMAIN = (27.25, 40.5, 42.0, 47.33)   # lon0, lat0, lon1, lat1 of the wave model
 OUT = "waves_blacksea.json"
 R_NM = 3440.065
@@ -163,6 +164,44 @@ def open_waves(bbox, start, end, dataset_id=None):
     raise SystemExit(f"Wave dataset could not be opened: {last_err}")
 
 
+def extract_cur(pts, lats, lons, u, v):
+    """u, v: arrays [time, lat, lon] in m/s. Returns per-time lists of cm/s ints for each point."""
+    valid = np.isfinite(u).any(axis=0)
+    idx = [nearest_sea_index(lats, lons, valid, la, lo) for la, lo in pts]
+    u_out, v_out = [], []
+    for k in range(u.shape[0]):
+        ru, rv = [], []
+        for ij in idx:
+            a = u[k, ij[0], ij[1]] if ij else np.nan
+            b = v[k, ij[0], ij[1]] if ij else np.nan
+            ok = bool(np.isfinite(a) and np.isfinite(b))
+            ru.append(int(round(float(a) * 100)) if ok else None)
+            rv.append(int(round(float(b) * 100)) if ok else None)
+        u_out.append(ru)
+        v_out.append(rv)
+    missing = sum(1 for ij in idx if ij is None)
+    return u_out, v_out, missing
+
+
+def open_currents(bbox, start, end):
+    """Daily surface currents for the forecast window, or (None, None) if unavailable."""
+    import copernicusmarine
+    for ds_id in CUR_DATASET_IDS:
+        try:
+            ds = copernicusmarine.open_dataset(
+                dataset_id=ds_id, variables=["uo", "vo"],
+                minimum_longitude=bbox[0], maximum_longitude=bbox[2],
+                minimum_latitude=bbox[1], maximum_latitude=bbox[3],
+                minimum_depth=0, maximum_depth=3,
+                start_datetime=(start - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S"),
+                end_datetime=(end + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S"),
+            )
+            return ds_id, ds
+        except Exception as e:  # noqa
+            print(f"  akinti {ds_id}: {str(e)[:160]}")
+    return None, None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=5)
@@ -181,7 +220,8 @@ def main():
     start = now - timedelta(hours=now.hour % a.hours)
     end = start + timedelta(days=a.days)
     out = {"generated_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-           "source": "E.U. Copernicus Marine Service Information - BLKSEA_ANALYSISFORECAST_WAV_007_003",
+           "source": "E.U. Copernicus Marine Service Information - BLKSEA_ANALYSISFORECAST_WAV_007_003, BLKSEA_ANALYSISFORECAST_PHY_007_001",
+           "cur_dataset_id": None,
            "dataset_id": None, "step_hours": a.hours, "routes": {}}
 
     for key, wps in routes.items():
@@ -209,6 +249,24 @@ def main():
         mx = max(flat) / 10 if flat else None
         print(f"  {len(times)} zaman adimi ({times[0]} -> {times[-1]}), en yuksek dalga {mx} m, "
               f"veri olmayan nokta: {missing}")
+        cid, cds = open_currents(bbox, start, end)
+        if cds is not None:
+            cds = cds.load()
+            if "depth" in cds.dims:
+                cds = cds.isel(depth=0)
+            uu = cds["uo"].transpose("time", "latitude", "longitude").values
+            vv = cds["vo"].transpose("time", "latitude", "longitude").values
+            u_l, v_l, miss_c = extract_cur(pts, cds["latitude"].values, cds["longitude"].values, uu, vv)
+            out["cur_dataset_id"] = cid
+            r = out["routes"][key]
+            r["cur_times"] = [str(t)[:19] + "Z" for t in cds["time"].values]
+            r["u"], r["v"] = u_l, v_l
+            spd = [((a * a + b * b) ** 0.5) / 100 * 1.943844 for ru, rv in zip(u_l, v_l)
+                   for a, b in zip(ru, rv) if a is not None and b is not None]
+            print(f"  akinti: {len(r['cur_times'])} gun, en hizli {max(spd) if spd else 0:.2f} kn, "
+                  f"veri olmayan nokta: {miss_c}")
+        else:
+            print("  akinti tahmini alinamadi; bu rota sadece dalgayla hesaplanir.")
 
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(out, f, separators=(",", ":"))

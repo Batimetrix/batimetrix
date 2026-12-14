@@ -1,0 +1,65 @@
+# Daily wave + current forecast for the Black Sea routes (Route Check).
+# Runs fetch_waves.py, checks the result, and commits waves_blacksea.json to main,
+# which makes Render redeploy the site with the fresh forecast.
+# Needs repository secrets COPERNICUS_USERNAME and COPERNICUS_PASSWORD
+# (Settings > Secrets and variables > Actions). Nothing secret is written to the repo.
+name: Refresh Black Sea forecast
+
+on:
+  schedule:
+    - cron: "43 4 * * *"   # every day 04:43 UTC (07:43 Istanbul)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-forecast
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the Copernicus toolbox
+        run: pip install "copernicusmarine>=2.5,<3" numpy
+
+      - name: Download the forecast
+        env:
+          COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUS_USERNAME }}
+          COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUS_PASSWORD }}
+        run: python fetch_waves.py
+
+      - name: Check the result (nothing is committed if it looks wrong)
+        run: |
+          python - <<'EOF'
+          import json, sys
+          from datetime import datetime, timezone
+          d = json.load(open("waves_blacksea.json", encoding="utf-8"))
+          gen = datetime.fromisoformat(d["generated_utc"].replace("Z", "+00:00"))
+          age = (datetime.now(timezone.utc) - gen).total_seconds() / 3600
+          routes = d.get("routes", {})
+          cur = [k for k, r in routes.items() if r.get("u")]
+          print(f"routes: {len(routes)}, with currents: {len(cur)}, age: {age:.1f} h")
+          ok = age < 3 and len(routes) >= 5 and all(r.get("times") and r.get("hs") for r in routes.values())
+          if not ok:
+              sys.exit("forecast file looks wrong: not committed")
+          EOF
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add waves_blacksea.json
+          git commit -m "Daily Black Sea forecast" || exit 0
+          git pull --rebase origin main
+          git push origin HEAD:main
