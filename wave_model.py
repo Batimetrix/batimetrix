@@ -18,12 +18,24 @@ the voyage longer, and fuel per voyage grows by the same % as time.
 Speed loss is capped at 35 % (masters slow down or change course before that).
 => Good for comparing departure times on the same route; absolute % is an estimate.
 
+Wind (optional, from fetch_wind.py): the wave forecast is itself driven by wind, so the
+wind-made sea is already in Hs. What wind adds on top is air drag on the hull and
+superstructure (ISO 15016 style), computed from the apparent wind:
+  dR = 0.5 * rho_air * A_T * (C0 * cos(psi) * Va^2 - C0 * Vs^2)
+  (the still-air drag at ship speed Vs is already part of calm-water resistance)
+  A_T (frontal windage area) = B * H, B = Lpp / 6.2, H = 0.05 * Lpp + 6 (x1.5 container ships),
+  calm-water resistance from the Admiralty formula P = disp^(2/3) * V^3 / 450, disp = DWT / 0.75,
+  R = 0.7 * P / V; at constant engine setting speed loss ~ dR / (3 R).
+  Rough by design: good for comparing departure times, not an absolute figure.
+
 Forecast JSON (from fetch_waves.py):
   {"routes": {key: {"pts": [[lat, lon], ...], "times": [iso, ...],
                     "hs": [[dm per point] per time], "dir": [[deg] per time]}}}
   hs in decimetres (int) or null on land, dir = direction waves come FROM (deg).
   Optional currents: "cur_times": [iso, ...] (daily), "u"/"v": [[cm/s east/north per point] per day].
+  Optional wind (fetch_wind.py): "wind_times": [iso, ...], "wu"/"wv": [[0.1 m/s east/north per point] per time].
 """
+import bisect
 import math
 from datetime import datetime, timezone
 
@@ -135,21 +147,81 @@ def has_currents(rw):
     return bool(rw.get("u")) and bool(_cur_epochs(rw))
 
 
-def voyage(rw, t0, speed_kn, dwt, container=False, reverse=False, use_waves=True, use_cur=True):
+# ---------- wind (air drag) ----------
+RHO_AIR = 1.225
+C_AA0 = 0.8           # head-wind drag coefficient, typical cargo ship
+WIND_GAP_S = 4 * 3600  # a wind value is used only this close to its forecast time
+MIN_WIND_LOSS = -0.05  # a following wind helps a little, never more than 5 %
+
+
+def _wind_epochs(rw):
+    wt = rw.get("_wt_epochs")
+    if wt is None:
+        wt = [_epoch(t) for t in rw.get("wind_times") or []]
+        rw["_wt_epochs"] = wt
+    return wt
+
+
+def has_wind(rw):
+    return bool(rw.get("wu")) and bool(_wind_epochs(rw))
+
+
+def _wind_k(wt, t):
+    """Index of the wind time nearest to t, or None if none is within WIND_GAP_S."""
+    if not wt:
+        return None
+    i = bisect.bisect_left(wt, t)
+    best = None
+    for k in (i - 1, i):
+        if 0 <= k < len(wt) and (best is None or abs(wt[k] - t) < abs(wt[best] - t)):
+            best = k
+    return best if abs(wt[best] - t) <= WIND_GAP_S else None
+
+
+def ship_wind_params(dwt, speed_kn, container=False):
+    """Windage area (m2) and calm-water resistance (N) estimated from DWT and speed."""
+    lpp = lpp_from_dwt(dwt, container)
+    area = (lpp / 6.2) * (0.05 * lpp + 6.0) * (1.5 if container else 1.0)
+    disp = max(float(dwt), 100.0) / 0.75
+    power_kw = disp ** (2.0 / 3.0) * speed_kn ** 3 / 450.0
+    vs = max(speed_kn, 1.0) / MS_TO_KN
+    resistance = 0.7 * power_kw * 1000.0 / vs
+    return area, resistance
+
+
+def wind_loss(u, v, heading, speed_kn, area, resistance):
+    """Fraction of speed lost to air drag (negative = the wind helps).
+    u, v: true wind in m/s towards east / north; heading in degrees."""
+    vs = speed_kn / MS_TO_KN
+    h = math.radians(heading)
+    sx, sy = math.sin(h), math.cos(h)
+    ax, ay = u - vs * sx, v - vs * sy           # apparent wind (air relative to the ship)
+    va = math.hypot(ax, ay)
+    head = -(ax * sx + ay * sy)                 # = Va * cos(angle off the bow)
+    d_r = 0.5 * RHO_AIR * area * C_AA0 * (head * va - vs * vs)
+    x = d_r / (3.0 * resistance) if resistance > 0 else 0.0
+    return min(max(x, MIN_WIND_LOSS), MAX_LOSS)
+
+
+def voyage(rw, t0, speed_kn, dwt, container=False, reverse=False, use_waves=True, use_cur=True,
+           use_wind=True):
     """Simulate one departure at epoch t0 with constant engine setting.
-    Speed over ground = speed * (1 - wave loss) + current along the track.
-    Returns hours, calm hours, max Hs, mean along-track current (kn), coverage."""
+    Speed over ground = speed * (1 - wave loss - wind loss) + current along the track.
+    Returns hours, calm hours, max Hs, max wind, mean along-track current (kn), coverage."""
     pts = rw["pts"][::-1] if reverse else rw["pts"]
     n_p = len(pts)
     times = [_epoch(t) for t in rw["times"]]
     dt = (times[1] - times[0]) if len(times) > 1 else 3600.0
     ct = _cur_epochs(rw) if (use_cur and rw.get("u")) else []
     dtc = (ct[1] - ct[0]) if len(ct) > 1 else 86400.0
+    wt = _wind_epochs(rw) if (use_wind and rw.get("wu")) else []
+    area, resist = ship_wind_params(dwt, speed_kn, container) if wt else (0.0, 0.0)
     t = t0
     hours = calm = 0.0
-    max_hs = 0.0
+    max_hs = max_wind = 0.0
     along_sum = dist_sum = 0.0
     beyond = False
+    wind_missing = False
     for i in range(n_p - 1):
         la1, lo1 = pts[i]
         la2, lo2 = pts[i + 1]
@@ -171,6 +243,17 @@ def voyage(rw, t0, speed_kn, dwt, container=False, reverse=False, use_waves=True
             x = speed_loss(hs, rel, dwt, container)
             if hs is not None:
                 max_hs = max(max_hs, hs)
+        if wt:
+            kw = _wind_k(wt, t)
+            wu = rw["wu"][kw][j] if kw is not None else None
+            wv = rw["wv"][kw][j] if kw is not None else None
+            if wu is None or wv is None:
+                wind_missing = True
+            else:
+                wu, wv = wu / 10.0, wv / 10.0                  # 0.1 m/s -> m/s
+                x += wind_loss(wu, wv, hdg, speed_kn, area, resist)
+                max_wind = max(max_wind, math.hypot(wu, wv))
+        x = min(x, MAX_LOSS)
         along = 0.0
         if ct:
             kc = int(round((t - ct[0]) / dtc))
@@ -186,38 +269,44 @@ def voyage(rw, t0, speed_kn, dwt, container=False, reverse=False, use_waves=True
         along_sum += along * d
         dist_sum += d
         t += seg_h * 3600.0
-    return {"hours": hours, "calm_hours": calm, "max_hs": max_hs, "beyond_forecast": beyond,
+    return {"hours": hours, "calm_hours": calm, "max_hs": max_hs, "max_wind": max_wind,
+            "beyond_forecast": beyond, "wind_missing": wind_missing,
             "along_kn": (along_sum / dist_sum) if dist_sum else 0.0}
 
 
 def departures(rw, speed_kn, dwt, container=False, reverse=False, now_ts=None):
     """Every forecast step from now on as a departure. Fuel/time extra % for each:
-    total (waves + currents), waves only and currents only (None without a current forecast)."""
+    total (waves + wind + currents), waves_pct = waves and wind (the weather part, no current),
+    wind_pct = wind drag only, cur_pct = currents only (None when that forecast is missing)."""
     times = [_epoch(t) for t in rw["times"]]
     if not times:
         return []
     now_ts = now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
     cur_ok = has_currents(rw)
+    wind_ok = has_wind(rw)
     out = []
     for t0 in times:
         if t0 < now_ts - 3 * 3600:
             continue
-        v = voyage(rw, t0, speed_kn, dwt, container, reverse, True, cur_ok)
+        v = voyage(rw, t0, speed_kn, dwt, container, reverse, True, cur_ok, wind_ok)
         if v["calm_hours"] <= 0:
             continue
         if v["beyond_forecast"] and out:
             break    # later departures would run past the forecast: not comparable
         calm = v["calm_hours"]
-        w_only = voyage(rw, t0, speed_kn, dwt, container, reverse, True, False) if cur_ok else v
-        c_only = voyage(rw, t0, speed_kn, dwt, container, reverse, False, True) if cur_ok else None
+        w_only = voyage(rw, t0, speed_kn, dwt, container, reverse, True, False, wind_ok) if cur_ok else v
+        c_only = voyage(rw, t0, speed_kn, dwt, container, reverse, False, True, False) if cur_ok else None
+        a_only = voyage(rw, t0, speed_kn, dwt, container, reverse, False, False, True) if wind_ok else None
         out.append({
             "depart": _iso(t0),
             "extra_pct": round((v["hours"] / calm - 1.0) * 100.0, 1),
             "waves_pct": round((w_only["hours"] / calm - 1.0) * 100.0, 1),
+            "wind_pct": None if a_only is None else round((a_only["hours"] / calm - 1.0) * 100.0, 1),
             "cur_pct": None if c_only is None else round((c_only["hours"] / calm - 1.0) * 100.0, 1),
             "cur_kn": round(v["along_kn"], 2) if cur_ok else None,
             "hours": round(v["hours"], 1),
             "max_hs": round(v["max_hs"], 1),
-            "partial": v["beyond_forecast"],
+            "max_wind_kn": round(v["max_wind"] * MS_TO_KN) if wind_ok else None,
+            "partial": v["beyond_forecast"] or (wind_ok and v["wind_missing"]),
         })
     return out

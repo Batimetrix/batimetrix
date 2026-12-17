@@ -1,6 +1,10 @@
-# Daily wave + current forecast for the Black Sea routes (Route Check).
-# Runs fetch_waves.py, checks the result, and commits waves_blacksea.json to main,
-# which makes Render redeploy the site with the fresh forecast.
+# Daily wave + current + wind forecast for the Black Sea routes (Route Check).
+# 1. fetch_waves.py: Copernicus waves and currents.
+# 2. fetch_wind.py: ECMWF 10 m wind (open data, CC BY 4.0). Optional: if it fails,
+#    the site simply keeps waves and currents.
+# 3. Checks the result and commits waves_blacksea.json to main (Render redeploys).
+# 4. forecast_log.py: appends the day's recommended departure times (OTD) to
+#    departure_log.csv on the separate "data" branch (no redeploy).
 # Needs repository secrets COPERNICUS_USERNAME and COPERNICUS_PASSWORD
 # (Settings > Secrets and variables > Actions). Nothing secret is written to the repo.
 name: Refresh Black Sea forecast
@@ -39,6 +43,13 @@ jobs:
           COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUS_PASSWORD }}
         run: python fetch_waves.py
 
+      - name: Add ECMWF wind (optional)
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libeccodes-dev
+          pip install "ecmwf-opendata>=0.3" eccodes
+          python fetch_wind.py
+
       - name: Check the result (nothing is committed if it looks wrong)
         run: |
           python - <<'EOF'
@@ -49,7 +60,8 @@ jobs:
           age = (datetime.now(timezone.utc) - gen).total_seconds() / 3600
           routes = d.get("routes", {})
           cur = [k for k, r in routes.items() if r.get("u")]
-          print(f"routes: {len(routes)}, with currents: {len(cur)}, age: {age:.1f} h")
+          wind = [k for k, r in routes.items() if r.get("wu")]
+          print(f"routes: {len(routes)}, with currents: {len(cur)}, with wind: {len(wind)}, age: {age:.1f} h")
           ok = age < 3 and len(routes) >= 5 and all(r.get("times") and r.get("hs") for r in routes.values())
           if not ok:
               sys.exit("forecast file looks wrong: not committed")
@@ -63,3 +75,31 @@ jobs:
           git commit -m "Daily Black Sea forecast" || exit 0
           git pull --rebase origin main
           git push origin HEAD:main
+
+      - name: Open the data branch
+        run: |
+          if git fetch origin data:data; then
+            git worktree add databranch data
+          else
+            git worktree add --detach databranch
+            cd databranch
+            git checkout --orphan data
+            git rm -rf --quiet . || true
+          fi
+
+      - name: Write the departure log
+        run: python forecast_log.py --waves waves_blacksea.json --out databranch/departure_log.csv
+
+      - name: Save the log on the data branch
+        run: |
+          cd databranch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add departure_log.csv
+          git commit -m "Daily departure log" || exit 0
+          for i in 1 2 3; do
+            git push origin data && exit 0
+            git pull --rebase origin data || true
+            sleep 5
+          done
+          exit 1
