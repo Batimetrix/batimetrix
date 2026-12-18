@@ -1,0 +1,54 @@
+# Baltic AIS sampler: about every 20 minutes, takes one snapshot of cargo ships and
+# tankers under way in Finnish waters from Fintraffic's open AIS API (Digitraffic,
+# CC BY 4.0, no key needed) and saves it on the separate "ais-baltic" branch, so the
+# site on Render (main branch) is not redeployed. validate_baltic.py uses these
+# snapshots to check the model against real ship speeds.
+name: Baltic AIS sample
+
+on:
+  schedule:
+    - cron: "7,27,47 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: baltic-ais
+  cancel-in-progress: false
+
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Open the ais-baltic branch
+        run: |
+          if git fetch --depth=1 origin ais-baltic:ais-baltic; then
+            git worktree add aisbranch ais-baltic
+          else
+            git worktree add --detach aisbranch
+            cd aisbranch
+            git checkout --orphan ais-baltic
+            git rm -rf --quiet . || true
+          fi
+
+      - name: Take one snapshot
+        run: python3 fetch_baltic_ais.py --out aisbranch/ais
+
+      - name: Save it on the ais-baltic branch
+        run: |
+          cd aisbranch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -d ais ]; then git add ais; fi
+          if [ -f README.md ]; then git add README.md; fi
+          git commit -q -m "Baltic AIS snapshot" || exit 0
+          for i in 1 2 3; do
+            git push -q origin ais-baltic && exit 0
+            git pull -q --rebase origin ais-baltic || true
+            sleep 5
+          done
+          exit 1

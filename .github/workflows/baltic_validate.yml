@@ -1,0 +1,63 @@
+# Baltic validation: compares the site's wave/wind/current model with real ship speeds.
+# Uses the AIS snapshots on the "ais-baltic" branch (baltic_ais.yml) and Copernicus
+# Marine Baltic data, and saves the report in validation/ on the same branch.
+# Runs every Monday and on demand. Needs the secrets COPERNICUS_USERNAME and
+# COPERNICUS_PASSWORD (already set for the Black Sea forecast).
+name: Baltic validation
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"   # Mondays 06:17 UTC
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Days of snapshots to use"
+        default: "14"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: baltic-validate
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the Copernicus toolbox
+        run: pip install "copernicusmarine>=2.5,<3" numpy pandas
+
+      - name: Open the ais-baltic branch
+        run: |
+          git fetch --depth=1 origin ais-baltic:ais-baltic
+          git worktree add aisbranch ais-baltic
+
+      - name: Compare the model with the ships
+        env:
+          COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUS_USERNAME }}
+          COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUS_PASSWORD }}
+        run: |
+          python validate_baltic.py --ais aisbranch/ais --out aisbranch/validation --days ${{ github.event.inputs.days || '14' }}
+          cat aisbranch/validation/baltic_report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save the report on the ais-baltic branch
+        run: |
+          cd aisbranch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add validation
+          git commit -q -m "Baltic validation report" || exit 0
+          for i in 1 2 3; do
+            git push -q origin ais-baltic && exit 0
+            git pull -q --rebase origin ais-baltic || true
+            sleep 5
+          done
+          exit 1
