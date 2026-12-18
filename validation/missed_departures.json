@@ -1,0 +1,148 @@
+{
+ "generated_utc": "2026-12-18T21:18:01Z",
+ "window_h": 12,
+ "departures_found": 59,
+ "routes_method": {
+  "searoute": 17
+ },
+ "fields": {
+  "waves": "cmems_mod_bal_wav_anfc_PT1H-i",
+  "currents": "cmems_mod_bal_phy_anfc_PT1H-i",
+  "ice": "cmems_mod_bal_phy_anfc_PT1H-i",
+  "wind": "cmems_obs-wind_glo_phy_nrt_l4_0.125deg_PT1H"
+ },
+ "period": [
+  "2026-12-14T05:15Z",
+  "2026-12-18T19:34Z"
+ ],
+ "departures_evaluated": 16,
+ "skipped": {
+  "no_port_position": 40,
+  "route_too_short": 0,
+  "no_wave_data": 3
+ },
+ "eua_eur_per_t": 86.22,
+ "eua_note": "Platts nearest-December EUA, assessed 18 Dec 2026",
+ "ice_on_route_not_counted": 7,
+ "with_mrv_fuel": 7,
+ "wind_used_share": 0.0,
+ "missed_pct": {
+  "median": 0.21,
+  "mean": 0.21,
+  "share_over_1pct": 0.0,
+  "share_over_3pct": 0.0
+ },
+ "extra_actual_pct_median": 0.14,
+ "best_offset": {
+  "earlier": 5,
+  "same_hour": 1,
+  "later": 3
+ },
+ "planned_vs_actual": {
+  "n": 9,
+  "median_pct_points": 0.0,
+  "note": "planned (first ETD) minus actual extra; > 0 = leaving at the plan would have cost more"
+ },
+ "totals": {
+  "missed_fuel_t": 0.2,
+  "missed_co2_t": 0.7,
+  "missed_ets_eur": 44.0
+ },
+ "routes": [
+  {
+   "route": "FIUKI -> DKAAR",
+   "departures": 1,
+   "missed_fuel_t": 0.08,
+   "median_missed_pct": 0.43
+  },
+  {
+   "route": "FIMHQ -> FITKU",
+   "departures": 1,
+   "missed_fuel_t": 0.06,
+   "median_missed_pct": 0.27
+  },
+  {
+   "route": "FITKU -> NOKRS",
+   "departures": 1,
+   "missed_fuel_t": 0.03,
+   "median_missed_pct": 0.21
+  },
+  {
+   "route": "FIMHQ -> SESTO",
+   "departures": 1,
+   "missed_fuel_t": 0.03,
+   "median_missed_pct": 0.19
+  },
+  {
+   "route": "FIKTK -> EESLM",
+   "departures": 1,
+   "missed_fuel_t": 0.02,
+   "median_missed_pct": 0.25
+  },
+  {
+   "route": "FIKTK -> SESLI",
+   "departures": 1,
+   "missed_fuel_t": 0.02,
+   "median_missed_pct": 0.14
+  },
+  {
+   "route": "FIECK -> SEGRH",
+   "departures": 2,
+   "missed_fuel_t": 0.01,
+   "median_missed_pct": 0.18
+  },
+  {
+   "route": "FIANK -> FIUKI",
+   "departures": 1,
+   "missed_fuel_t": 0.0,
+   "median_missed_pct": 0.0
+  }
+ ],
+ "top_departures": [
+  {
+   "port": "FIUKI",
+   "next_port": "DKAAR",
+   "atd": "2026-12-18T13:30:00Z",
+   "best_offset_h": -6,
+   "missed_pct": 0.43,
+   "missed_fuel_t": 0.078,
+   "missed_ets_eur": 21.7
+  },
+  {
+   "port": "FIMHQ",
+   "next_port": "FITKU",
+   "atd": "2026-12-18T12:23:00Z",
+   "best_offset_h": -4,
+   "missed_pct": 0.27,
+   "missed_fuel_t": 0.057,
+   "missed_ets_eur": 13.4
+  },
+  {
+   "port": "FITKU",
+   "next_port": "NOKRS",
+   "atd": "2026-12-18T09:55:00Z",
+   "best_offset_h": 9,
+   "missed_pct": 0.21,
+   "missed_fuel_t": 0.032,
+   "missed_ets_eur": 0.0
+  },
+  {
+   "port": "FIMHQ",
+   "next_port": "SESTO",
+   "atd": "2026-12-18T12:23:00Z",
+   "best_offset_h": -1,
+   "missed_pct": 0.19,
+   "missed_fuel_t": 0.027,
+   "missed_ets_eur": 6.5
+  },
+  {
+   "port": "FIKTK",
+   "next_port": "EESLM",
+   "atd": "2026-12-18T07:10:00Z",
+   "best_offset_h": -2,
+   "missed_pct": 0.25,
+   "missed_fuel_t": 0.018,
+   "missed_ets_eur": 0.0
+  }
+ ]
+}

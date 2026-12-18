@@ -1,11 +1,11 @@
 {
- "generated_utc": "2026-12-18T15:48:27Z",
+ "generated_utc": "2026-12-18T21:17:58Z",
  "period": [
   "2026-12-18T12:56Z",
-  "2026-12-18T15:21Z"
+  "2026-12-18T20:19Z"
  ],
  "port_positions": 171,
- "episodes": 110,
+ "episodes": 181,
  "linked_to_finnish_port": 0,
- "not_linked": 110
+ "not_linked": 181
 }
