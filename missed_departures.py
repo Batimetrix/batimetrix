@@ -62,6 +62,13 @@ ICE_STOP = 0.15
 DEFAULT_SPEED = 12.0
 DEFAULT_LEN = 140.0
 CO2_PER_FUEL = 3.151                      # same factor as the site
+# last fallback: approximate harbour positions for busy ports that have no position in
+# Digitraffic or UN/LOCODE (only the start/end of a sea route; searoute snaps to sea)
+PORT_EXTRA = {"FIHKO": (59.82, 22.97), "LVRIX": (56.96, 24.08), "LTKLJ": (55.71, 21.12),
+              "SEHLD": (56.04, 12.69)}
+# liner traffic sails to a timetable, so its departure hour is rarely free to choose
+LINER_TYPES = {"Ro-pax ship", "Passenger ship", "Ro-ro ship", "Container ship",
+               "Container/ro-ro cargo ship", "Vehicle carrier"}
 EEA = set("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE "
           "NO IS LI".split())
 R_NM = 3440.065
@@ -212,6 +219,9 @@ def port_positions(needed):
         found = {p: un[p] for p in missing if p in un}
         ports.update(found)
         src["unlocode"] = len(found)
+    extra = {p: PORT_EXTRA[p] for p in needed if p not in ports and p in PORT_EXTRA}
+    ports.update(extra)
+    src["builtin"] = len(extra)
     src["missing"] = sorted(p for p in needed if p not in ports)
     return ports, src
 
@@ -413,6 +423,7 @@ def evaluate(dep, routes, speeds, mrv, med, F, eua, window_h=WINDOW_H):
             "next_port": d.next_port, "atd": d.atd, "etd_first": d.etd_first, "route_nm": round(nm, 1),
             "route": method + (" (cut at model edge)" if cut else ""), "speed_kn": round(speed, 1),
             "speed_src": "AIS" if sp else "default", "ship_type": stype, "fuel_src": fuel_src,
+            "segment": "liner" if stype in LINER_TYPES else ("tramp" if stype else "unknown"),
             "extra_actual_pct": round(float(extra[i0]), 2), "extra_best_pct": round(float(extra[best]), 2),
             "best_offset_h": int(offsets[best]), "missed_pct": round(float(extra[i0] - extra[best]), 2),
             "missed_h": round(missed_h, 2), "etd_extra_pct": etd_extra,
@@ -451,6 +462,12 @@ def summarize(ev, skipped, eua, eua_note):
             "n": int(both.sum()),
             "median_pct_points": round(float((e[both] - c.loc[both, "extra_actual_pct"]).median()), 2),
             "note": "planned (first ETD) minus actual extra; > 0 = leaving at the plan would have cost more"}
+    rep["by_segment"] = {
+        seg: {"departures": int(len(g)), "median_missed_pct": round(float(g["missed_pct"].median()), 2),
+              "share_over_1pct": round(float((g["missed_pct"] >= 1).mean()), 2),
+              "missed_fuel_t": round(float(g["missed_fuel_t"].sum()), 2),
+              "missed_ets_eur": round(float(g["missed_ets_eur"].sum()), 0)}
+        for seg, g in c.groupby("segment")}
     rep["totals"] = {"missed_fuel_t": round(float(c["missed_fuel_t"].sum()), 1),
                      "missed_co2_t": round(float(c["missed_co2_t"].sum()), 1),
                      "missed_ets_eur": round(float(c["missed_ets_eur"].sum()), 0)}
@@ -474,7 +491,7 @@ def write(rep, ev, out):
              f"Generated: {rep['generated_utc']}", ""]
     for k in ["period", "departures_found", "departures_evaluated", "skipped", "port_positions",
               "ice_on_route_not_counted",
-              "with_mrv_fuel", "wind_used_share", "missed_pct", "extra_actual_pct_median", "best_offset",
+              "with_mrv_fuel", "wind_used_share", "missed_pct", "by_segment", "extra_actual_pct_median", "best_offset",
               "planned_vs_actual", "totals", "eua_eur_per_t", "eua_note", "fields"]:
         if k in rep:
             lines.append(f"- {k}: {rep[k]}")
@@ -513,9 +530,9 @@ def main():
     dep = dep.sort_values("atd_t").tail(a.max_departures).reset_index(drop=True)
     ports, src = port_positions(set(dep["port"]) | set(dep["next_port"]))
     rep["port_positions"] = {"digitraffic": src["digitraffic"], "unlocode": src.get("unlocode", 0),
-                             "missing": src["missing"][:25]}
+                             "builtin": src.get("builtin", 0), "missing": src["missing"][:25]}
     print(f"Port positions: {src['digitraffic']} from Digitraffic, {src.get('unlocode', 0)} from UN/LOCODE, "
-          f"missing {len(src['missing'])}: {' '.join(src['missing'][:15])}")
+          f"{src.get('builtin', 0)} built in, missing {len(src['missing'])}: {' '.join(src['missing'][:15])}")
     mrv, med = mrv_lookup(a.mrv)
     speeds = ship_speeds(a.ais)
     print(f"Ports with positions: {len(ports)}, ships in MRV: {len(mrv)}, ships with AIS speed: {len(speeds)}")
