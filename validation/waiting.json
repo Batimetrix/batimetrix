@@ -1,4 +1,11 @@
 {
- "generated_utc": "2026-12-18T14:23:06Z",
- "note": "No anchor episodes yet."
+ "generated_utc": "2026-12-18T15:48:27Z",
+ "period": [
+  "2026-12-18T12:56Z",
+  "2026-12-18T15:21Z"
+ ],
+ "port_positions": 171,
+ "episodes": 110,
+ "linked_to_finnish_port": 0,
+ "not_linked": 110
 }
