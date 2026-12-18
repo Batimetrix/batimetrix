@@ -1,7 +1,9 @@
 # Baltic validation: compares the site's wave/wind/current model with real ship speeds.
 # Uses the AIS snapshots on the "ais-baltic" branch (baltic_ais.yml) and Copernicus
 # Marine Baltic data, and saves the report in validation/ on the same branch.
-# Also measures waiting at anchor before Finnish ports (waiting_baltic.py, optional step).
+# Also measures waiting at anchor before Finnish ports (waiting_baltic.py) and what each
+# real departure missed against the best departure hour (missed_departures.py, with fuel
+# from the EU MRV table in reference/ and EU ETS euros); both are optional steps.
 # Runs every Monday and on demand. Needs the secrets COPERNICUS_USERNAME and
 # COPERNICUS_PASSWORD (already set for the Black Sea forecast).
 name: Baltic validation
@@ -25,7 +27,7 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -34,7 +36,9 @@ jobs:
           python-version: "3.12"
 
       - name: Install the Copernicus toolbox
-        run: pip install "copernicusmarine>=2.5,<3" numpy pandas
+        run: |
+          pip install "copernicusmarine>=2.5,<3" numpy pandas
+          pip install searoute || echo "searoute not installed: straight routes will be used"
 
       - name: Open the ais-baltic branch
         run: |
@@ -54,6 +58,15 @@ jobs:
         run: |
           python waiting_baltic.py --ais aisbranch/ais --portcalls aisbranch/portcalls --out aisbranch/validation --days ${{ github.event.inputs.days || '14' }}
           cat aisbranch/validation/waiting.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Missed departures (optional)
+        continue-on-error: true
+        env:
+          COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUS_USERNAME }}
+          COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUS_PASSWORD }}
+        run: |
+          python missed_departures.py --portcalls aisbranch/portcalls --ais aisbranch/ais --mrv reference/mrv_ships.csv.gz --out aisbranch/validation --days 7
+          cat aisbranch/validation/missed_departures.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save the report on the ais-baltic branch
         run: |
