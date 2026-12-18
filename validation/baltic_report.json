@@ -1,5 +1,5 @@
 {
- "generated_utc": "2026-12-18T21:17:24Z",
+ "generated_utc": "2026-12-18T21:32:20Z",
  "snapshots": 9,
  "positions_raw": 1657,
  "model": "wave_model.py (site model)",
@@ -75,32 +75,32 @@
   },
   {
    "pred_kn": -0.004,
-   "obs_kn": 0.099,
+   "obs_kn": 0.121,
    "n": 58
   },
   {
    "pred_kn": 0.0,
-   "obs_kn": -0.054,
+   "obs_kn": -0.002,
    "n": 58
   },
   {
    "pred_kn": 0.0,
-   "obs_kn": -0.077,
+   "obs_kn": -0.053,
    "n": 58
   },
   {
    "pred_kn": 0.0,
-   "obs_kn": 0.064,
+   "obs_kn": 0.008,
    "n": 58
   },
   {
    "pred_kn": 0.0,
-   "obs_kn": 0.089,
+   "obs_kn": 0.035,
    "n": 58
   },
   {
    "pred_kn": 0.004,
-   "obs_kn": -0.042,
+   "obs_kn": -0.03,
    "n": 57
   },
   {
