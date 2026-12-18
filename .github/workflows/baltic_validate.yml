@@ -65,7 +65,7 @@ jobs:
           COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUS_USERNAME }}
           COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUS_PASSWORD }}
         run: |
-          python missed_departures.py --portcalls aisbranch/portcalls --ais aisbranch/ais --mrv reference/mrv_ships.csv.gz --out aisbranch/validation --days 7
+          python missed_departures.py --portcalls aisbranch/portcalls --ais aisbranch/ais --mrv reference/mrv_ships.csv.gz --out aisbranch/validation --days 7 --forecasts aisbranch/forecasts
           cat aisbranch/validation/missed_departures.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save the report on the ais-baltic branch

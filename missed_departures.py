@@ -22,6 +22,13 @@ Fuel and money:
 This is a weather-only upper bound: a ship may have had to leave when it did (cargo,
 berth, crew, contracts). Ice on the route: the departure is listed but not counted.
 
+"If they had followed us" (with --forecasts): for routes in the recommendation log
+(baltic_forecast_log.py) the latest recommendation issued at least LEAD_H hours before the
+ATD is taken, i.e. made only from the forecast known then. Its best hour inside the same
++/- 12 h window is sailed with the analysis data like the others:
+    followed gain = actual - followed   (can be negative: the forecast can be wrong)
+    captured      = sum of followed gains / sum of hindsight missed, over the same departures
+
 Data: E.U. Copernicus Marine Service Information (Baltic waves, currents, sea ice; global
 L4 wind); EMSA THETIS-MRV (EU MRV publication of information);
 Source: Fintraffic / digitraffic.fi, license CC 4.0 BY (port calls, ports, AIS).
@@ -57,6 +64,7 @@ SEG_NM = 8.0
 WINDOW_H = 12
 FIELD_STEP_H = 3                          # model fields read every 3 hours
 MIN_ROUTE_NM = 15.0
+LEAD_H = 6                                # a recommendation must be this old at the ATD
 MIN_COVER = 0.8                           # share of route points with wave data
 ICE_STOP = 0.15
 DEFAULT_SPEED = 12.0
@@ -365,10 +373,53 @@ def ets_share(a, b):
     return 1.0 if ina and inb else 0.5 if ina or inb else 0.0
 
 
-def build_routes(dep, ports):
-    """{(port, next_port): (mids, dist, hdg, nm, cut, method)} for every pair with positions."""
+def load_logs(fc_dir):
+    """{(from, to): [(issued_t, first_dep_t, step_s, curve np.array), ...]} sorted by issue time."""
+    logs = {}
+    for f in sorted(glob.glob(os.path.join(fc_dir, "*", "*.csv.gz"))):
+        try:
+            d = pd.read_csv(f, dtype=str).fillna("")
+        except Exception:  # noqa
+            continue
+        for r in d.to_dict("records"):
+            curve = np.array([float(x) if x else np.nan for x in r["extra_pct"].split(";")])
+            logs.setdefault((r["from"], r["to"]), []).append(
+                (_epoch(r["issued_utc"]), _epoch(r["first_dep_utc"]), 3600.0 * float(r["step_h"] or 1), curve))
+    for v in logs.values():
+        v.sort(key=lambda x: x[0])
+    return logs
+
+
+def recommendation(logs, key, atd_t, window_h):
+    """Offset (h, from ATD) of the best hour in the latest log issued >= LEAD_H before ATD,
+    inside +/- window_h, plus its issue time and the forecast's own predicted gain."""
+    best = None
+    for issued, first, step, curve in logs.get(key, []):
+        if issued <= atd_t - LEAD_H * 3600:
+            best = (issued, first, step, curve)
+    if best is None:
+        return None
+    issued, first, step, curve = best
+    times = first + np.arange(curve.size) * step
+    inwin = np.isfinite(curve) & (np.abs(times - atd_t) <= window_h * 3600 + 1)
+    if not inwin.any():
+        return None
+    j = int(np.argmin(np.where(inwin, curve, np.inf)))
+    k = int(round((times[j] - atd_t) / 3600.0))
+    at = np.where(np.abs(times - atd_t) < 1800)[0]
+    fc_gain = float(curve[at[0]] - curve[j]) if len(at) and np.isfinite(curve[at[0]]) else None
+    return k, issued, fc_gain
+
+
+def build_routes(dep, ports, route_set=None):
+    """{(port, next_port): (mids, dist, hdg, nm, cut, method)} for every pair with positions.
+    Pairs in the recommendation route set use its stored geometry (the same as logged)."""
     routes = {}
+    for k, r in (route_set or {}).items():
+        routes[(r["from"], r["to"])] = md_prepare(r)
     for key in set(zip(dep["port"], dep["next_port"])):
+        if key in routes:
+            continue
         a, b = ports.get(key[0]), ports.get(key[1])
         if a is not None and b is not None and in_box(*a):
             pts, method = sea_route(a, b)
@@ -376,7 +427,11 @@ def build_routes(dep, ports):
     return routes
 
 
-def evaluate(dep, routes, speeds, mrv, med, F, eua, window_h=WINDOW_H):
+def md_prepare(r):
+    return prepare_route([tuple(p) for p in r["pts"]]) + (r.get("method", "route set"),)
+
+
+def evaluate(dep, routes, speeds, mrv, med, F, eua, window_h=WINDOW_H, logs=None):
     rows, skipped = [], {"no_port_position": 0, "route_too_short": 0, "no_wave_data": 0}
     offsets = np.arange(-window_h, window_h + 1)
     for d in dep.itertuples(index=False):
@@ -418,6 +473,18 @@ def evaluate(dep, routes, speeds, mrv, med, F, eua, window_h=WINDOW_H):
         missed_h = float(hours[i0] - hours[best])
         missed_fuel = calm_fuel * missed_h / calm
         missed_co2 = missed_fuel * ratio
+        fol = {"rec_issued_utc": "", "rec_offset_h": "", "followed_extra_pct": "", "followed_gain_pct": "",
+               "forecast_gain_pct": "", "followed_fuel_t": "", "followed_ets_eur": ""}
+        rec = recommendation(logs, key, d.atd_t, window_h) if logs else None
+        if rec is not None and ok[i0 + rec[0]]:
+            k, issued, fc_gain = rec
+            fh = float(hours[i0] - hours[i0 + k])
+            ff = calm_fuel * fh / calm
+            fol = {"rec_issued_utc": datetime.fromtimestamp(issued, tz=timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
+                   "rec_offset_h": k, "followed_extra_pct": round(float(extra[i0 + k]), 2),
+                   "followed_gain_pct": round(float(extra[i0] - extra[i0 + k]), 2),
+                   "forecast_gain_pct": round(fc_gain, 2) if fc_gain is not None else "",
+                   "followed_fuel_t": round(ff, 3), "followed_ets_eur": round(ff * ratio * share * eua, 1)}
         rows.append({
             "port_call_id": d.port_call_id, "imo": imo or "", "mmsi": mmsi or "", "port": d.port,
             "next_port": d.next_port, "atd": d.atd, "etd_first": d.etd_first, "route_nm": round(nm, 1),
@@ -430,7 +497,7 @@ def evaluate(dep, routes, speeds, mrv, med, F, eua, window_h=WINDOW_H):
             "calm_fuel_t": round(calm_fuel, 2), "missed_fuel_t": round(missed_fuel, 3),
             "missed_co2_t": round(missed_co2, 3), "ets_share": share,
             "missed_ets_eur": round(missed_co2 * share * eua, 1),
-            "wind_cover": round(float(wcover[i0]), 2), "ice": bool(ice[i0] > ICE_STOP),
+            "wind_cover": round(float(wcover[i0]), 2), "ice": bool(ice[i0] > ICE_STOP), **fol,
         })
     return pd.DataFrame(rows), skipped
 
@@ -475,6 +542,21 @@ def summarize(ev, skipped, eua, eua_note):
                                              med=("missed_pct", "median")).sort_values("fuel", ascending=False)
     rep["routes"] = [{"route": f"{a} -> {b}", "departures": int(r["n"]), "missed_fuel_t": round(float(r["fuel"]), 2),
                       "median_missed_pct": round(float(r["med"]), 2)} for (a, b), r in g.head(10).iterrows()]
+    if "followed_gain_pct" in c:
+        fg = pd.to_numeric(c["followed_gain_pct"], errors="coerce")
+        sub = c[fg.notna()]
+        if len(sub):
+            fgs = fg[fg.notna()]
+            ms = sub["missed_pct"].sum()
+            rep["followed"] = {
+                "departures": int(len(sub)), "median_gain_pct": round(float(fgs.median()), 2),
+                "mean_gain_pct": round(float(fgs.mean()), 2),
+                "share_better_than_actual": round(float((fgs > 0.05).mean()), 2),
+                "share_worse_than_actual": round(float((fgs < -0.05).mean()), 2),
+                "captured_share_of_hindsight": round(float(fgs.sum() / ms), 2) if ms > 0 else None,
+                "fuel_t": round(float(pd.to_numeric(sub["followed_fuel_t"]).sum()), 2),
+                "ets_eur": round(float(pd.to_numeric(sub["followed_ets_eur"]).sum()), 0),
+                "note": f"recommendations issued at least {LEAD_H} h before ATD, forecast data only"}
     top = c.sort_values("missed_fuel_t", ascending=False).head(5)
     rep["top_departures"] = top[["port", "next_port", "atd", "best_offset_h", "missed_pct", "missed_fuel_t",
                                  "missed_ets_eur"]].to_dict("records")
@@ -492,7 +574,7 @@ def write(rep, ev, out):
     for k in ["period", "departures_found", "departures_evaluated", "skipped", "port_positions",
               "ice_on_route_not_counted",
               "with_mrv_fuel", "wind_used_share", "missed_pct", "by_segment", "extra_actual_pct_median", "best_offset",
-              "planned_vs_actual", "totals", "eua_eur_per_t", "eua_note", "fields"]:
+              "planned_vs_actual", "followed", "totals", "eua_eur_per_t", "eua_note", "fields"]:
         if k in rep:
             lines.append(f"- {k}: {rep[k]}")
     if rep.get("routes"):
@@ -518,6 +600,7 @@ def main():
     ap.add_argument("--eua", type=float, default=86.22, help="EUA price, EUR per t CO2")
     ap.add_argument("--eua-note", default="Platts nearest-December EUA, assessed 18 Dec 2026")
     ap.add_argument("--max-departures", type=int, default=500)
+    ap.add_argument("--forecasts", default="", help="recommendation log folder (baltic_forecast_log.py)")
     a = ap.parse_args()
     now = datetime.now(timezone.utc)
     rep = {"generated_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "window_h": a.window_h}
@@ -536,7 +619,13 @@ def main():
     mrv, med = mrv_lookup(a.mrv)
     speeds = ship_speeds(a.ais)
     print(f"Ports with positions: {len(ports)}, ships in MRV: {len(mrv)}, ships with AIS speed: {len(speeds)}")
-    routes = build_routes(dep, ports)
+    route_set, logs = {}, {}
+    if a.forecasts and os.path.exists(os.path.join(a.forecasts, "routes.json")):
+        with open(os.path.join(a.forecasts, "routes.json"), encoding="utf-8") as f:
+            route_set = json.load(f).get("routes", {})
+        logs = load_logs(a.forecasts)
+        print(f"Recommendation log: {len(route_set)} routes, {sum(len(v) for v in logs.values())} logged forecasts")
+    routes = build_routes(dep, ports, route_set)
     methods = pd.Series([r[5] for r in routes.values()]).value_counts().to_dict()
     print(f"Routes: {len(routes)} port pairs ({methods})")
     rep["routes_method"] = methods
@@ -556,7 +645,7 @@ def main():
     if "waves" not in F:
         rep["note"] = "Wave data not available."
         return write(rep, pd.DataFrame(), a.out)
-    ev, skipped = evaluate(dep, routes, speeds, mrv, med, F, a.eua, a.window_h)
+    ev, skipped = evaluate(dep, routes, speeds, mrv, med, F, a.eua, a.window_h, logs)
     rep["period"] = [datetime.fromtimestamp(dep["atd_t"].min(), tz=timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
                      datetime.fromtimestamp(dep["atd_t"].max(), tz=timezone.utc).strftime("%Y-%m-%dT%H:%MZ")]
     rep.update(summarize(ev, skipped, a.eua, a.eua_note))

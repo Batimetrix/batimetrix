@@ -1,0 +1,62 @@
+# Baltic recommendation log: twice a day, logs the best departure hour for the next 72 h on
+# the busiest Baltic routes, from the forecasts as they are now (Copernicus Baltic waves,
+# currents, sea ice; ECMWF IFS 10 m wind). Copernicus erases old forecast cycles and ECMWF
+# open data keeps about 4 days, so this log is the only record of what Batimetrix would have
+# advised. Saved in forecasts/ on the "ais-baltic" branch; missed_departures.py scores it.
+# Needs the secrets COPERNICUS_USERNAME and COPERNICUS_PASSWORD.
+name: Baltic forecast log
+
+on:
+  schedule:
+    - cron: "41 5,17 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: baltic-forecast
+  cancel-in-progress: false
+
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the tools
+        run: |
+          pip install "copernicusmarine>=2.5,<3" numpy pandas
+          pip install searoute || echo "searoute not installed: straight routes will be used"
+          sudo apt-get update -qq && sudo apt-get install -y -qq libeccodes-dev || true
+          pip install "ecmwf-opendata>=0.3" eccodes || echo "wind tools not installed: no wind"
+
+      - name: Open the ais-baltic branch
+        run: |
+          git fetch --depth=1 origin ais-baltic:ais-baltic
+          git worktree add aisbranch ais-baltic
+
+      - name: Log the recommendations
+        env:
+          COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUS_USERNAME }}
+          COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUS_PASSWORD }}
+        run: python baltic_forecast_log.py --portcalls aisbranch/portcalls --mrv reference/mrv_ships.csv.gz --out aisbranch/forecasts
+
+      - name: Save it on the ais-baltic branch
+        run: |
+          cd aisbranch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -d forecasts ]; then git add forecasts; fi
+          git commit -q -m "Baltic recommendation log" || exit 0
+          for i in 1 2 3; do
+            git push -q origin ais-baltic && exit 0
+            git pull -q --rebase origin ais-baltic || true
+            sleep 5
+          done
+          exit 1
