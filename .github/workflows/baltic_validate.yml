@@ -1,6 +1,7 @@
 # Baltic validation: compares the site's wave/wind/current model with real ship speeds.
 # Uses the AIS snapshots on the "ais-baltic" branch (baltic_ais.yml) and Copernicus
 # Marine Baltic data, and saves the report in validation/ on the same branch.
+# Also measures waiting at anchor before Finnish ports (waiting_baltic.py, optional step).
 # Runs every Monday and on demand. Needs the secrets COPERNICUS_USERNAME and
 # COPERNICUS_PASSWORD (already set for the Black Sea forecast).
 name: Baltic validation
@@ -47,6 +48,12 @@ jobs:
         run: |
           python validate_baltic.py --ais aisbranch/ais --out aisbranch/validation --days ${{ github.event.inputs.days || '14' }}
           cat aisbranch/validation/baltic_report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Waiting at anchor (optional)
+        continue-on-error: true
+        run: |
+          python waiting_baltic.py --ais aisbranch/ais --portcalls aisbranch/portcalls --out aisbranch/validation --days ${{ github.event.inputs.days || '14' }}
+          cat aisbranch/validation/waiting.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save the report on the ais-baltic branch
         run: |

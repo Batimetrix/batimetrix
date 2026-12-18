@@ -1,15 +1,16 @@
 """
 Batimetrix - Baltic AIS sampler (data for validating the wave/wind/current model).
 
-Takes ONE snapshot of cargo ships and tankers under way in Finnish waters from
-Fintraffic's open AIS API (Digitraffic) and writes it as a small CSV.gz:
+Takes ONE snapshot of cargo ships and tankers under way in Finnish waters, plus those
+at anchor (AIS status 1, any speed: the raw data of the "Waiting" object, see
+waiting_baltic.py), from Fintraffic's open AIS API (Digitraffic) as a small CSV.gz:
     <out>/<YYYY-MM-DD>/<HHMM>.csv.gz      (UTC)
 validate_baltic.py later compares the ships' speeds with the model.
 
 Source: Fintraffic / digitraffic.fi, license CC 4.0 BY
         https://creativecommons.org/licenses/by/4.0/
-Changes made: only cargo ships and tankers under way are kept, joined with their
-static data (type, size, draught); positions rounded to 5 decimals.
+Changes made: only cargo ships and tankers under way or at anchor are kept, joined
+with their static data (type, size, draught); positions rounded to 5 decimals.
 
 Usage:  python fetch_baltic_ais.py --out aisbranch/ais
 Standard library only. On a network error it prints SKIP and writes nothing (exit 0),
@@ -35,16 +36,18 @@ FRESH_S = 15 * 60                            # keep positions received in the la
 MIN_SOG = 3.0
 MAX_SOG = 40.0                               # 102.3 = not available
 SHIP_TYPES = range(70, 90)                   # 70-79 cargo, 80-89 tanker
-NAV_SKIP = {1, 5, 6}                         # at anchor, moored, aground
+NAV_SKIP = {5, 6}                            # moored, aground
+AT_ANCHOR = 1                                # kept at any speed (waiting ships)
 FIELDS = ["t", "mmsi", "imo", "lat", "lon", "sog", "cog", "hdg", "nav",
           "type", "len", "beam", "draught_dm"]
 ATTRIBUTION = "Source: Fintraffic / digitraffic.fi, license CC 4.0 BY"
 
 README = f"""# Baltic validation data (Batimetrix)
 
-- `ais/`: snapshots of cargo ships and tankers under way in Finnish waters, taken about
-  every 20 minutes by `fetch_baltic_ais.py`, used to check the Batimetrix wave/wind/current
-  model against real ship speeds (`validate_baltic.py`, reports in `validation/`).
+- `ais/`: snapshots of cargo ships and tankers under way (and at anchor, nav = 1) in
+  Finnish waters, taken about every 20 minutes by `fetch_baltic_ais.py`, used to check the
+  Batimetrix wave/wind/current model against real ship speeds (`validate_baltic.py`) and to
+  measure waiting at anchor before port (`waiting_baltic.py`); reports in `validation/`.
 - `portcalls/`: port calls at Finnish ports (estimated and actual arrival/departure times),
   fetched about hourly by `fetch_portcalls.py`; only new or changed records are written.
 
@@ -113,13 +116,13 @@ def _dims(v):
 
 
 def select(locs, vessels, now_s):
-    """Rows for cargo ships / tankers under way inside BOX with a fresh position."""
+    """Rows for cargo ships / tankers under way (or at anchor) inside BOX, fresh position."""
     meta = {}
     for v in vessels or []:
         m = v.get("mmsi")
         if m is not None:
             meta[int(m)] = v
-    rows, stats = [], {"positions": 0, "fresh_in_box": 0}
+    rows, stats = [], {"positions": 0, "fresh_in_box": 0, "at_anchor": 0}
     lon0, lat0, lon1, lat1 = BOX
     for f in (locs or {}).get("features", []):
         stats["positions"] += 1
@@ -141,8 +144,14 @@ def select(locs, vessels, now_s):
         except (TypeError, ValueError):
             continue
         sog = _num(p.get("sog"))
+        if sog is not None and not (0 <= sog < MAX_SOG):
+            sog = None
         nav = p.get("navStat")
-        if stype not in SHIP_TYPES or sog is None or not (MIN_SOG <= sog < MAX_SOG) or nav in NAV_SKIP:
+        if stype not in SHIP_TYPES:
+            continue
+        if nav == AT_ANCHOR:
+            stats["at_anchor"] += 1
+        elif sog is None or sog < MIN_SOG or nav in NAV_SKIP:
             continue
         cog = _num(p.get("cog"))
         hdg = _num(p.get("heading"))
@@ -150,7 +159,7 @@ def select(locs, vessels, now_s):
         dr = _num(v.get("draught"))
         rows.append({
             "t": int(t), "mmsi": mmsi, "imo": v.get("imo") or "",
-            "lat": round(lat, 5), "lon": round(lon, 5), "sog": round(sog, 1),
+            "lat": round(lat, 5), "lon": round(lon, 5), "sog": round(sog, 1) if sog is not None else "",
             "cog": round(cog, 1) if cog is not None and 0 <= cog < 360 else "",
             "hdg": int(hdg) if hdg is not None and 0 <= hdg < 360 else "",
             "nav": nav if nav is not None else "", "type": stype,
@@ -203,10 +212,10 @@ def main():
               f"{st['fresh_in_box']} fresh in box)")
         return 0
     path = write_rows(rows, a.out, now_s)
-    ships = len({r["mmsi"] for r in rows})
+    ships = len({r["mmsi"] for r in rows}) - st["at_anchor"]
     print(f"{datetime.fromtimestamp(now_s, tz=timezone.utc):%Y-%m-%d %H:%MZ}: "
           f"{st['positions']} positions, {st['fresh_in_box']} fresh in box, "
-          f"{ships} cargo/tanker under way -> {path}")
+          f"{ships} cargo/tanker under way, {st['at_anchor']} at anchor -> {path}")
     print(ATTRIBUTION)
     return 0
 
