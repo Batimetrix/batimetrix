@@ -1,6 +1,6 @@
 # Baltic validation report
 
-Generated: 2026-12-18T12:47:42Z
+Generated: 2026-12-18T12:50:24Z
 
 - snapshots: 1
 - positions_raw: 106
