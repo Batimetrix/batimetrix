@@ -1,6 +1,6 @@
 # Baltic validation report
 
-Generated: 2026-12-18T21:35:00Z
+Generated: 2026-12-18T21:39:47Z
 
 - period: ['2026-12-18T12:36Z', '2026-12-18T15:21Z']
 - snapshots: 9
