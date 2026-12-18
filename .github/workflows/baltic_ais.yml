@@ -1,15 +1,17 @@
-# Baltic AIS sampler: about every 20 minutes, takes one snapshot of cargo ships and
-# tankers under way in Finnish waters from Fintraffic's open AIS API (Digitraffic,
-# CC BY 4.0, no key needed) and saves it on the separate "ais-baltic" branch, so the
-# site on Render (main branch) is not redeployed. validate_baltic.py uses these
-# snapshots to check the model against real ship speeds.
+# Baltic AIS sampler: every run takes 3 snapshots, 20 minutes apart, of cargo ships and
+# tankers under way or at anchor in Finnish waters from Fintraffic's open AIS API
+# (Digitraffic, CC BY 4.0, no key needed) and saves them on the separate "ais-baltic"
+# branch, so the site on Render (main branch) is not redeployed. validate_baltic.py and
+# waiting_baltic.py use these snapshots.
+# Why 3 per run: GitHub's scheduler often skips or delays frequent cron runs, so one
+# hourly run that samples for 40 minutes gives steady data even when runs are missed.
 # About once an hour it also saves new or changed port calls at Finnish ports
-# (estimated and actual arrival/departure times; fetch_portcalls.py, optional step).
+# (estimated and actual arrival/departure times; fetch_portcalls.py; a failure is skipped).
 name: Baltic AIS sample
 
 on:
   schedule:
-    - cron: "7,27,47 * * * *"
+    - cron: "7 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -22,7 +24,7 @@ concurrency:
 jobs:
   sample:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
 
@@ -37,12 +39,13 @@ jobs:
             git rm -rf --quiet . || true
           fi
 
-      - name: Take one snapshot
-        run: python3 fetch_baltic_ais.py --out aisbranch/ais
-
-      - name: Port calls (about hourly, optional)
-        continue-on-error: true
-        run: python3 fetch_portcalls.py --out aisbranch/portcalls
+      - name: Take 3 snapshots, 20 minutes apart (port calls about hourly)
+        run: |
+          for i in 1 2 3; do
+            python3 fetch_baltic_ais.py --out aisbranch/ais
+            python3 fetch_portcalls.py --out aisbranch/portcalls || echo "portcalls: failed, skipped"
+            if [ "$i" -lt 3 ]; then sleep 1190; fi
+          done
 
       - name: Save it on the ais-baltic branch
         run: |
