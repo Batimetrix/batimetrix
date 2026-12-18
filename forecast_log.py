@@ -12,7 +12,9 @@ Columns:
   now_utc, now_extra_pct              leaving at the first forecast step
   otd_utc, otd_extra_pct              best departure in the forecast window
   otd_waves_pct (waves + wind), otd_wind_pct, otd_cur_pct, otd_max_hs, otd_max_wind_kn, otd_hours,
-  gain_pts (= now_extra_pct - otd_extra_pct), n_departures, model (wave_model.py fingerprint)
+  gain_pts (= now_extra_pct - otd_extra_pct), n_departures, model (wave_model.py fingerprint),
+  otd_warnings: NAVAREA III warnings near the route that are in force during the OTD voyage
+  (ids separated by spaces; from fetch_navwarnings.py)
 Running twice on the same forecast adds nothing. Only counts and times are written.
 
 Usage:
@@ -31,7 +33,23 @@ import wave_model as wm
 FIELDS = ["issued_utc", "forecast_utc", "wind_run", "route", "direction", "ref_dwt", "ref_speed_kn",
           "now_utc", "now_extra_pct", "otd_utc", "otd_extra_pct", "otd_waves_pct", "otd_wind_pct",
           "otd_cur_pct", "otd_max_hs", "otd_max_wind_kn", "otd_hours", "gain_pts", "n_departures",
-          "model"]
+          "model", "otd_warnings"]
+
+
+def _ts(iso):
+    return datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp() if iso else None
+
+
+def active_warnings(rw, depart_iso, hours):
+    """Ids of the route's warnings in force at some time during [depart, depart + hours]."""
+    t0 = _ts(depart_iso)
+    t1 = t0 + hours * 3600
+    out = []
+    for w in rw.get("warnings") or []:
+        f, t = _ts(w.get("from")), _ts(w.get("to"))
+        if (f is None or f <= t1) and (t is None or t >= t0):
+            out.append(w["id"])
+    return " ".join(out)
 
 
 def model_fingerprint():
@@ -71,6 +89,7 @@ def rows_for(data, dwt, speed, issued, model, now_ts=None):
                 "otd_max_wind_kn": _num(best.get("max_wind_kn")), "otd_hours": best["hours"],
                 "gain_pts": round(now["extra_pct"] - best["extra_pct"], 1),
                 "n_departures": len(deps), "model": model,
+                "otd_warnings": active_warnings(rw, best["depart"], best["hours"]),
             })
     return out
 
@@ -81,10 +100,17 @@ def append(path, rows):
     if exists:
         with open(path, newline="", encoding="utf-8") as f:
             rd = csv.DictReader(f)
-            if rd.fieldnames != FIELDS:
+            old_fields, old_rows = rd.fieldnames or [], list(rd)
+        if old_fields != FIELDS:
+            if old_fields != FIELDS[:len(old_fields)]:
                 raise SystemExit(f"{path}: unexpected columns, not touched")
-            for r in rd:
-                seen.add((r["forecast_utc"], r["route"], r["direction"], r["ref_dwt"], r["ref_speed_kn"]))
+            with open(path, "w", newline="", encoding="utf-8") as f:   # new columns added: upgrade
+                w = csv.DictWriter(f, fieldnames=FIELDS, lineterminator="\n")
+                w.writeheader()
+                w.writerows({k: r.get(k, "") for k in FIELDS} for r in old_rows)
+            print(f"{path}: {len(FIELDS) - len(old_fields)} yeni sutun eklendi, {len(old_rows)} eski satir korundu")
+        for r in old_rows:
+            seen.add((r["forecast_utc"], r["route"], r["direction"], r["ref_dwt"], r["ref_speed_kn"]))
     new = [r for r in rows if (r["forecast_utc"], r["route"], r["direction"],
                                str(r["ref_dwt"]), str(r["ref_speed_kn"])) not in seen]
     if new:
@@ -116,7 +142,7 @@ def main():
     for r in rows:
         print(f"{r['route']:>24} {r['direction']:>4}: simdi {r['now_extra_pct']:+.1f}%, "
               f"en iyi {r['otd_utc'][5:16].replace('T', ' ')} UTC {r['otd_extra_pct']:+.1f}% "
-              f"(kazanc {r['gain_pts']:.1f} puan)")
+              f"(kazanc {r['gain_pts']:.1f} puan)" + (f", uyari: {r['otd_warnings']}" if r["otd_warnings"] else ""))
     print(f"{len(new)} yeni satir -> {a.out}" + ("" if new else " (bu tahmin zaten kayitli)"))
     return 0
 

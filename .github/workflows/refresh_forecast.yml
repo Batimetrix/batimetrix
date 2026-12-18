@@ -2,6 +2,7 @@
 # 1. fetch_waves.py: Copernicus waves and currents.
 # 2. fetch_wind.py: ECMWF 10 m wind (open data, CC BY 4.0). Optional: if it fails,
 #    the site simply keeps waves and currents.
+#    fetch_navwarnings.py: NAVAREA III warnings near each route (optional, same rule).
 # 3. Checks the result and commits waves_blacksea.json to main (Render redeploys).
 # 4. forecast_log.py: appends the day's recommended departure times (OTD) to
 #    departure_log.csv on the separate "data" branch (no redeploy).
@@ -50,6 +51,10 @@ jobs:
           pip install "ecmwf-opendata>=0.3" eccodes
           python fetch_wind.py
 
+      - name: Add NAVAREA III warnings (optional)
+        continue-on-error: true
+        run: python fetch_navwarnings.py
+
       - name: Check the result (nothing is committed if it looks wrong)
         run: |
           python - <<'EOF'
@@ -61,7 +66,9 @@ jobs:
           routes = d.get("routes", {})
           cur = [k for k, r in routes.items() if r.get("u")]
           wind = [k for k, r in routes.items() if r.get("wu")]
-          print(f"routes: {len(routes)}, with currents: {len(cur)}, with wind: {len(wind)}, age: {age:.1f} h")
+          warn = sum(len(r.get("warnings") or []) for r in routes.values())
+          print(f"routes: {len(routes)}, with currents: {len(cur)}, with wind: {len(wind)}, "
+                f"warnings near routes: {warn}, general: {len(d.get('warnings_general') or [])}, age: {age:.1f} h")
           ok = age < 3 and len(routes) >= 5 and all(r.get("times") and r.get("hs") for r in routes.values())
           if not ok:
               sys.exit("forecast file looks wrong: not committed")
