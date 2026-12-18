@@ -99,17 +99,19 @@ def coords(text):
 
 
 def category(subject, text):
-    s = (subject + " " + text).upper()
-    if re.search(r"IN FORCE|NAVTEX|NAVAREA III WARNINGS|WEEKLY GROUP", subject.upper()):
+    """Subject line first (it names the warning), the full text only if the subject says nothing."""
+    subj = subject.upper()
+    if re.search(r"IN FORCE|NAVTEX|NAVAREA III WARNINGS|WEEKLY GROUP", subj):
         return "admin"
-    if "MINE" in s:
-        return "mines"
-    if "WAR RISK" in s or "WARLIKE" in s:
-        return "war_risk"
-    if re.search(r"PLATFORM|DRILLING|\bRIG\b", s):
-        return "drilling"
-    if re.search(r"CORRIDOR|ENTRY AND EXIT|PORTS|FAIRWAY|CHANNEL", s):
-        return "corridor"
+    for s in (subj, (subject + " " + text).upper()):
+        if "MINE" in s:
+            return "mines"
+        if "WAR RISK" in s or "WARLIKE" in s:
+            return "war_risk"
+        if re.search(r"PLATFORM|DRILLING|\bRIG\b", s):
+            return "drilling"
+        if re.search(r"CORRIDOR|ENTRY AND EXIT|PORTS|FAIRWAY|CHANNEL", s):
+            return "corridor"
     return "other"
 
 
