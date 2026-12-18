@@ -1,14 +1,21 @@
-# Baltic AIS validation data (Batimetrix)
+# Baltic validation data (Batimetrix)
 
-Snapshots of cargo ships and tankers under way in Finnish waters, taken about every
-20 minutes by `fetch_baltic_ais.py`, used to check the Batimetrix wave/wind/current
-model against real ship speeds (`validate_baltic.py`, reports in `validation/`).
+- `ais/`: snapshots of cargo ships and tankers under way in Finnish waters, taken about
+  every 20 minutes by `fetch_baltic_ais.py`, used to check the Batimetrix wave/wind/current
+  model against real ship speeds (`validate_baltic.py`, reports in `validation/`).
+- `portcalls/`: port calls at Finnish ports (estimated and actual arrival/departure times),
+  fetched about hourly by `fetch_portcalls.py`; only new or changed records are written.
 
 Source: Fintraffic / digitraffic.fi, license CC 4.0 BY - https://www.digitraffic.fi/en/marine-traffic/
 License: https://creativecommons.org/licenses/by/4.0/
 Changes: filtered to cargo ships and tankers under way, joined with static data,
 positions rounded to 5 decimals. Provided as is, without warranty.
 
-Columns: t (UTC epoch s, time received), mmsi, imo, lat, lon, sog (kn), cog (deg),
+ais/ columns: t (UTC epoch s, time received), mmsi, imo, lat, lon, sog (kn), cog (deg),
 hdg (deg, empty = not available), nav (AIS navigational status), type (AIS ship type),
 len and beam (m, from AIS reference points), draught_dm (AIS draught, decimetres).
+
+portcalls/ columns: seen_utc (when we fetched it), port_call_id, updated_utc, imo, mmsi,
+vessel_type, port, prev_port, next_port (UN/LOCODE), area, berth, with_cargo, and for each of
+eta / ata / etd / atd: the time, its source (_src) and when it was recorded (_rec).
+Not kept: names of ships, agents or masters, crew and passenger counts, free text.
