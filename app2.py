@@ -170,22 +170,11 @@ ROUTES = {
     },
     "odessa_istanbul": {
         "name": "Odessa → Istanbul",
-        "waypoints": [
-            {"name":"Odessa Approach","lat":46.3,"lon":30.9,"depth":20,"ssh":0.07},
-            {"name":"West BS","lat":44.0,"lon":31.0,"depth":800,"ssh":0.1},
-            {"name":"Central BS","lat":42.5,"lon":32.0,"depth":1100,"ssh":0.09},
-            {"name":"Bosphorus Exit","lat":41.3,"lon":29.15,"depth":80,"ssh":0.05},
-        ]
+        "waypoints": [{"name": "Odessa Approach", "lat": 46.3, "lon": 30.9, "depth": 20, "ssh": 0.07}, {"name": "UA corridor h", "lat": 46.3307, "lon": 30.8, "depth": 800, "ssh": 0.1}, {"name": "UA corridor g", "lat": 46.1802, "lon": 30.6807, "depth": 800, "ssh": 0.1}, {"name": "UA corridor f", "lat": 46.0567, "lon": 30.5433, "depth": 800, "ssh": 0.1}, {"name": "UA corridor e", "lat": 45.981, "lon": 30.5132, "depth": 800, "ssh": 0.1}, {"name": "UA corridor d", "lat": 45.7967, "lon": 30.3783, "depth": 800, "ssh": 0.1}, {"name": "UA corridor c", "lat": 45.65, "lon": 30.095, "depth": 800, "ssh": 0.1}, {"name": "UA corridor b", "lat": 45.2333, "lon": 30.0167, "depth": 800, "ssh": 0.1}, {"name": "UA corridor a", "lat": 45.0833, "lon": 30.05, "depth": 800, "ssh": 0.1}, {"name": "Bosphorus north approach", "lat": 41.25, "lon": 29.13, "depth": 800, "ssh": 0.1}, {"name": "Bosphorus Exit", "lat": 41.3, "lon": 29.15, "depth": 80, "ssh": 0.05}]
     },
     "batumi_constanta": {
         "name": "Batumi → Constanta",
-        "waypoints": [
-            {"name":"Batumi Approach","lat":41.7,"lon":41.5,"depth":50,"ssh":0.07},
-            {"name":"East BS","lat":42.0,"lon":38.0,"depth":900,"ssh":0.09},
-            {"name":"Ince Burun N","lat":42.35,"lon":35.0,"depth":1500,"ssh":0.08},
-            {"name":"Central BS","lat":42.2,"lon":33.0,"depth":1100,"ssh":0.08},
-            {"name":"Constanta Approach","lat":44.1,"lon":28.8,"depth":30,"ssh":0.06},
-        ]
+        "waypoints": [{"name": "Batumi Approach", "lat": 41.7, "lon": 41.5, "depth": 50, "ssh": 0.07}, {"name": "East BS", "lat": 42.0, "lon": 38.0, "depth": 900, "ssh": 0.09}, {"name": "Ince Burun N", "lat": 42.35, "lon": 35.0, "depth": 1500, "ssh": 0.08}, {"name": "Central BS", "lat": 42.2, "lon": 33.0, "depth": 1100, "ssh": 0.08}, {"name": "North of Sakarya field", "lat": 43.45, "lon": 31.75, "depth": 1100, "ssh": 0.08}, {"name": "Constanta Approach", "lat": 44.1, "lon": 28.8, "depth": 30, "ssh": 0.06}]
     },
     "karadeniz_sakin": {
         "name": "Black Sea — Calm",
