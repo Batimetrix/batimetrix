@@ -40,25 +40,32 @@ FIELDS = ["t", "mmsi", "imo", "lat", "lon", "sog", "cog", "hdg", "nav",
           "type", "len", "beam", "draught_dm"]
 ATTRIBUTION = "Source: Fintraffic / digitraffic.fi, license CC 4.0 BY"
 
-README = f"""# Baltic AIS validation data (Batimetrix)
+README = f"""# Baltic validation data (Batimetrix)
 
-Snapshots of cargo ships and tankers under way in Finnish waters, taken about every
-20 minutes by `fetch_baltic_ais.py`, used to check the Batimetrix wave/wind/current
-model against real ship speeds (`validate_baltic.py`, reports in `validation/`).
+- `ais/`: snapshots of cargo ships and tankers under way in Finnish waters, taken about
+  every 20 minutes by `fetch_baltic_ais.py`, used to check the Batimetrix wave/wind/current
+  model against real ship speeds (`validate_baltic.py`, reports in `validation/`).
+- `portcalls/`: port calls at Finnish ports (estimated and actual arrival/departure times),
+  fetched about hourly by `fetch_portcalls.py`; only new or changed records are written.
 
 {ATTRIBUTION} - https://www.digitraffic.fi/en/marine-traffic/
 License: https://creativecommons.org/licenses/by/4.0/
 Changes: filtered to cargo ships and tankers under way, joined with static data,
 positions rounded to 5 decimals. Provided as is, without warranty.
 
-Columns: t (UTC epoch s, time received), mmsi, imo, lat, lon, sog (kn), cog (deg),
+ais/ columns: t (UTC epoch s, time received), mmsi, imo, lat, lon, sog (kn), cog (deg),
 hdg (deg, empty = not available), nav (AIS navigational status), type (AIS ship type),
 len and beam (m, from AIS reference points), draught_dm (AIS draught, decimetres).
+
+portcalls/ columns: seen_utc (when we fetched it), port_call_id, updated_utc, imo, mmsi,
+vessel_type, port, prev_port, next_port (UN/LOCODE), area, berth, with_cargo, and for each of
+eta / ata / etd / atd: the time, its source (_src) and when it was recorded (_rec).
+Not kept: names of ships, agents or masters, crew and passenger counts, free text.
 """
 
 
 def get_json(path, params=None, timeout=60, tries=3):
-    url = BASE + path + ("?" + urlencode(params) if params else "")
+    url = (path if path.startswith("http") else BASE + path) + ("?" + urlencode(params) if params else "")
     req = Request(url, headers={"Digitraffic-User": USER, "Accept-Encoding": "gzip",
                                 "Accept": "application/json"})
     last = None
@@ -169,11 +176,15 @@ def write_rows(rows, out_dir, now_s):
     w.writerows(rows)
     with open(path, "wb") as f:
         f.write(gzip.compress(buf.getvalue().encode("utf-8"), mtime=0))
-    readme = os.path.join(os.path.dirname(os.path.abspath(out_dir)), "README.md")
-    if not os.path.exists(readme):
-        with open(readme, "w", encoding="utf-8") as f:
-            f.write(README)
+    write_readme(out_dir)
     return path
+
+
+def write_readme(out_dir):
+    """README next to the data folder; rewritten every time so it stays current."""
+    readme = os.path.join(os.path.dirname(os.path.abspath(out_dir)), "README.md")
+    with open(readme, "w", encoding="utf-8", newline="\n") as f:
+        f.write(README)
 
 
 def main():

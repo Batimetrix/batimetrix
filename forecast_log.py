@@ -15,6 +15,9 @@ Columns:
   gain_pts (= now_extra_pct - otd_extra_pct), n_departures, model (wave_model.py fingerprint),
   otd_warnings: NAVAREA III warnings near the route that are in force during the OTD voyage
   (ids separated by spaces; from fetch_navwarnings.py)
+  route_fp: route version, a fingerprint of the route's points ("rt-" + 8 hex). It changes when
+  a route is redrawn, so every row says which version of the route it was computed on.
+  Rows written before this column existed have it empty.
 Running twice on the same forecast adds nothing. Only counts and times are written.
 
 Usage:
@@ -33,7 +36,7 @@ import wave_model as wm
 FIELDS = ["issued_utc", "forecast_utc", "wind_run", "route", "direction", "ref_dwt", "ref_speed_kn",
           "now_utc", "now_extra_pct", "otd_utc", "otd_extra_pct", "otd_waves_pct", "otd_wind_pct",
           "otd_cur_pct", "otd_max_hs", "otd_max_wind_kn", "otd_hours", "gain_pts", "n_departures",
-          "model", "otd_warnings"]
+          "model", "otd_warnings", "route_fp"]
 
 
 def _ts(iso):
@@ -56,6 +59,11 @@ def model_fingerprint():
     path = os.path.join(os.path.dirname(os.path.abspath(wm.__file__)), "wave_model.py")
     with open(path, "rb") as f:
         return "wm-" + hashlib.sha1(f.read()).hexdigest()[:8]
+
+
+def route_fingerprint(rw):
+    pts = [[round(float(a), 4), round(float(b), 4)] for a, b in rw.get("pts") or []]
+    return "rt-" + hashlib.sha1(json.dumps(pts, separators=(",", ":")).encode()).hexdigest()[:8]
 
 
 def _num(x):
@@ -90,6 +98,7 @@ def rows_for(data, dwt, speed, issued, model, now_ts=None):
                 "gain_pts": round(now["extra_pct"] - best["extra_pct"], 1),
                 "n_departures": len(deps), "model": model,
                 "otd_warnings": active_warnings(rw, best["depart"], best["hours"]),
+                "route_fp": route_fingerprint(rw),
             })
     return out
 
@@ -142,7 +151,7 @@ def main():
     for r in rows:
         print(f"{r['route']:>24} {r['direction']:>4}: simdi {r['now_extra_pct']:+.1f}%, "
               f"en iyi {r['otd_utc'][5:16].replace('T', ' ')} UTC {r['otd_extra_pct']:+.1f}% "
-              f"(kazanc {r['gain_pts']:.1f} puan)" + (f", uyari: {r['otd_warnings']}" if r["otd_warnings"] else ""))
+              f"(kazanc {r['gain_pts']:.1f} puan, rota {r['route_fp']})" + (f", uyari: {r['otd_warnings']}" if r["otd_warnings"] else ""))
     print(f"{len(new)} yeni satir -> {a.out}" + ("" if new else " (bu tahmin zaten kayitli)"))
     return 0
 

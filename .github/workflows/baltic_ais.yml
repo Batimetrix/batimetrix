@@ -3,6 +3,8 @@
 # CC BY 4.0, no key needed) and saves it on the separate "ais-baltic" branch, so the
 # site on Render (main branch) is not redeployed. validate_baltic.py uses these
 # snapshots to check the model against real ship speeds.
+# About once an hour it also saves new or changed port calls at Finnish ports
+# (estimated and actual arrival/departure times; fetch_portcalls.py, optional step).
 name: Baltic AIS sample
 
 on:
@@ -38,14 +40,19 @@ jobs:
       - name: Take one snapshot
         run: python3 fetch_baltic_ais.py --out aisbranch/ais
 
+      - name: Port calls (about hourly, optional)
+        continue-on-error: true
+        run: python3 fetch_portcalls.py --out aisbranch/portcalls
+
       - name: Save it on the ais-baltic branch
         run: |
           cd aisbranch
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if [ -d ais ]; then git add ais; fi
+          if [ -d portcalls ]; then git add portcalls; fi
           if [ -f README.md ]; then git add README.md; fi
-          git commit -q -m "Baltic AIS snapshot" || exit 0
+          git commit -q -m "Baltic AIS snapshot and port calls" || exit 0
           for i in 1 2 3; do
             git push -q origin ais-baltic && exit 0
             git pull -q --rebase origin ais-baltic || true
