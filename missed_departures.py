@@ -31,10 +31,13 @@ Usage (Copernicus login needed):
         --mrv reference/mrv_ships.csv.gz --out aisbranch/validation --days 7
 """
 import argparse
+import csv
 import glob
+import io
 import json
 import math
 import os
+import re
 from datetime import datetime, timezone
 
 import numpy as np
@@ -45,6 +48,10 @@ from validate_baltic import (ICE_IDS, PHY_IDS, WAV_IDS, WIND_IDS, Grid, _epoch,
                              dwt_for_length)
 
 PORTS_URL = "https://meri.digitraffic.fi/api/port-call/v1/ports"
+# fallback for ports Digitraffic gives without a position: UN/LOCODE code list (UNECE),
+# packaged by datahub.io / GitHub "datasets" under ODC-PDDL
+UNLOCODE_URLS = ["https://raw.githubusercontent.com/datasets/un-locode/main/data/code-list.csv",
+                 "https://raw.githubusercontent.com/datasets/un-locode/master/data/code-list.csv"]
 BAL_BOX = (9.0, 53.6, 31.0, 66.0)        # Baltic model area (lon0, lat0, lon1, lat1)
 SEG_NM = 8.0
 WINDOW_H = 12
@@ -165,6 +172,48 @@ def load_ports():
             lon, lat = g["coordinates"][:2]
             out[loc] = (float(lat), float(lon))
     return out
+
+
+def parse_unlocode(text):
+    """{locode: (lat, lon)} from the UN/LOCODE code list CSV (Coordinates like '6010N 02457E')."""
+    out = {}
+    for r in csv.DictReader(io.StringIO(text)):
+        m = re.match(r"^(\d{2})(\d{2})([NS])\s+(\d{3})(\d{2})([EW])$", (r.get("Coordinates") or "").strip())
+        if not m or not r.get("Country") or not r.get("Location"):
+            continue
+        lat = (int(m.group(1)) + int(m.group(2)) / 60.0) * (1 if m.group(3) == "N" else -1)
+        lon = (int(m.group(4)) + int(m.group(5)) / 60.0) * (1 if m.group(6) == "E" else -1)
+        out[r["Country"].strip() + r["Location"].strip()] = (lat, lon)
+    return out
+
+
+def fetch_unlocode():
+    from urllib.request import Request, urlopen
+    for url in UNLOCODE_URLS:
+        try:
+            with urlopen(Request(url, headers={"User-Agent": "Batimetrix"}), timeout=90) as r:
+                return parse_unlocode(r.read().decode("utf-8", "replace"))
+        except Exception as e:  # noqa
+            print(f"  UN/LOCODE {url[-40:]}: {str(e)[:100]}")
+    return {}
+
+
+def port_positions(needed):
+    """Digitraffic first, UN/LOCODE for the rest. Returns positions and where they came from."""
+    try:
+        ports = load_ports()
+    except Exception as e:  # noqa
+        print(f"  Digitraffic ports not available ({str(e)[:100]})")
+        ports = {}
+    src = {"digitraffic": len([p for p in needed if p in ports])}
+    missing = [p for p in needed if p not in ports]
+    if missing:
+        un = fetch_unlocode()
+        found = {p: un[p] for p in missing if p in un}
+        ports.update(found)
+        src["unlocode"] = len(found)
+    src["missing"] = sorted(p for p in needed if p not in ports)
+    return ports, src
 
 
 def ship_speeds(ais_dir):
@@ -423,7 +472,8 @@ def write(rep, ev, out):
         ev.to_csv(os.path.join(out, "missed_departures.csv.gz"), index=False)
     lines = ["# Missed departures (Finnish ports, weather-only upper bound)", "",
              f"Generated: {rep['generated_utc']}", ""]
-    for k in ["period", "departures_found", "departures_evaluated", "skipped", "ice_on_route_not_counted",
+    for k in ["period", "departures_found", "departures_evaluated", "skipped", "port_positions",
+              "ice_on_route_not_counted",
               "with_mrv_fuel", "wind_used_share", "missed_pct", "extra_actual_pct_median", "best_offset",
               "planned_vs_actual", "totals", "eua_eur_per_t", "eua_note", "fields"]:
         if k in rep:
@@ -461,7 +511,11 @@ def main():
         rep["note"] = "No departures yet."
         return write(rep, pd.DataFrame(), a.out)
     dep = dep.sort_values("atd_t").tail(a.max_departures).reset_index(drop=True)
-    ports = load_ports()
+    ports, src = port_positions(set(dep["port"]) | set(dep["next_port"]))
+    rep["port_positions"] = {"digitraffic": src["digitraffic"], "unlocode": src.get("unlocode", 0),
+                             "missing": src["missing"][:25]}
+    print(f"Port positions: {src['digitraffic']} from Digitraffic, {src.get('unlocode', 0)} from UN/LOCODE, "
+          f"missing {len(src['missing'])}: {' '.join(src['missing'][:15])}")
     mrv, med = mrv_lookup(a.mrv)
     speeds = ship_speeds(a.ais)
     print(f"Ports with positions: {len(ports)}, ships in MRV: {len(mrv)}, ships with AIS speed: {len(speeds)}")
