@@ -1,7 +1,7 @@
 {
- "generated_utc": "2026-12-18T12:50:24Z",
- "snapshots": 1,
- "positions_raw": 106,
+ "generated_utc": "2026-12-18T14:23:05Z",
+ "snapshots": 3,
+ "positions_raw": 439,
  "model": "wave_model.py (site model)",
  "sources": [
   "Source: Fintraffic / digitraffic.fi, license CC 4.0 BY",
