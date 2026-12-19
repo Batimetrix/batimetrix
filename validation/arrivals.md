@@ -1,6 +1,6 @@
 # Early arrivals: hurry up and wait before Finnish ports
 
-Generated: 2026-12-19T19:18:46Z
+Generated: 2026-12-19T19:38:57Z
 
 AIS: 30 snapshots, 2026-12-18T12:45Z to 2026-12-19T17:07Z, median gap 0.33 h, longest 4.7 h. A wait is only seen from the first snapshot that shows it, so it may have begun earlier; its end is taken half-way to the next snapshot showing the ship moving.
 

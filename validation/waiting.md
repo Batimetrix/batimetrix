@@ -1,6 +1,6 @@
 # Waiting at anchor before Finnish ports
 
-Generated: 2026-12-19T19:18:43Z
+Generated: 2026-12-19T19:38:54Z
 
 - period: ['2026-12-18T12:56Z', '2026-12-19T17:07Z']
 - episodes: 377

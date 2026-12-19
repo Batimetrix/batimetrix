@@ -1,6 +1,6 @@
 # Missed departures (Finnish ports, weather-only upper bound)
 
-Generated: 2026-12-19T19:18:57Z
+Generated: 2026-12-19T19:39:04Z
 
 - period: ['2026-12-14T05:15Z', '2026-12-19T16:28Z']
 - departures_found: 116
