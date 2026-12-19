@@ -1,0 +1,91 @@
+# Oceania: Queensland coal-port tide windows (oceania_tides.py), Cook Strait ferry risk from the
+# Copernicus wave forecast (cook_strait.py) and the coal ship-queue ledger (coal_queues.py).
+# Saves tides/, cook/ and coal/ on the "oceania-data" branch, which the site's /oceania page
+# reads. Needs the Copernicus secrets (already set for Chile). AMSA vessel tracking is NOT
+# used here: its licence is non-commercial (see amsa_anchorage.py, local research only).
+name: Oceania data
+
+on:
+  schedule:
+    - cron: "13 9,21 * * *"   # twice a day, after the global wave forecast updates
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write      # heartbeat.py starts runs that GitHub's scheduler skipped
+
+concurrency:
+  group: oceania-data
+  cancel-in-progress: false
+
+jobs:
+  oceania:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install "copernicusmarine>=2.5,<3" numpy pandas
+
+      - name: Open the oceania-data branch
+        run: |
+          if git ls-remote --exit-code --heads origin oceania-data >/dev/null 2>&1; then
+            git fetch --depth=1 origin oceania-data:oceania-data
+            git worktree add oceaniabranch oceania-data
+          else
+            git worktree add --detach oceaniabranch
+            cd oceaniabranch
+            git checkout -q --orphan oceania-data
+            git rm -rfq . || true
+          fi
+
+      - name: Queensland tide windows
+        continue-on-error: true
+        run: python oceania_tides.py --out oceaniabranch/tides
+
+      - name: Cook Strait ferry risk
+        continue-on-error: true
+        env:
+          COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUS_USERNAME }}
+          COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUS_PASSWORD }}
+        run: python cook_strait.py --out oceaniabranch/cook
+
+      - name: Coal ship-queue ledger
+        continue-on-error: true
+        run: python coal_queues.py --out oceaniabranch/coal
+
+      - name: Save it on the oceania-data branch
+        run: |
+          cd oceaniabranch
+          cat > README.md <<'MD'
+          # oceania-data
+          Written by .github/workflows/oceania_data.yml. tides/: from Maritime Safety Queensland tide data
+          (Queensland Government open data, CC BY 4.0; predictions by the Bureau of Meteorology, modified:
+          the Bureau does not endorse this product) and MSQ port procedures (CC BY 4.0). cook/: E.U.
+          Copernicus Marine Service Information; cancellation days from the linked news reports.
+          coal/: published queue figures with their sources.
+          MD
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          for d in tides cook coal; do [ -d "$d" ] && git add "$d"; done
+          git commit -q -m "Oceania data" || exit 0
+          for i in 1 2 3; do
+            git push -q origin oceania-data && exit 0
+            git pull -q --rebase origin oceania-data || true
+            sleep 5
+          done
+          exit 1
+
+      - name: Start missed scheduled runs (heartbeat)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+        run: python3 heartbeat.py

@@ -47,6 +47,8 @@ CHILE_CACHE_S = 1800
 LATAM_BASE = os.environ.get(
     "LATAM_BASE", "https://raw.githubusercontent.com/Batimetrix/batimetrix/latam-data")
 LATAM_CACHE_S = 1800
+OCEANIA_BASE = os.environ.get(
+    "OCEANIA_BASE", "https://raw.githubusercontent.com/Batimetrix/batimetrix/oceania-data")
 BALTIC_CACHE_S = 900          # re-read the Baltic feed at most every 15 min
 BALTIC_TIMEOUT_S = 6
 BLACK_CACHE_S = 600           # Black Sea results are worked out again at most every 10 min
@@ -80,7 +82,10 @@ _cache = {"black": (None, None), "baltic": {"t": 0.0, "data": None, "err": None}
           "chile": {"t": 0.0, "data": None, "err": None},
           "latam_brazil": {"t": 0.0, "data": None, "err": None},
           "latam_panama": {"t": 0.0, "data": None, "err": None},
-          "latam_parana": {"t": 0.0, "data": None, "err": None}}
+          "latam_parana": {"t": 0.0, "data": None, "err": None},
+          "oce_tides": {"t": 0.0, "data": None, "err": None},
+          "oce_cook": {"t": 0.0, "data": None, "err": None},
+          "oce_coal": {"t": 0.0, "data": None, "err": None}}
 
 
 def _ts(iso):
@@ -327,6 +332,20 @@ def latam_data(now_wall=None):
     return out
 
 
+def oceania_data(now_wall=None):
+    """Tide windows, Cook Strait risk and coal queues from the oceania-data branch."""
+    now_wall = time.time() if now_wall is None else now_wall
+    out = {"tides": None, "cook": None, "coal": None, "errors": {}}
+    for k in ("tides", "cook", "coal"):
+        data, err = _fetch_json("oce_" + k, f"{OCEANIA_BASE}/{k}/latest.json", LATAM_CACHE_S, now_wall,
+                                lambda d: isinstance(d, dict) and "issued_utc" in d)
+        if data:
+            out[k] = {kk: vv for kk, vv in data.items() if kk != "log"}
+        if err:
+            out["errors"][k] = err
+    return out
+
+
 def register(app, limiter, routes_meta):
     from flask import Response, jsonify
 
@@ -362,6 +381,14 @@ def register(app, limiter, routes_meta):
     def page_latam():
         return Response(LATAM_PAGE, mimetype="text/html")
 
+    def api_oceania():
+        resp = jsonify(oceania_data())
+        resp.headers["Cache-Control"] = "public, max-age=600"
+        return resp
+
+    def page_oceania():
+        return Response(OCEANIA_PAGE, mimetype="text/html")
+
     app.add_url_rule("/api/bulletin", "api_bulletin", limiter.limit("30 per minute")(api_bulletin))
     app.add_url_rule("/bulletin", "page_bulletin", limiter.limit("60 per minute")(page_bulletin))
     app.add_url_rule("/api/arrivals", "api_arrivals", limiter.limit("30 per minute")(api_arrivals))
@@ -370,6 +397,8 @@ def register(app, limiter, routes_meta):
     app.add_url_rule("/chile", "page_chile", limiter.limit("60 per minute")(page_chile))
     app.add_url_rule("/api/latam", "api_latam", limiter.limit("30 per minute")(api_latam))
     app.add_url_rule("/latam", "page_latam", limiter.limit("60 per minute")(page_latam))
+    app.add_url_rule("/api/oceania", "api_oceania", limiter.limit("30 per minute")(api_oceania))
+    app.add_url_rule("/oceania", "page_oceania", limiter.limit("60 per minute")(page_oceania))
 
 
 PAGE = r"""<!DOCTYPE html>
@@ -965,15 +994,15 @@ const num=(x,d)=>x==null||isNaN(x)?"–":Number(x).toLocaleString(loc(),{maximum
 const usd=x=>x==null||isNaN(x)?"–":(Math.abs(x)>=1e9?"$"+num(x/1e9,2)+" bn":Math.abs(x)>=1e6?"$"+num(x/1e6,1)+" M":Math.abs(x)>=1e4?"$"+num(x/1e3,0)+"k":"$"+num(x,0));
 const fill=(s,o)=>s.replace(/\{(\w+)\}/g,(m,k)=>o[k]!=null?o[k]:m);
 function bars(vals,labels,opt){
-  opt=opt||{};const H=opt.h||110,mx=Math.max(1,...vals.map(v=>Math.max(v[0]||0,v[1]||0)));
+  opt=opt||{};const B=opt.base||0,H=opt.h||110,mx=Math.max(B+0.01,...vals.map(v=>Math.max(v[0]||0,v[1]||0)))-B;
   const every=vals.length>20?2:1;
   const cols=vals.map((v,i)=>{
-    const h1=Math.round((v[0]||0)/mx*H),h2=v[1]!=null?Math.round(v[1]/mx*H):0;
+    const h1=Math.round(Math.max(0,(v[0]||0)-B)/mx*H),h2=v[1]!=null?Math.round(Math.max(0,v[1]-B)/mx*H):0;
     const tip=esc(labels[i])+": "+num(v[0],1)+(v[1]!=null?" / "+num(v[1],1):"");
     return `<div class="bc" title="${tip}"><div class="bb" style="height:${H}px">`+
       (v[1]!=null?`<i class="b2" style="height:${h2}px"></i>`:"")+
       `<i class="b1${v[2]?" pt":""}${v[1]!=null?" in":""}" style="height:${h1}px"></i></div>`+
-      `<span>${i%every===0?esc(labels[i]):""}</span></div>`;}).join("");
+      `<span>${i%every===0?esc(labels[i]):"&nbsp;"}</span></div>`;}).join("");
   return `<div class="tw bars">${cols}</div>`;
 }
 function card(v,k,c){return `<div class="card ${c||""}"><div class="v">${v}</div><div class="k">${k}</div></div>`;}
@@ -1075,3 +1104,156 @@ render();load();setInterval(load,30*60*1000);
 </body>
 </html>
 """.replace("<!--STYLE-->", _STYLE)
+
+_LCSS = '<style>\n.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}\n.tabs .btn.on{background:#1D1D1F;color:#FFFFFF;border-color:#1D1D1F}\n.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:16px}\n.card{background:var(--panel);border-radius:16px;padding:14px 16px}\n.card .v{font-size:24px;font-weight:700;letter-spacing:-0.01em;font-variant-numeric:tabular-nums}\n.card .k{font-size:12px;color:var(--mute);margin-top:2px}\n.card.g .v{color:var(--green)}.card.a .v{color:var(--amber)}\nh2{font-size:18px;margin-top:26px;letter-spacing:-0.01em}\n.kind{display:inline-block;font-size:11px;padding:2px 8px;border-radius:980px;background:var(--panel);color:var(--mute);margin-left:6px}\n.strip{display:flex;gap:2px;flex-wrap:wrap}\n.strip span{width:24px;height:30px;border-radius:5px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;font-size:9.5px;line-height:1.1;font-variant-numeric:tabular-nums}\n.p0{background:#E8F8EE}.p1{background:#FFF4E0}.p2{background:#FDE2E1;color:#8E1B1B}\n.dec{margin-top:14px;padding:14px 16px;border-radius:14px;background:var(--green-bg);color:#14532D;font-size:14px}\n.dec.w{background:var(--amber-bg);color:#5C3A00}\n.exp{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:980px;background:#FFF4E0;color:#9A5B00;font-size:12px;font-weight:600;vertical-align:middle}\n.note{font-size:12px;color:var(--amber)}\n.bars{display:flex;align-items:flex-end;gap:3px;padding:12px 10px 6px}\n.bc{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center}\n.bb{position:relative;width:100%;display:flex;align-items:flex-end;justify-content:center}\n.bb i{position:absolute;bottom:0;border-radius:3px 3px 0 0}\n.b2{left:0;right:0;background:#D6E4F5}\n.b1{left:0;right:0;background:#1F5FA8}.b1.in{left:22%;right:22%}.b1.pt{background:#C7C7CC}\n.bc span{font-size:10px;color:var(--mute);margin-top:4px;white-space:nowrap;font-variant-numeric:tabular-nums}\n.kind.sk{background:var(--blue-bg);color:var(--blue)}\n</style>'
+_HELPERS = 'function bars(vals,labels,opt){\n  opt=opt||{};const B=opt.base||0,H=opt.h||110,mx=Math.max(B+0.01,...vals.map(v=>Math.max(v[0]||0,v[1]||0)))-B;\n  const every=vals.length>20?2:1;\n  const cols=vals.map((v,i)=>{\n    const h1=Math.round(Math.max(0,(v[0]||0)-B)/mx*H),h2=v[1]!=null?Math.round(Math.max(0,v[1]-B)/mx*H):0;\n    const tip=esc(labels[i])+": "+num(v[0],1)+(v[1]!=null?" / "+num(v[1],1):"");\n    return `<div class="bc" title="${tip}"><div class="bb" style="height:${H}px">`+\n      (v[1]!=null?`<i class="b2" style="height:${h2}px"></i>`:"")+\n      `<i class="b1${v[2]?" pt":""}${v[1]!=null?" in":""}" style="height:${h1}px"></i></div>`+\n      `<span>${i%every===0?esc(labels[i]):"&nbsp;"}</span></div>`;}).join("");\n  return `<div class="tw bars">${cols}</div>`;\n}\nfunction card(v,k,c){return `<div class="card ${c||""}"><div class="v">${v}</div><div class="k">${k}</div></div>`;}\n'
+
+OCEANIA_PAGE = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Oceania: tide windows and queues | BATIMETRIX</title>
+<!--STYLE-->
+<!--LCSS-->
+<style>.badge{display:inline-block;padding:4px 10px;border-radius:980px;font-size:12px;font-weight:600;white-space:nowrap}.b-open{background:#E8F8EE;color:#1E7F3C}.b-watch{background:#FFF4E0;color:#9A5B00}.b-closed{background:#FDE2E1;color:#8E1B1B}.mono{font-variant-numeric:tabular-nums}.sel{font:inherit;color:var(--ink);background:#FFFFFF;border:1px solid #D2D2D7;border-radius:8px;padding:5px 8px}</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <a class="logo" href="/">BATIMETRIX</a>
+  <div class="hdr-r">
+    <button class="btn" id="l_en" onclick="setLang('en')">EN</button>
+    <button class="btn" id="l_tr" onclick="setLang('tr')">TR</button>
+    <a class="btn" id="nav_lat" href="/latam" data-t="latam">Latin America</a>
+    <a class="btn" href="/" data-t="back">Back to the platform</a>
+  </div>
+</header>
+<h1><span data-t="title">Oceania: tide windows and queues</span><span class="exp" data-t="exp">experimental</span></h1>
+<p class="sub" data-t="intro"></p>
+<div class="tabs">
+  <button class="btn" id="tab_td" onclick="setTab('td')" data-t="t_td">Queensland: tide windows</button>
+  <button class="btn" id="tab_ck" onclick="setTab('ck')" data-t="t_ck">Cook Strait: ferry risk</button>
+  <button class="btn" id="tab_cq" onclick="setTab('cq')" data-t="t_cq">Coal ship queues</button>
+</div>
+<div class="econ">
+  <label><span data-t="daycost">Day cost (US$/day)</span> <input id="in_day" type="number" min="0" step="500"></label>
+  <label id="lb_rule"><span data-t="move">Port and move</span> <select id="in_rule" class="sel" style="width:auto"></select></label>
+  <label id="lb_draft"><span data-t="draft">Draft (m)</span> <select id="in_draft" class="sel" style="width:auto"></select></label>
+</div>
+<div id="out"><p class="sub" style="margin-top:20px" data-t="loading">Loading…</p></div>
+</div>
+<script>
+const T={
+ en:{title:"Oceania: tide windows and queues",exp:"experimental",back:"Back to the platform",latam:"Latin America",loading:"Loading…",
+  intro:"Where a ship's clock is set by water: the tide at Queensland's coal ports (known a year ahead, so a missed tide is a planning loss), the swell in Cook Strait, and the queues off the coal terminals. Set your own day cost.",
+  t_td:"Queensland: tide windows",t_ck:"Cook Strait: ferry risk",t_cq:"Coal ship queues",daycost:"Day cost (US$/day)",move:"Port and move",draft:"Draft (m)",
+  nyet:"Not published yet: the first run of the Oceania workflow makes it.",nreach:"Could not be read right now.",
+  next:"next window opens",waitnow:"wait from now",okshare:"of the year this draft may move",meanw:"average wait for the tide, per call",meancost:"its cost at your day cost",
+  bytide:"Deepest draft each high water allows (next 14 days)",drafts:"Every draft",dr:"Draft",need:"Tide needed",ok:"Time open",mw:"Average wait",cost:"Cost per call",nx:"Next opening (AEST)",
+  wins:"Windows for this draft (AEST)",resid:"Recorded minus predicted sea level at {s}, {f} to {t}: 5 % of the time the sea was {p} m or more below the prediction. Add that margin when it matters.",
+  cons:"Static rule, used only when the port's DUKC system is unavailable: the DUKC usually allows a deeper draft. Read this as a floor.",
+  td_m:"Required tide = a × draft + b − design depth, held for the stated time (Maritime Safety Queensland port procedures). Design depths: the current Notices to Mariners rule; calm-water values, more in swell. Predicted tides at 10-minute steps from Maritime Safety Queensland open data.",
+  ck_now:"Cook Strait now",ck_x:"threshold (calibrated)",ck_loo:"reported cancellation days caught, each left out",ck_fl:"days a year reach it",
+  ck_days:"Next 10 days (NZ dates)",ck_ev:"Reported weather cancellations used for the threshold",date:"Date",maxhs:"Max wave height",src:"Source",
+  open:"sailings likely",watch:"watch (within 0.3 m)",closed:"cancellations likely",
+  ck_m:"Daily maximum significant wave height at the southern strait in the Copernicus Marine global wave model, against a threshold that 80 % of the reported cancellation days reached. Presence-only: there is no public log of every cancellation, so some flagged days are unreported cancellations and some are false alarms. Wind and the funnelling of local seas are not in the model.",
+  cq_m:"Little's law: a queue of L ships kept for a month is L × days ship-days at anchor; value = ship-days × your day cost. Figures as published by the operators and reported with their source; not yet read automatically.",
+  port:"Port",when:"When",q:"Queue (ships)",sd:"Ship-days",val:"Value at your day cost",ta:"Turnaround",note:"Note",
+  amsa:"AMSA vessel tracking could check these counts, but its licence is non-commercial (CC BY-NC 3.0 AU): it is used only offline, for research, and never shown here."},
+ tr:{title:"Okyanusya: gelgit pencereleri ve kuyruklar",exp:"deneysel",back:"Platforma dön",latam:"Latin Amerika",loading:"Yükleniyor…",
+  intro:"Geminin saatini suyun belirlediği yerler: Queensland kömür limanlarında gelgit (bir yıl önceden bilinir, kaçırılan gelgit planlama kaybıdır), Cook Boğazı'nda dalga ve kömür terminalleri açığındaki kuyruklar. Günlük maliyetinizi girin.",
+  t_td:"Queensland: gelgit pencereleri",t_ck:"Cook Boğazı: feribot riski",t_cq:"Kömür gemisi kuyrukları",daycost:"Günlük maliyet (US$/gün)",move:"Liman ve hareket",draft:"Draft (m)",
+  nyet:"Henüz yayımlanmadı: Okyanusya iş akışının ilk çalışması üretecek.",nreach:"Şu an okunamadı.",
+  next:"sonraki pencere açılıyor",waitnow:"şimdiden bekleme",okshare:"yılın bu draftla hareket edilebilen kısmı",meanw:"sefer başına ortalama gelgit beklemesi",meancost:"günlük maliyetinizle bedeli",
+  bytide:"Her yüksek suyun izin verdiği en derin draft (önümüzdeki 14 gün)",drafts:"Tüm draftlar",dr:"Draft",need:"Gereken gelgit",ok:"Açık zaman",mw:"Ort. bekleme",cost:"Sefer başına bedel",nx:"Sonraki açılış (AEST)",
+  wins:"Bu draft için pencereler (AEST)",resid:"{s} ölçülen eksi tahmin edilen deniz seviyesi, {f} – {t}: zamanın %5'inde deniz tahminden {p} m veya daha fazla aşağıdaydı. Önemli olduğunda bu payı ekleyin.",
+  cons:"Statik kural; yalnızca limanın DUKC sistemi devre dışıyken kullanılır: DUKC genelde daha derin drafta izin verir. Bunu alt sınır olarak okuyun.",
+  td_m:"Gereken gelgit = a × draft + b − tasarım derinliği, belirtilen süre boyunca (Maritime Safety Queensland liman prosedürleri). Tasarım derinlikleri: geçerli olan güncel Denizcilere Duyuru'dur; sakin su değerleri, dalgada daha fazlası istenir. Tahmini gelgit Maritime Safety Queensland açık verisinden, 10 dakikalık adımlarla.",
+  ck_now:"Cook Boğazı şimdi",ck_x:"eşik (kalibre)",ck_loo:"bildirilen iptal günlerinden, her biri dışarıda bırakılarak yakalanan",ck_fl:"yılda eşiğe ulaşan gün",
+  ck_days:"Önümüzdeki 10 gün (YZ tarihleri)",ck_ev:"Eşik için kullanılan, haberlere yansımış hava kaynaklı iptaller",date:"Tarih",maxhs:"En yüksek dalga",src:"Kaynak",
+  open:"seferler olası",watch:"izle (0,3 m yakın)",closed:"iptal olası",
+  ck_m:"Copernicus Marine küresel dalga modelinde boğazın güneyindeki günlük en yüksek belirgin dalga yüksekliği; eşik, bildirilen iptal günlerinin %80'inin ulaştığı değer. Yalnızca olumlu örnekler var: her iptalin kamuya açık kaydı yok, bu yüzden işaretlenen günlerin bir kısmı bildirilmemiş iptal, bir kısmı yanlış alarm. Rüzgâr ve yerel huni etkisi modelde yok.",
+  cq_m:"Little yasası: bir ay boyunca L gemilik kuyruk, L × gün kadar demirde gemi-gün demektir; değer = gemi-gün × günlük maliyetiniz. Rakamlar işletmecilerin yayımladığı ve kaynağıyla haberleştirilen değerler; henüz otomatik okunmuyor.",
+  port:"Liman",when:"Zaman",q:"Kuyruk (gemi)",sd:"Gemi-gün",val:"Günlük maliyetinizle değer",ta:"Dönüş süresi",note:"Not",
+  amsa:"AMSA gemi takip verisi bu sayıları doğrulayabilir, ama lisansı ticari olmayan kullanım içindir (CC BY-NC 3.0 AU): yalnızca çevrimdışı, araştırma için kullanılır, burada asla gösterilmez."}};
+let L=(new URLSearchParams(location.search).get("lang"))||((navigator.language||"").toLowerCase().startsWith("tr")?"tr":"en");
+if(!T[L])L="en";
+let TAB=(new URLSearchParams(location.search).get("tab"))||"td"; if(!["td","ck","cq"].includes(TAB))TAB="td";
+let DATA=null;
+const ST={day:15000,rule:null,draft:null};
+try{Object.assign(ST,JSON.parse(localStorage.getItem("oceania_settings")||"{}"));}catch(e){}
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const t=k=>(T[L]&&T[L][k])||T.en[k]||k;
+const loc=()=>L==="tr"?"tr-TR":"en-AU";
+const num=(x,d)=>x==null||isNaN(x)?"–":Number(x).toLocaleString(loc(),{maximumFractionDigits:d==null?0:d});
+const usd=x=>x==null||isNaN(x)?"–":(Math.abs(x)>=1e9?"$"+num(x/1e9,2)+" bn":Math.abs(x)>=1e6?"$"+num(x/1e6,1)+" M":Math.abs(x)>=1e4?"$"+num(x/1e3,0)+"k":"$"+num(x,0));
+const fill=(s,o)=>s.replace(/\{(\w+)\}/g,(m,k)=>o[k]!=null?o[k]:m);
+function aest(iso){if(!iso)return"–";const d=new Date(new Date(iso).getTime()+10*3600e3);const p=n=>String(n).padStart(2,"0");return p(d.getUTCDate())+"."+p(d.getUTCMonth()+1)+" "+p(d.getUTCHours())+":"+p(d.getUTCMinutes());}
+<!--HELPERS-->
+function missing(k){const e=DATA&&DATA.errors&&DATA.errors[k];return `<div class="warnbar" style="margin-top:20px">${e&&e!=="not_published_yet"?t("nreach"):t("nyet")}</div>`;}
+function tides(){
+  const D=DATA&&DATA.tides;if(!D||!D.rules||!D.rules.length)return missing("tides");
+  const rs=D.rules;let r=rs.find(x=>x.id===ST.rule)||rs[0];ST.rule=r.id;
+  const sel=document.getElementById("in_rule");sel.innerHTML=rs.map(x=>`<option value="${esc(x.id)}">${esc(x.port)} · ${esc(x.move)}</option>`).join("");sel.value=r.id;
+  let d=r.drafts.find(x=>x.draft_m===ST.draft)||r.drafts[Math.min(2,r.drafts.length-1)];ST.draft=d.draft_m;
+  const ds=document.getElementById("in_draft");ds.innerHTML=r.drafts.map(x=>`<option value="${x.draft_m}">${num(x.draft_m,1)}</option>`).join("");ds.value=d.draft_m;
+  let h=`<p class="sub t" style="margin-top:14px">${esc(r.port)} · ${esc(r.move)} · ${esc(r.rule)}</p>`;
+  if(r.conservative)h+=`<div class="warnbar">${t("cons")}</div>`;
+  h+=`<div class="cards">`+card(aest(d.next_open),t("next"))+card(num(d.wait_now_h,1)+" h · "+usd((d.wait_now_h||0)/24*ST.day),t("waitnow"),d.wait_now_h>0?"a":"g")+
+    card(num(d.share_of_time_ok*100)+"%",t("okshare"))+card(num(d.mean_wait_h,1)+" h",t("meanw"))+card(usd((d.mean_wait_h||0)/24*ST.day),t("meancost"),"a")+`</div>`;
+  const tides=r.tides||[];
+  h+=`<h2>${t("bytide")}</h2>`+bars(tides.map(x=>[x.max_draft_m,null,x.max_draft_m!=null&&x.max_draft_m<d.draft_m]),tides.map(x=>aest(x.t).slice(0,5)),{base:Math.floor(Math.min(d.draft_m,...tides.map(x=>x.max_draft_m||99))-1)});
+  h+=`<p class="sub t" style="white-space:normal">${num(d.draft_m,1)} m: ${tides.filter(x=>x.max_draft_m>=d.draft_m).length} / ${tides.length} · grey = closed for this draft</p>`;
+  h+=`<h2>${t("wins")}</h2><div class="foot" style="margin-top:8px;border:0;padding-top:0">`+((d.windows||[]).slice(0,14).map(w=>`<p class="mono">${aest(w[0])} → ${aest(w[1])}</p>`).join("")||"–")+`</div>`;
+  h+=`<h2>${t("drafts")}</h2><div class="tw"><table><thead><tr><th>${t("dr")}</th><th>${t("need")}</th><th>${t("ok")}</th><th>${t("mw")}</th><th>${t("cost")}</th><th class="hide-s">${t("nx")}</th></tr></thead><tbody>`;
+  r.drafts.forEach(x=>{h+=`<tr><td class="route">${num(x.draft_m,1)} m</td><td class="num">${num(x.tide_needed_m,2)} m</td><td class="num">${num(x.share_of_time_ok*100)}%</td><td class="num">${num(x.mean_wait_h,1)} h</td><td class="num">${usd((x.mean_wait_h||0)/24*ST.day)}</td><td class="num hide-s">${aest(x.next_open)}</td></tr>`;});
+  h+=`</tbody></table></div>`;
+  const stn=Object.values(D.stations||{}).find(s=>r.port.toLowerCase().includes(s.name.toLowerCase().split(" ")[0]))||null;
+  if(stn&&stn.residuals){const q=stn.residuals;h+=`<p class="sub t" style="margin-top:10px;white-space:normal">${fill(t("resid"),{s:esc(stn.name),f:q.from.slice(0,10),t:q.to.slice(0,10),p:num(-q.p05_m,2)})}</p>`;}
+  h+=`<div class="foot" style="margin-top:14px"><p>${t("td_m")}</p><p><a href="${esc(r.source)}" target="_blank" rel="noopener">${esc(r.port)}: Port Procedures and Information for Shipping (MSQ, CC BY 4.0)</a></p><p>${esc(D.notice)}</p>`+
+    (D.sources||[]).map(s=>`<p>${esc(s.what)}: <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.cite)}</a> (${esc(s.license||"")})</p>`).join("")+`</div>`;
+  return h;
+}
+function cook(){
+  const C=DATA&&DATA.cook;if(!C)return missing("cook");
+  const o=C.outlook,c=C.calibration,lab=s=>s==="closed"?t("closed"):s==="watch"?t("watch"):t("open");
+  let h=`<p class="sub t" style="margin-top:14px">${(C.issued_utc||"").slice(0,16).replace("T"," ")} UTC · ${(C.model||[]).join(", ")}</p><div class="cards">`+
+    card(`<span class="badge b-${o.status_now}">${lab(o.status_now)}</span> <span class="t">${num(o.hs_now,1)} m</span>`,t("ck_now"))+
+    card(num(c.x_m,2)+" m",t("ck_x"))+card(c.loo_caught+" / "+c.loo_n,t("ck_loo"))+card(num(c.flagged_days_per_year,1),t("ck_fl"))+`</div>`;
+  h+=`<h2>${t("ck_days")}</h2><div class="strip" style="margin-top:10px">`+(o.days||[]).map(d=>`<span class="${d.status==="closed"?"p2":d.status==="watch"?"p1":"p0"}" title="${esc(d.date)}: max ${d.max_hs} m">${d.date.slice(8,10)}<b>${num(d.max_hs,1)}</b></span>`).join("")+`</div>`;
+  h+=`<h2>${t("ck_ev")}</h2><div class="tw"><table><thead><tr><th>${t("date")}</th><th>${t("maxhs")}</th><th>${t("src")}</th></tr></thead><tbody>`;
+  (c.events||[]).forEach(e=>{h+=`<tr><td class="route">${esc(e.date)}</td><td class="num">${num(e.max_hs_m,2)} m</td><td><a href="${esc(e.source)}" target="_blank" rel="noopener">${esc((e.source.split("/")[2]||"").replace("www.",""))}</a></td></tr>`;});
+  h+=`</tbody></table></div><div class="foot" style="margin-top:14px"><p>${t("ck_m")}</p><p>${esc(C.attribution)}</p></div>`;
+  return h;
+}
+function coal(){
+  const Q=DATA&&DATA.coal;if(!Q)return missing("coal");
+  let h=`<h2>${t("t_cq")}</h2><div class="tw"><table><thead><tr><th>${t("port")}</th><th>${t("when")}</th><th>${t("q")}</th><th>${t("sd")}</th><th>${t("val")}</th><th class="hide-s">${t("ta")}</th><th class="hide-s">${t("note")}</th></tr></thead><tbody>`;
+  Q.rows.forEach(r=>{h+=`<tr><td class="route"><a href="${esc(r.source)}" target="_blank" rel="noopener">${esc(r.port)}</a></td><td class="num">${esc(r.when)}</td><td class="num">${num(r.queue_ships)}</td><td class="num">${num(r.ship_days)}</td><td class="num">${usd(r.ship_days*ST.day)}</td><td class="num hide-s">${r.turnaround_days==null?"–":num(r.turnaround_days,2)+" d"}</td><td class="t hide-s" style="white-space:normal">${esc(r.note)}</td></tr>`;});
+  h+=`</tbody></table></div><div class="foot" style="margin-top:14px"><p>${t("cq_m")}</p><p>${t("amsa")}</p></div>`;
+  return h;
+}
+function render(){
+  document.documentElement.lang=L;
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
+  ["en","tr"].forEach(x=>document.getElementById("l_"+x).classList.toggle("on",L===x));
+  ["td","ck","cq"].forEach(x=>document.getElementById("tab_"+x).classList.toggle("on",TAB===x));
+  document.getElementById("nav_lat").href="/latam?lang="+L;
+  document.getElementById("lb_rule").style.display=TAB==="td"?"":"none";
+  document.getElementById("lb_draft").style.display=TAB==="td"?"":"none";
+  document.getElementById("in_day").value=ST.day;
+  if(DATA)document.getElementById("out").innerHTML=TAB==="td"?tides():TAB==="ck"?cook():coal();
+}
+function save(){try{localStorage.setItem("oceania_settings",JSON.stringify(ST));}catch(e){}}
+function setLang(l){L=l;render();}
+function setTab(x){TAB=x;try{history.replaceState(null,"","?tab="+x+"&lang="+L);}catch(e){}render();}
+document.getElementById("in_day").addEventListener("change",e=>{const v=parseFloat(e.target.value);if(v>=0){ST.day=v;save();render();}});
+document.getElementById("in_rule").addEventListener("change",e=>{ST.rule=e.target.value;ST.draft=null;save();render();});
+document.getElementById("in_draft").addEventListener("change",e=>{ST.draft=parseFloat(e.target.value);save();render();});
+async function load(){try{const r=await fetch("/api/oceania");DATA=await r.json();}catch(e){DATA={errors:{tides:"x",cook:"x",coal:"x"}};}render();}
+render();load();setInterval(load,30*60*1000);
+</script>
+</body>
+</html>
+""".replace("<!--STYLE-->", _STYLE).replace("<!--LCSS-->", _LCSS).replace("<!--HELPERS-->", _HELPERS)

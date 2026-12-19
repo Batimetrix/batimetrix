@@ -1779,6 +1779,7 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
     <a id="arr_link" href="/arrivals" title="Early arrivals" style="background:#FFFFFF;color:#1D1D1F;border:1px solid #D2D2D7;border-radius:10px;padding:7px 12px;font-size:12px;font-weight:500;text-decoration:none;white-space:nowrap">&#9875; <span id="arr_link_txt">Early arrivals</span></a>
     <a id="chl_link" href="/chile" title="Chile port risk" style="background:#FFFFFF;color:#1D1D1F;border:1px solid #D2D2D7;border-radius:10px;padding:7px 12px;font-size:12px;font-weight:500;text-decoration:none;white-space:nowrap">&#127754; <span id="chl_link_txt">Chile port risk</span></a>
     <a id="lat_link" href="/latam" title="Latin America" style="background:#FFFFFF;color:#1D1D1F;border:1px solid #D2D2D7;border-radius:10px;padding:7px 12px;font-size:12px;font-weight:500;text-decoration:none;white-space:nowrap">&#127758; <span id="lat_link_txt">Latin America</span></a>
+    <a id="oce_link" href="/oceania" title="Oceania" style="background:#FFFFFF;color:#1D1D1F;border:1px solid #D2D2D7;border-radius:10px;padding:7px 12px;font-size:12px;font-weight:500;text-decoration:none;white-space:nowrap">&#127759; <span id="oce_link_txt">Oceania</span></a>
     <div class="v-badge">V3 PRO</div>
   </div>
 </header>
@@ -1811,10 +1812,14 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
   var LA={en:"Latin America",tr:"Latin Amerika",el:"\u039b\u03b1\u03c4\u03b9\u03bd\u03b9\u03ba\u03ae \u0391\u03bc\u03b5\u03c1\u03b9\u03ba\u03ae",
          zh:"\u62c9\u4e01\u7f8e\u6d32",ru:"\u041b\u0430\u0442\u0438\u043d\u0441\u043a\u0430\u044f \u0410\u043c\u0435\u0440\u0438\u043a\u0430",
          es:"Am\u00e9rica Latina",fr:"Am\u00e9rique latine"};
+  var OC={en:"Oceania",tr:"Okyanusya",el:"\u03a9\u03ba\u03b5\u03b1\u03bd\u03af\u03b1",zh:"\u5927\u6d0b\u6d32",
+         ru:"\u041e\u043a\u0435\u0430\u043d\u0438\u044f",es:"Ocean\u00eda",fr:"Oc\u00e9anie"};
   function upd(l){ one("bul_link",N,"/bulletin",l); one("arr_link",A,"/arrivals",l); one("chl_link",C,"/chile",l);
     one("lat_link",LA,"/latam",l);
+    one("oce_link",OC,"/oceania",l);
     var c=document.getElementById("chl_link"); if(c) c.href="/chile?lang="+(l==="tr"||l==="es"?l:"en");
-    var la=document.getElementById("lat_link"); if(la) la.href="/latam?lang="+(l==="tr"||l==="es"?l:"en"); }
+    var la=document.getElementById("lat_link"); if(la) la.href="/latam?lang="+(l==="tr"||l==="es"?l:"en");
+    var oc=document.getElementById("oce_link"); if(oc) oc.href="/oceania?lang="+(l==="tr"?"tr":"en"); }
   window.addEventListener("load",function(){
     var sel=document.getElementById("lang_sel");
     upd(sel?sel.value:"en");
