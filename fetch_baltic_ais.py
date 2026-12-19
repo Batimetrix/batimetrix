@@ -47,7 +47,8 @@ README = f"""# Baltic validation data (Batimetrix)
 - `ais/`: snapshots of cargo ships and tankers under way (and at anchor, nav = 1) in
   Finnish waters, taken about every 20 minutes by `fetch_baltic_ais.py`, used to check the
   Batimetrix wave/wind/current model against real ship speeds (`validate_baltic.py`) and to
-  measure waiting at anchor before port (`waiting_baltic.py`); reports in `validation/`.
+  measure waiting at anchor before port (`waiting_baltic.py`) and what arriving just in time
+  would have saved (`arrivals_baltic.py`); reports in `validation/`.
 - `portcalls/`: port calls at Finnish ports (estimated and actual arrival/departure times),
   fetched about hourly by `fetch_portcalls.py`; only new or changed records are written.
 - `forecasts/`: the recommendation log (`baltic_forecast_log.py`, twice a day): for each route
