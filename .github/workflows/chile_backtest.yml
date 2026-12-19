@@ -1,0 +1,47 @@
+# Chile: calibrates an offshore wave-height threshold for each port against published
+# yearly closure counts (chile_backtest.py). Copernicus Marine global wave data; needs the
+# secrets COPERNICUS_USERNAME and COPERNICUS_PASSWORD (already set). Run on demand only.
+name: Chile port-closure backtest
+
+on:
+  workflow_dispatch:
+    inputs:
+      years:
+        description: "Years, e.g. 2016-2021"
+        default: "2016-2021"
+      ports:
+        description: "Comma list of ports (empty = all)"
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the Copernicus toolbox
+        run: pip install "copernicusmarine>=2.5,<3" numpy pandas
+
+      - name: Calibrate against the closure counts
+        env:
+          COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUS_USERNAME }}
+          COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUS_PASSWORD }}
+        run: |
+          python chile_backtest.py --years "${{ github.event.inputs.years }}" --ports "${{ github.event.inputs.ports }}" --out chile_out
+          cat chile_out/chile_backtest.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chile-backtest
+          path: chile_out/
+          if-no-files-found: ignore
