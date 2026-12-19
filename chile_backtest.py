@@ -54,7 +54,7 @@ PORTS = {
     "Antofagasta":    {"pt": (-23.65, -70.52), "camport_days": 72.8},
     "Quintero":       {"pt": (-32.73, -71.62), "camport_days": 132.4},
     "Ventanas":       {"pt": (-32.73, -71.62), "camport_days": 120.8, "limit_hs_m": "1.0-1.4"},
-    "Valparaiso":     {"pt": (-32.98, -71.72), "camport_days": 4.7},
+    "Valparaiso":     {"pt": (-32.98, -71.72), "camport_days": 4.7, "sheltered": True},   # inside a breakwater
     "San Antonio":    {"pt": (-33.58, -71.74), "camport_days": 80.1, "days_2021": 74, "limit_hs_m": "1.8-2.0"},
     "Lirquen":        {"pt": (-36.55, -73.08), "camport_days": 18.8},
     "Penco":          {"pt": (-36.55, -73.08), "camport_days": 18.8},
@@ -134,13 +134,47 @@ def daily(series):
     return days
 
 
-def calibrate(days_by_year, target_per_year):
-    """X with mean yearly count of days (daily max >= X) closest to the target."""
+def mean_counts(days_by_year):
+    """Mean yearly number of days with daily max >= x, for every x in X_GRID."""
     years = sorted(days_by_year)
     counts = np.array([[sum(1 for v in days_by_year[y].values() if v[0] >= x) for x in X_GRID] for y in years])
+    return counts, years
+
+
+def calibrate(days_by_year, target_per_year):
+    """X with mean yearly count of days (daily max >= X) closest to the target."""
+    counts, years = mean_counts(days_by_year)
     mean = counts.mean(axis=0)
     k = int(np.argmin(np.abs(mean - target_per_year)))
     return float(X_GRID[k]), float(mean[k]), {y: int(counts[i, k]) for i, y in enumerate(years)}
+
+
+def leave_one_out(results, curves):
+    """Out-of-sample test across ports: each port's closure days predicted with the median X
+    of the ports at other offshore points (no tuning on the port itself)."""
+    rows = []
+    for r in results:
+        if "camport" not in r:
+            continue
+        others = [o["camport"]["x_m"] for o in results
+                  if "camport" in o and tuple(o["point"]) != tuple(r["point"]) and not o.get("sheltered")]
+        if len(others) < 3:
+            continue
+        x = float(np.median(others))
+        k = int(np.argmin(np.abs(X_GRID - x)))
+        pred = float(curves[r["port"]][k])
+        rows.append({"port": r["port"], "x_from_others_m": round(x, 2), "predicted_days": round(pred, 1),
+                     "camport_days": r["camport"]["target_days"], "sheltered": bool(r.get("sheltered"))})
+    exposed = [x for x in rows if not x["sheltered"]]
+    out = {"rows": rows}
+    if len(exposed) >= 4:
+        a = np.array([x["predicted_days"] for x in exposed])
+        b = np.array([x["camport_days"] for x in exposed])
+        ra, rb = np.argsort(np.argsort(a)), np.argsort(np.argsort(b))
+        out["spearman_exposed"] = round(float(np.corrcoef(ra, rb)[0, 1]), 2)
+        out["median_abs_error_days_exposed"] = round(float(np.median(np.abs(a - b))), 1)
+        out["range_camport_days_exposed"] = [float(b.min()), float(b.max())]
+    return out
 
 
 def months_above(days_by_year, x):
@@ -164,7 +198,7 @@ def main():
     lines = []
     log = lambda s: (print(s, flush=True), lines.append(s))
     cache = {}
-    results = []
+    results, curves = [], {}
     for name in names:
         p = PORTS[name]
         log(f"{name}:")
@@ -182,7 +216,8 @@ def main():
         by_year = {y: {k: v for k, v in d.items() if k.startswith(str(y))} for y in range(y0, y1 + 1)}
         by_year = {y: v for y, v in by_year.items() if len(v) > 300}
         r = {"port": name, "point": p["pt"], "cells": ser["cells"], "datasets": ser["datasets"],
-             "years": sorted(by_year), "limit_hs_m": p.get("limit_hs_m")}
+             "years": sorted(by_year), "limit_hs_m": p.get("limit_hs_m"), "sheltered": p.get("sheltered", False)}
+        curves[name] = mean_counts(by_year)[0].mean(axis=0)
         hs_all = np.array([v[0] for days in by_year.values() for v in days.values()])
         r["daily_max_hs_p50_p90_p99"] = [round(float(np.percentile(hs_all, q)), 2) for q in (50, 90, 99)]
         x, got, per_year = calibrate(by_year, p["camport_days"])
@@ -199,8 +234,9 @@ def main():
             y = r["year_2021"]
             log(f"    2021: X = {y['x_m']} m gives {y['days_at_x']} days (AFP {y['target_days']}); "
                 f"the Camport X gives {y['days_2021_at_camport_x']} days")
+    loo = leave_one_out(results, curves)
     rep = {"generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-           "years": [y0, y1], "sources": SOURCES, "ports": results,
+           "years": [y0, y1], "sources": SOURCES, "ports": results, "leave_one_out": loo,
            "note": "Calibration of an offshore wave-height threshold to yearly closure counts; "
                    "not a day-by-day validation.",
            "attribution": "E.U. Copernicus Marine Service Information"}
@@ -224,6 +260,16 @@ def main():
         y = sa["year_2021"]
         md += ["", f"San Antonio 2021: {y['days_at_x']} days at X = {y['x_m']} m against 74 reported; "
                f"the multi-year X gives {y['days_2021_at_camport_x']} days."]
+    if loo.get("rows"):
+        md += ["", "Out-of-sample across ports: each port predicted with the median X of the other offshore points.", "",
+               "| port | X from the others (m) | predicted days/yr | Camport days/yr |", "|---|---|---|---|"]
+        md += [f"| {x['port']}{' (sheltered)' if x['sheltered'] else ''} | {x['x_from_others_m']} | "
+               f"{x['predicted_days']} | {x['camport_days']} |" for x in loo["rows"]]
+        if "spearman_exposed" in loo:
+            md += ["", f"Exposed ports: rank correlation {loo['spearman_exposed']}, median error "
+                   f"{loo['median_abs_error_days_exposed']} days/yr (closure days range "
+                   f"{loo['range_camport_days_exposed'][0]:.0f}-{loo['range_camport_days_exposed'][1]:.0f})."]
+        log("\n".join(md[-(len(loo["rows"]) + 6):]))
     md += ["", "Sources: " + "; ".join(SOURCES.values()) + ". E.U. Copernicus Marine Service Information."]
     with open(os.path.join(a.out, "chile_backtest.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(md) + "\n")
