@@ -1,0 +1,89 @@
+{
+ "issued_utc": "2026-12-19T22:37:45Z",
+ "rows": [
+  {
+   "port": "Newcastle (PWCS)",
+   "when": "2023-07",
+   "queue_ships": 13,
+   "turnaround_days": 2.88,
+   "loadings_mt": 8.79,
+   "ship_days": 403,
+   "period_days": 31,
+   "note": "PWCS data",
+   "source": "https://www.argusmedia.com/en/news-and-insights/latest-market-news/2594651-australia-s-newcastle-coal-ship-queue-increases"
+  },
+  {
+   "port": "Newcastle (PWCS)",
+   "when": "2023-08",
+   "queue_ships": 14,
+   "turnaround_days": 2.17,
+   "loadings_mt": 7.6,
+   "ship_days": 434,
+   "period_days": 31,
+   "note": "PWCS data",
+   "source": "https://www.argusmedia.com/en/news-and-insights/latest-market-news/2606548-australia-s-newcastle-coal-ship-queue-eases"
+  },
+  {
+   "port": "Newcastle (PWCS)",
+   "when": "2024-06",
+   "queue_ships": 31,
+   "turnaround_days": 7.6,
+   "loadings_mt": 7.9,
+   "ship_days": 930,
+   "period_days": 30,
+   "note": "turnaround a 22-month high",
+   "source": "https://www.argusmedia.com/en/news-and-insights/latest-market-news/2594651-australia-s-newcastle-coal-ship-queue-increases"
+  },
+  {
+   "port": "Newcastle (PWCS)",
+   "when": "2024-07",
+   "queue_ships": 41,
+   "turnaround_days": 7.38,
+   "loadings_mt": 8.61,
+   "ship_days": 1271,
+   "period_days": 31,
+   "note": "queue a two-year high of 41 on 5 August",
+   "source": "https://www.argusmedia.com/en/news-and-insights/latest-market-news/2594651-australia-s-newcastle-coal-ship-queue-increases"
+  },
+  {
+   "port": "Newcastle (PWCS)",
+   "when": "2024-08",
+   "queue_ships": 22,
+   "turnaround_days": 6.95,
+   "loadings_mt": 9.09,
+   "ship_days": 682,
+   "period_days": 31,
+   "note": "PWCS data",
+   "source": "https://www.argusmedia.com/en/news-and-insights/latest-market-news/2606548-australia-s-newcastle-coal-ship-queue-eases"
+  },
+  {
+   "port": "Dalrymple Bay (DBCT)",
+   "when": "2018-01-03",
+   "queue_ships": 44,
+   "turnaround_days": null,
+   "loadings_mt": null,
+   "ship_days": 44,
+   "period_days": 1,
+   "note": "more than double the usual queue of 18-20; waits up to a month",
+   "source": "https://www.argusmedia.com/ja/news-and-insights/latest-market-news/1600462-dalrymple-bay-coal-vessel-queue-moving-slowly"
+  },
+  {
+   "port": "DBCT + Hay Point",
+   "when": "2023-01-23",
+   "queue_ships": 52,
+   "turnaround_days": null,
+   "loadings_mt": null,
+   "ship_days": 52,
+   "period_days": 1,
+   "note": "after the Mackay storms; past-year average about 24",
+   "source": "https://argusmedia.com/en/news-and-insights/latest-market-news/2411957-australian-coal-ship-queues-rise-on-port-woes-demand"
+  }
+ ],
+ "method": "Little's law: a queue of L ships kept for D days is L x D ship-days at anchor; value = ship-days x day cost. Single-day counts are shown as one day.",
+ "automated": false,
+ "next_sources": [
+  "Hunter Valley Coal Chain Coordinator weekly report",
+  "PWCS monthly data",
+  "AMSA vessel tracking (research only, CC BY-NC 3.0 AU)"
+ ]
+}

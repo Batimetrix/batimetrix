@@ -1,0 +1,132 @@
+{
+ "x_m": 4.01,
+ "share": 0.8,
+ "events": [
+  {
+   "date": "2025-01-04",
+   "max_hs_m": 4.08,
+   "source": "https://www.rnz.co.nz/news/national/538147/interislander-and-bluebridge-cancel-cook-strait-ferry-crossings"
+  },
+  {
+   "date": "2025-01-05",
+   "max_hs_m": 4.16,
+   "source": "https://www.rnz.co.nz/news/top/538221/cook-strait-ferry-passengers-face-more-disruption-as-stormy-weather-continues"
+  },
+  {
+   "date": "2025-01-06",
+   "max_hs_m": 4.45,
+   "source": "https://www.rnz.co.nz/news/top/538221/cook-strait-ferry-passengers-face-more-disruption-as-stormy-weather-continues"
+  },
+  {
+   "date": "2025-03-12",
+   "max_hs_m": 3.7,
+   "source": "https://www.rnz.co.nz/news/national/544585/cook-strait-ferry-sailings-cancelled-due-to-large-swells"
+  },
+  {
+   "date": "2025-06-07",
+   "max_hs_m": 5.98,
+   "source": "https://www.rnz.co.nz/news/national/563305/cook-strait-cancelled-as-six-metre-swells-forecast"
+  },
+  {
+   "date": "2025-08-10",
+   "max_hs_m": 4.46,
+   "source": "https://www.rnz.co.nz/news/national/569535/strong-winds-force-cook-strait-ferry-cancellations"
+  },
+  {
+   "date": "2025-08-19",
+   "max_hs_m": 4.43,
+   "source": "https://www.rnz.co.nz/news/national/570372/cook-strait-ferry-sailings-cancelled-road-snowfall-warnings-as-winter-weather-plays-havoc"
+  },
+  {
+   "date": "2025-08-20",
+   "max_hs_m": 3.74,
+   "source": "https://www.rnz.co.nz/news/national/570504/bluebridge-cancels-two-sailings-due-to-conditions-in-cook-strait"
+  },
+  {
+   "date": "2026-03-02",
+   "max_hs_m": 4.59,
+   "source": "https://www.rnz.co.nz/news/national/588358/strong-winds-disrupt-cook-strait-passenger-services"
+  },
+  {
+   "date": "2026-06-09",
+   "max_hs_m": 6.6,
+   "source": "https://info.oceania.kln.com/customer-advisory/nz-cook-strait-ferry-cancellation-weather-advisory-june-8-10-2026"
+  }
+ ],
+ "leave_one_out": [
+  {
+   "date": "2025-01-04",
+   "max_hs_m": 4.08,
+   "x_without_it_m": 3.99,
+   "caught": true
+  },
+  {
+   "date": "2025-01-05",
+   "max_hs_m": 4.16,
+   "x_without_it_m": 3.94,
+   "caught": true
+  },
+  {
+   "date": "2025-01-06",
+   "max_hs_m": 4.45,
+   "x_without_it_m": 3.94,
+   "caught": true
+  },
+  {
+   "date": "2025-03-12",
+   "max_hs_m": 3.7,
+   "x_without_it_m": 4.13,
+   "caught": false
+  },
+  {
+   "date": "2025-06-07",
+   "max_hs_m": 5.98,
+   "x_without_it_m": 3.94,
+   "caught": true
+  },
+  {
+   "date": "2025-08-10",
+   "max_hs_m": 4.46,
+   "x_without_it_m": 3.94,
+   "caught": true
+  },
+  {
+   "date": "2025-08-19",
+   "max_hs_m": 4.43,
+   "x_without_it_m": 3.94,
+   "caught": true
+  },
+  {
+   "date": "2025-08-20",
+   "max_hs_m": 3.74,
+   "x_without_it_m": 4.13,
+   "caught": false
+  },
+  {
+   "date": "2026-03-02",
+   "max_hs_m": 4.59,
+   "x_without_it_m": 3.94,
+   "caught": true
+  },
+  {
+   "date": "2026-06-09",
+   "max_hs_m": 6.6,
+   "x_without_it_m": 3.94,
+   "caught": true
+  }
+ ],
+ "loo_caught": 8,
+ "loo_n": 10,
+ "flagged_days_per_year": 16.2,
+ "median_day_hs_m": 1.8,
+ "event_median_hs_m": 4.44,
+ "period": [
+  "2024-12-15",
+  "2026-07-01"
+ ],
+ "computed_utc": "2026-12-19T22:37:39Z",
+ "cell": [
+  -41.41666666666667,
+  174.58333333333331
+ ]
+}
