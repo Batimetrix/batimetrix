@@ -1,0 +1,202 @@
+{
+ "made_utc": "2026-12-19T20:35:46Z",
+ "years": [
+  2023,
+  2025
+ ],
+ "method": "days with daily max Hs >= X matched between the reanalysis and the forecast product",
+ "ports": {
+  "Arica": {
+   "x_m": 2.5,
+   "x_my_m": 2.3,
+   "mapped": true,
+   "days_compared": 1096,
+   "days_above_reanalysis": 56,
+   "days_above_forecast": 57,
+   "datasets": [
+    [
+     "cmems_mod_glo_wav_my_0.2deg_PT3H-i"
+    ],
+    [
+     "cmems_mod_glo_wav_anfc_0.083deg_PT3H-i"
+    ]
+   ]
+  },
+  "Iquique": {
+   "x_m": 2.7,
+   "x_my_m": 2.25,
+   "mapped": true,
+   "days_compared": 1096,
+   "days_above_reanalysis": 38,
+   "days_above_forecast": 42,
+   "datasets": [
+    [
+     "cmems_mod_glo_wav_my_0.2deg_PT3H-i"
+    ],
+    [
+     "cmems_mod_glo_wav_anfc_0.083deg_PT3H-i"
+    ]
+   ]
+  },
+  "Mejillones": {
+   "x_m": 2.6,
+   "x_my_m": 2.4,
+   "mapped": true,
+   "days_compared": 1096,
+   "days_above_reanalysis": 98,
+   "days_above_forecast": 90,
+   "datasets": [
+    [
+     "cmems_mod_glo_wav_my_0.2deg_PT3H-i"
+    ],
+    [
+     "cmems_mod_glo_wav_anfc_0.083deg_PT3H-i"
+    ]
+   ]
+  },
+  "Puerto Angamos": {
+   "x_m": 2.75,
+   "x_my_m": 2.5,
+   "mapped": true,
+   "days_compared": 1096,
+   "days_above_reanalysis": 56,
+   "days_above_forecast": 52,
+   "datasets": [
+    [
+     "cmems_mod_glo_wav_my_0.2deg_PT3H-i"
+    ],
+    [
+     "cmems_mod_glo_wav_anfc_0.083deg_PT3H-i"
+    ]
+   ]
+  },
+  "Antofagasta": {
+   "x_m": 2.25,
+   "x_my_m": 2.4,
+   "mapped": true,
+   "days_compared": 1096,
+   "days_above_reanalysis": 157,
+   "days_above_forecast": 165,
+   "datasets": [
+    [
+     "cmems_mod_glo_wav_my_0.2deg_PT3H-i"
+    ],
+    [
+     "cmems_mod_glo_wav_anfc_0.083deg_PT3H-i"
+    ]
+   ]
+  },
+  "Quintero": {
+   "x_m": 2.25,
+   "x_my_m": 2.1,
+   "mapped": true,
+   "days_compared": 1096,
+   "days_above_reanalysis": 353,
+   "days_above_forecast": 365,
+   "datasets": [
+    [
+     "cmems_mod_glo_wav_my_0.2deg_PT3H-i"
+    ],
+    [
+     "cmems_mod_glo_wav_anfc_0.083deg_PT3H-i"
+    ]
+   ]
+  },
+  "Ventanas": {
+   "x_m": 2.3,
+   "x_my_m": 2.15,
+   "mapped": true,
+   "days_compared": 1096,
+   "days_above_reanalysis": 330,
+   "days_above_forecast": 324,
+   "datasets": [
+    [
+     "cmems_mod_glo_wav_my_0.2deg_PT3H-i"
+    ],
+    [
+     "cmems_mod_glo_wav_anfc_0.083deg_PT3H-i"
+    ]
+   ]
+  },
+  "Valparaiso": {
+   "x_m": 3.85,
+   "x_my_m": 4.05,
+   "mapped": true,
+   "days_compared": 1096,
+   "days_above_reanalysis": 11,
+   "days_above_forecast": 12,
+   "datasets": [
+    [
+     "cmems_mod_glo_wav_my_0.2deg_PT3H-i"
+    ],
+    [
+     "cmems_mod_glo_wav_anfc_0.083deg_PT3H-i"
+    ]
+   ]
+  },
+  "San Antonio": {
+   "x_m": 2.55,
+   "x_my_m": 2.45,
+   "mapped": true,
+   "days_compared": 1096,
+   "days_above_reanalysis": 202,
+   "days_above_forecast": 196,
+   "datasets": [
+    [
+     "cmems_mod_glo_wav_my_0.2deg_PT3H-i"
+    ],
+    [
+     "cmems_mod_glo_wav_anfc_0.083deg_PT3H-i"
+    ]
+   ]
+  },
+  "Lirquen": {
+   "x_m": 3.0,
+   "x_my_m": 2.3,
+   "mapped": true,
+   "days_compared": 1096,
+   "days_above_reanalysis": 39,
+   "days_above_forecast": 39,
+   "datasets": [
+    [
+     "cmems_mod_glo_wav_my_0.2deg_PT3H-i"
+    ],
+    [
+     "cmems_mod_glo_wav_anfc_0.083deg_PT3H-i"
+    ]
+   ]
+  },
+  "Penco": {
+   "x_m": 3.0,
+   "x_my_m": 2.3,
+   "mapped": true,
+   "days_compared": 1096,
+   "days_above_reanalysis": 39,
+   "days_above_forecast": 39,
+   "datasets": [
+    [
+     "cmems_mod_glo_wav_my_0.2deg_PT3H-i"
+    ],
+    [
+     "cmems_mod_glo_wav_anfc_0.083deg_PT3H-i"
+    ]
+   ]
+  },
+  "Coronel": {
+   "x_m": 1.95,
+   "x_my_m": 2.15,
+   "mapped": true,
+   "days_compared": 1096,
+   "days_above_reanalysis": 59,
+   "days_above_forecast": 57,
+   "datasets": [
+    [
+     "cmems_mod_glo_wav_my_0.2deg_PT3H-i"
+    ],
+    [
+     "cmems_mod_glo_wav_anfc_0.083deg_PT3H-i"
+    ]
+   ]
+  }
+ }
+}
