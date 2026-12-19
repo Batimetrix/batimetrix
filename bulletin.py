@@ -12,6 +12,13 @@ every hour). Read over HTTPS and kept for BALTIC_CACHE_S.
 "Extra %" is the extra voyage time against calm water at a constant engine setting, which is
 also the extra fuel. Negative means currents or following weather help.
 
+The value of time: a later departure saves fuel (and EU ETS allowances) but costs ship time.
+It is free only inside the ship's slack, the hours it would otherwise wait at the destination
+(berth or cargo not ready, laycan later). Each route therefore carries the reference ship's
+calm-water fuel for the voyage and its ETS share; the page lets the user set the slack, the
+fuel price and the ship's day cost, picks the best departure inside the slack, and shows the
+break-even day cost above which waiting without slack loses money.
+
 Also the early-arrival page (/arrivals, data: /api/arrivals): the weekly ledger of ships
 that arrived early and waited before Finnish ports (validation/arrivals.json on the
 ais-baltic branch, written by arrivals_baltic.py), without ship identities.
@@ -44,6 +51,22 @@ FAR_GAIN_PTS = 3.0            # worth mentioning a later OTD when it saves at le
 ICE_LIMIT = 0.15              # sea-ice cover the model does not handle
 STALE_H = 30                  # a Baltic feed older than this is shown with a warning
 SKIP_ROUTES = {"karadeniz_sakin"}   # demo route, not a port pair
+# Reference ship fuel: EU MRV 2025 median for general cargo ships, 34.9 kg/nm at their median
+# 9.3 kn, scaled with speed squared to 12 kn (reference/mrv_ships.csv.gz).
+REF_KG_NM = 58.0
+CO2_PER_FUEL = 3.151          # t CO2 per t fuel, the site's factor
+EUA_EUR = 86.22               # EUR/t, Platts 18 Dec 2026
+EEA = set("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO".split())
+BS_COUNTRIES = {"istanbul_trabzon": ("TR", "TR"), "istanbul_novorossiysk": ("TR", "RU"),
+                "odessa_istanbul": ("UA", "TR"), "batumi_constanta": ("GE", "RO")}
+# Example values the page starts with; every user sets their own.
+FUEL_EUR_DEFAULT = {"black_sea": 545, "baltic": 800}   # VLSFO / 0.1 % S gasoil (Baltic is a SECA)
+DAY_COST_EUR_DEFAULT = 15000
+
+
+def ets_share(a, b):
+    ina, inb = (a or "")[:2] in EEA, (b or "")[:2] in EEA
+    return 1.0 if ina and inb else 0.5 if ina or inb else 0.0
 
 _lock = threading.Lock()
 _cache = {"black": (None, None), "baltic": {"t": 0.0, "data": None, "err": None},
@@ -89,7 +112,7 @@ def summarise(deps, now_ts, step_h):
         "best24": {k: best24.get(k) for k in ("t", "extra", "max_hs", "max_wind_kn", "hours")},
         "otd": {k: otd.get(k) for k in ("t", "extra")},
         "gain24": gain24, "gain_otd": gain_otd, "advice": advice,
-        "curve": [[d["t"], d["extra"]] for d in deps],
+        "curve": [[d["t"], d["extra"], bool(d.get("partial"))] for d in deps],
         "_best24": best24,
     }
 
@@ -97,7 +120,7 @@ def summarise(deps, now_ts, step_h):
 def _iso_fields(s):
     for k in ("now", "best24", "otd"):
         s[k]["t"] = _iso(s[k]["t"])
-    s["curve"] = [[_iso(t), round(x, 2)] for t, x in s["curve"]]
+    s["curve"] = [[_iso(t), round(x, 2), p] for t, x, p in s["curve"]]
     s.pop("_best24", None)
     return s
 
@@ -149,8 +172,14 @@ def black_sea(now_ts, routes_meta):
             a, b = _names(rkey, routes_meta, rev)
             notes = []
             warn = _active_warnings(rw, s["_best24"]["t"], s["_best24"].get("hours"))
+            first = deps[0]
+            nm = first["hours"] / (1.0 + first["extra"] / 100.0) * BS_SPEED if first.get("hours") else None
+            cc = BS_COUNTRIES.get(rkey, ("", ""))
+            cc = cc[::-1] if rev else cc
             out.append(dict(_iso_fields(s), key=rkey, direction=direction, from_name=a, to_name=b,
-                            warnings=warn, notes=notes))
+                            warnings=warn, notes=notes, route_nm=round(nm, 1) if nm else None,
+                            fuel_calm_t=round(REF_KG_NM * nm / 1000.0, 2) if nm else None,
+                            ets_share=ets_share(*cc), co2_per_fuel=CO2_PER_FUEL))
     out.sort(key=lambda r: (-r["gain24"], r["from_name"]))
     res = {"sea": "black_sea", "forecast_utc": data.get("generated_utc"), "wind_run": data.get("wind_run"),
            "step_h": step_h, "ref": {"dwt": BS_DWT, "speed_kn": BS_SPEED},
@@ -238,7 +267,9 @@ def baltic(now_ts, feed=None):
         out.append(dict(_iso_fields(s), key=r.get("key"), direction="out",
                         from_name=r.get("from_name") or r.get("from"), to_name=r.get("to_name") or r.get("to"),
                         from_code=r.get("from"), to_code=r.get("to"), route_nm=_f(r.get("route_nm")),
-                        ice_max=_f(r.get("ice_max")), warnings=[], notes=notes))
+                        ice_max=_f(r.get("ice_max")), warnings=[], notes=notes,
+                        fuel_calm_t=round(REF_KG_NM * _f(r.get("route_nm")) / 1000.0, 2) if _f(r.get("route_nm")) else None,
+                        ets_share=ets_share(r.get("from"), r.get("to")), co2_per_fuel=CO2_PER_FUEL))
     out.sort(key=lambda r: (-r["gain24"] if "ice" not in r["notes"] else 99, r["from_name"]))
     return {"sea": "baltic", "forecast_utc": feed.get("issued_utc"), "age_h": age_h,
             "stale": age_h is not None and age_h > STALE_H,
@@ -256,6 +287,8 @@ def bulletin(routes_meta=None, now_ts=None):
         except Exception as e:  # noqa: one sea failing must not take the page down
             seas.append({"sea": "?", "routes": [], "error": f"{type(e).__name__}"})
     return {"generated_utc": _iso(now_ts), "window_h": WINDOW_H, "meaningful_pts": MEANINGFUL_PTS,
+            "economics": {"ref_kg_nm": REF_KG_NM, "eua_eur": EUA_EUR, "fuel_eur_default": FUEL_EUR_DEFAULT,
+                          "day_cost_eur_default": DAY_COST_EUR_DEFAULT},
             "seas": seas}
 
 
@@ -330,6 +363,14 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:500}
 .tag.ice{background:var(--blue-bg);color:var(--blue)}
 .tag.w{background:var(--amber-bg);color:var(--amber)}
 svg.sp{display:block}
+.econ{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:18px;padding:14px 16px;background:var(--panel);border-radius:14px;font-size:12px;color:var(--mute)}
+.econ label{display:flex;align-items:center;gap:8px}
+.econ select,.econ input{font:inherit;color:var(--ink);background:#FFFFFF;border:1px solid #D2D2D7;border-radius:8px;padding:5px 8px;width:96px}
+.keybar{margin-top:10px;padding:12px 16px;background:var(--amber-bg);color:#5C3A00;border-radius:12px;font-size:13px;max-width:1000px}
+.t.ns{white-space:normal;max-width:250px;margin-top:5px;line-height:1.35}
+td.advcell{min-width:240px}
+td.advcell .adv{white-space:nowrap}
+.t.money{color:var(--green);font-weight:600}
 .foot{margin-top:34px;color:var(--mute);font-size:12px;border-top:1px solid var(--line);padding-top:16px}
 .foot p{margin-bottom:6px}
 @media(max-width:820px){.hide-s{display:none}td,th{padding:9px 8px}h1{font-size:24px}}
@@ -347,61 +388,89 @@ svg.sp{display:block}
   </div>
 </header>
 <h1 data-t="title">Departure bulletin</h1>
-<p class="sub" data-t="intro">For each route: what leaving now costs, the best departure hour in the next 24 hours, and the best hour in the whole forecast. The figures are extra voyage time against calm water at a constant engine setting, which is also extra fuel; a negative figure means currents or following weather help.</p>
+<p class="sub" data-t="intro"></p>
 <p class="sub t" id="gen" style="margin-top:6px"></p>
+<div class="econ">
+  <label><span data-t="s_slack"></span>
+    <select id="slack"><option value="0">0 h</option><option value="6">6 h</option><option value="12">12 h</option><option value="24">24 h</option><option value="48">48 h</option><option value="72">72 h</option></select></label>
+  <label><span data-t="s_day"></span> <input id="daycost" type="number" min="0" step="500"></label>
+  <label><span data-t="s_fuel_bs"></span> <input id="fuel_black_sea" type="number" min="0" step="10"></label>
+  <label><span data-t="s_fuel_bal"></span> <input id="fuel_baltic" type="number" min="0" step="10"></label>
+</div>
+<div class="keybar" data-t="key"></div>
 <div id="out"><p class="sub" style="margin-top:20px" data-t="loading">Loading…</p></div>
 <div class="foot">
-  <p data-t="f1">Decision support only. The master remains responsible for the voyage. Differences under 1 point are within the model's error and are shown as "any time".</p>
-  <p data-t="f2">Black Sea: a reference ship of 8,000 DWT at 12 kn, departures every 3 hours, with Copernicus Marine waves and currents and ECMWF wind. Baltic: a 140 m ship at 12 kn, departures every hour, on the busiest routes from Finnish port calls; sea ice is not modelled, so routes in ice are marked and not ranked.</p>
+  <p data-t="f1"></p>
+  <p data-t="f2"></p>
+  <p data-t="f3"></p>
   <p id="src"></p>
 </div>
 </div>
 <script>
 const T={
  en:{title:"Departure bulletin",back:"Back to the platform",arr:"Early arrivals",loading:"Loading…",
-  intro:"For each route: what leaving now costs, the best departure hour in the next 24 hours, and the best hour in the whole forecast. The figures are extra voyage time against calm water at a constant engine setting, which is also extra fuel; a negative figure means currents or following weather help.",
+  intro:"For each route: what leaving now costs, the best departure inside your slack, and what that is worth. The figures are extra voyage time against calm water at a constant engine setting, which is also extra fuel; a negative figure means currents or following weather help.",
+  s_slack:"Slack: hours the ship can wait at no cost",s_day:"Ship time, EUR/day",s_fuel_bs:"Fuel, Black Sea, EUR/t",s_fuel_bal:"Fuel, Baltic (0.1 % S), EUR/t",
+  key:"Waiting is only free inside the ship's slack: hours it would otherwise spend waiting at the destination (berth or cargo not ready, laycan later). Outside it, ship time usually costs far more than the fuel saved, so set the slack you really have. The prices are examples; enter your own.",
   f1:"Decision support only. The master remains responsible for the voyage. Differences under 1 point are within the model's error and are shown as \"any time\".",
   f2:"Black Sea: a reference ship of 8,000 DWT at 12 kn, departures every 3 hours, with Copernicus Marine waves and currents and ECMWF wind. Baltic: a 140 m ship at 12 kn, departures every hour, on the busiest routes from Finnish port calls; sea ice is not modelled, so routes in ice are marked and not ranked.",
-  bs:"Black Sea",bal:"Baltic Sea",route:"Route",now:"Leave now",b24:"Best in 24 h",gain:"Saves",adv:"Advice",
-  otd:"Best in forecast",curve:"Next days",notes:"Notes",wait:"Wait until",nowa:"Any time",later:"Flexible? Wait",
+  f3:"Money: the reference ship burns 58 kg of fuel per mile in calm water (EU MRV 2025 median for general cargo ships, scaled to 12 kn); EU ETS at EUR 86.22/t CO2 (3.151 t CO2 per t fuel), 100 % between EEA ports and 50 % with one end outside. Break-even: the ship's day cost below which waiting pays even without slack.",
+  bs:"Black Sea",bal:"Baltic Sea",route:"Route",now:"Leave now",bsl:"Best within slack",gain:"Saves",adv:"Advice",
+  otd:"Best in forecast",curve:"Next days",notes:"Notes",wait:"Wait until",nowa:"Leave now / any time",
   pts:"pts",fc:"forecast",wind:"wind run",gen:"Updated",age:"h old",stale:"This Baltic forecast is older than 30 hours; the next run will replace it.",
   ice:"sea ice",cut:"route partly outside model",warn:"NAVAREA",none:"No routes with forecast data right now.",
-  src:"Sources",hs:"max wave",slot:"slot",nofeed:"Baltic forecast not available right now.",gw:"In force in the area:"},
+  src:"Sources",hs:"max wave",slot:"slot",nofeed:"Baltic forecast not available right now.",gw:"In force in the area:",
+  noslack:(h,c,b)=>`Without slack: ${h} h of ship time ≈ ${c}; pays only below ${b}/day`,more:"More slack would help:"},
  tr:{title:"Kalkış bülteni",back:"Platforma dön",arr:"Erken varışlar",loading:"Yükleniyor…",
-  intro:"Her rota için: şimdi kalkmanın maliyeti, önümüzdeki 24 saatteki en iyi kalkış saati ve tüm tahmindeki en iyi saat. Rakamlar sakin denize göre ekstra sefer süresidir; sabit makine ayarında bu aynı zamanda ekstra yakıttır. Eksi değer, akıntının ya da arkadan gelen havanın yardım ettiği anlamına gelir.",
+  intro:"Her rota için: şimdi kalkmanın maliyeti, zaman payınız içindeki en iyi kalkış saati ve bunun parasal değeri. Rakamlar sakin denize göre ekstra sefer süresidir; sabit makine ayarında bu aynı zamanda ekstra yakıttır. Eksi değer, akıntının ya da arkadan gelen havanın yardım ettiği anlamına gelir.",
+  s_slack:"Zaman payı: geminin bedelsiz bekleyebileceği saat",s_day:"Gemi zamanı, €/gün",s_fuel_bs:"Yakıt, Karadeniz, €/t",s_fuel_bal:"Yakıt, Baltık (%0,1 S), €/t",
+  key:"Beklemek yalnızca geminin zaman payı içinde bedavadır: gemi varış limanında zaten bekleyecekse (rıhtım ya da yük hazır değilse, laycan daha geçse). Payın dışında gemi zamanı çoğu zaman kazanılan yakıttan çok daha pahalıdır; bu yüzden gerçek payınızı seçin. Fiyatlar örnektir; kendi rakamlarınızı girin.",
   f1:"Yalnızca karar desteğidir; seferin sorumluluğu kaptandadır. 1 puandan küçük farklar modelin hata payı içindedir ve \"her saat uygun\" diye gösterilir.",
   f2:"Karadeniz: 12 knot hızda 8.000 DWT referans gemi, 3 saatte bir kalkış; Copernicus Marine dalga ve akıntı, ECMWF rüzgâr. Baltık: 12 knot hızda 140 m gemi, saatte bir kalkış; Finlandiya liman kayıtlarındaki en yoğun rotalar. Deniz buzu modellenmiyor; buzlu rotalar işaretlenir ve sıralamaya girmez.",
-  bs:"Karadeniz",bal:"Baltık Denizi",route:"Rota",now:"Şimdi kalkış",b24:"24 saatte en iyi",gain:"Kazanç",adv:"Öneri",
-  otd:"Tahmindeki en iyi",curve:"Önümüzdeki günler",notes:"Notlar",wait:"Bekle:",nowa:"Her saat uygun",later:"Esnekseniz bekleyin:",
+  f3:"Para: referans gemi sakin denizde mil başına 58 kg yakıt yakar (AB MRV 2025 genel kargo gemisi medyanı, 12 knota ölçeklenmiş); AB ETS 86,22 €/t CO2 (t yakıt başına 3,151 t CO2), iki AEA limanı arası %100, bir ucu dışarıdaysa %50. Başa baş: geminin bunun altında bir günlük maliyeti varsa, pay olmadan beklemek de kârlıdır.",
+  bs:"Karadeniz",bal:"Baltık Denizi",route:"Rota",now:"Şimdi kalkış",bsl:"Pay içinde en iyi",gain:"Kazanç",adv:"Öneri",
+  otd:"Tahmindeki en iyi",curve:"Önümüzdeki günler",notes:"Notlar",wait:"Bekle:",nowa:"Şimdi / her saat uygun",
   pts:"puan",fc:"tahmin",wind:"rüzgâr",gen:"Güncellendi",age:"saat önce",stale:"Bu Baltık tahmini 30 saatten eski; bir sonraki çalışma yenileyecek.",
   ice:"deniz buzu",cut:"rota kısmen model dışında",warn:"NAVAREA",none:"Şu an tahmin verisi olan rota yok.",
-  src:"Kaynaklar",hs:"maks. dalga",slot:"saat",nofeed:"Baltık tahmini şu an alınamıyor.",gw:"Bölgede yürürlükte:"}};
+  src:"Kaynaklar",hs:"maks. dalga",slot:"saat",nofeed:"Baltık tahmini şu an alınamıyor.",gw:"Bölgede yürürlükte:",
+  noslack:(h,c,b)=>`Pay yoksa: ${h} saatlik gemi zamanı ≈ ${c}; ancak günlük ${b} altındaysa kârlı`,more:"Daha fazla pay olsa:"}};
 let L=(new URLSearchParams(location.search).get("lang"))||((navigator.language||"").toLowerCase().startsWith("tr")?"tr":"en");
 if(!T[L])L="en";
 let DATA=null;
+const SET={slack:24,day:null,fuel:{}};
+try{const s=JSON.parse(localStorage.getItem("bulletin_settings")||"{}");Object.assign(SET,s);SET.fuel=Object.assign({},s.fuel||{});}catch(e){}
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const t=k=>(T[L]&&T[L][k])||T.en[k]||k;
 const pct=x=>x==null?"–":(x>0?"+":"")+x.toFixed(1)+"%";
+const eur=x=>x==null?"–":"€"+Math.round(x).toLocaleString(L==="tr"?"tr-TR":"en-GB");
 function when(iso){const d=new Date(iso);const dd=String(d.getUTCDate()).padStart(2,"0"),mm=String(d.getUTCMonth()+1).padStart(2,"0"),hh=String(d.getUTCHours()).padStart(2,"0");return dd+"."+mm+" "+hh+":00";}
-function spark(r){
+function econ(r,sea){
+  const t0=Date.parse(r.now.t),lim=t0+SET.slack*3600e3;
+  let best={t:r.now.t,extra:r.now.extra};
+  (r.curve||[]).forEach(p=>{const tp=Date.parse(p[0]);if(!p[2]&&tp>=t0&&tp<=lim&&p[1]<best.extra-1e-9)best={t:p[0],extra:p[1]};});
+  const gain=Math.max(0,r.now.extra-best.extra),delay=(Date.parse(best.t)-t0)/3600e3;
+  const ec=DATA.economics||{},perT=(SET.fuel[sea.sea]||0)+(r.co2_per_fuel||3.151)*(r.ets_share||0)*(ec.eua_eur||0);
+  const fuel=r.fuel_calm_t!=null?gain/100*r.fuel_calm_t:null,money=fuel!=null?fuel*perT:null;
+  return {best,gain,delay,fuel,money,timeCost:delay*(SET.day||0)/24,breakeven:delay>0&&money!=null?money/delay*24:null};
+}
+function spark(r,e){
   const c=r.curve;if(!c||c.length<2)return"";
-  const W=190,H=40,P=3,t0=Date.parse(c[0][0]),t1=Date.parse(c[c.length-1][0]);
+  const W=150,H=40,P=3,t0=Date.parse(c[0][0]),t1=Date.parse(c[c.length-1][0]);
   const xs=c.map(p=>p[1]);let lo=Math.min(...xs,0),hi=Math.max(...xs,0);if(hi-lo<2){hi+=1;lo-=1;}
   const X=t=>P+(W-2*P)*(t-t0)/Math.max(1,t1-t0),Y=v=>P+(H-2*P)*(hi-v)/(hi-lo);
   const d=c.map((p,i)=>(i?"L":"M")+X(Date.parse(p[0])).toFixed(1)+" "+Y(p[1]).toFixed(1)).join(" ");
-  const x24=X(Date.parse(r.now.t)+24*3600e3);
-  const b=r.best24,o=r.otd;
+  const xs2=X(Date.parse(r.now.t)+SET.slack*3600e3),o=r.otd,b=e.best;
   return `<svg class="sp" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">
-   <rect x="${P}" y="0" width="${Math.max(0,Math.min(W,x24)-P)}" height="${H}" rx="4" fill="#E8F8EE"/>
+   <rect x="${P}" y="0" width="${Math.max(0,Math.min(W-P,xs2)-P)}" height="${H}" rx="4" fill="#E8F8EE"/>
    <line x1="${P}" x2="${W-P}" y1="${Y(0)}" y2="${Y(0)}" stroke="#E5E5EA"/>
    <path d="${d}" fill="none" stroke="#8E8E93" stroke-width="1.4"/>
    <circle cx="${X(Date.parse(o.t))}" cy="${Y(o.extra)}" r="3" fill="#C77700"/>
    <circle cx="${X(Date.parse(b.t))}" cy="${Y(b.extra)}" r="3.4" fill="#1E7F3C"/></svg>`;
 }
-function advice(r){
-  if(r.advice==="wait")return `<span class="adv wait">${t("wait")} ${when(r.best24.t)}</span>`;
-  if(r.advice==="later")return `<span class="adv later">${t("later")} ${when(r.otd.t)} (${r.gain_otd.toFixed(1)} ${t("pts")})</span>`;
-  return `<span class="adv now">${t("nowa")}</span>`;
+function advice(r,e){
+  if(e.gain<DATA.meaningful_pts)return `<span class="adv now">${t("nowa")}</span>`;
+  return `<span class="adv wait">${t("wait")} ${when(e.best.t)}</span>`+
+    (e.delay>0&&SET.day?`<div class="t ns">${esc(t("noslack")(Math.round(e.delay),eur(e.timeCost),eur(e.breakeven)))}</div>`:"");
 }
 function notes(r,sea){
   let h="";
@@ -420,19 +489,39 @@ function seaBlock(sea){
   if(sea.stale)h+=`<div class="warnbar">${t("stale")}</div>`;
   if(sea.warnings_general&&sea.warnings_general.length)h+=`<div class="warnbar">${t("gw")} `+sea.warnings_general.map(w=>`<a href="${esc(sea.warnings_url||"#")}" target="_blank" rel="noopener">${esc(w.id)}</a> ${esc(w.subject||"")}`).join("; ")+`</div>`;
   if(!sea.routes.length){if(!sea.error)h+=`<p class="sub" style="margin-top:8px">${t("none")}</p>`;return h+"</section>";}
-  h+=`<div class="tw"><table><thead><tr><th>${t("route")}</th><th>${t("now")}</th><th>${t("b24")}</th><th>${t("gain")}</th><th>${t("adv")}</th><th class="hide-s">${t("otd")}</th><th class="hide-s">${t("curve")}</th><th>${t("notes")}</th></tr></thead><tbody>`;
-  sea.routes.forEach(r=>{
-    const ice=(r.notes||[]).includes("ice");
-    const sub=r.from_code?esc(r.from_code+" → "+r.to_code)+(r.route_nm?" · "+Math.round(r.route_nm)+" nm":""):"";
+  const rows=sea.routes.map(r=>({r,e:econ(r,sea),ice:(r.notes||[]).includes("ice")}));
+  rows.sort((a,b)=>(a.ice-b.ice)||((b.e.money||0)-(a.e.money||0))||(b.e.gain-a.e.gain));
+  h+=`<div class="tw"><table><thead><tr><th>${t("route")}</th><th>${t("now")}</th><th>${t("bsl")}</th><th>${t("gain")}</th><th>${t("adv")}</th><th class="hide-s">${t("otd")}</th><th class="hide-s">${t("curve")}</th><th>${t("notes")}</th></tr></thead><tbody>`;
+  rows.forEach(({r,e,ice})=>{
+    const sub=(r.from_code?esc(r.from_code+" → "+r.to_code)+" · ":"")+(r.route_nm?Math.round(r.route_nm)+" nm":"");
+    const small=e.gain<DATA.meaningful_pts;
+    const more=!ice&&r.otd&&Date.parse(r.otd.t)>Date.parse(r.now.t)+SET.slack*3600e3&&(r.now.extra-r.otd.extra)>=3?`<div class="t">${t("more")} ${when(r.otd.t)}</div>`:"";
     h+=`<tr><td class="route">${esc(r.from_name)} → ${esc(r.to_name)}${sub?`<small>${sub}</small>`:""}</td>
      <td class="num">${pct(r.now.extra)}<div class="t">${t("slot")} ${when(r.now.t)}</div></td>
-     <td class="num">${pct(r.best24.extra)}<div class="t">${when(r.best24.t)}</div></td>
-     <td class="num gain${r.gain24<DATA.meaningful_pts?" small":""}">${r.gain24>0&&!ice?r.gain24.toFixed(1)+" "+t("pts"):"–"}</td>
-     <td>${ice?"–":advice(r)}</td>
-     <td class="num hide-s">${pct(r.otd.extra)}<div class="t">${when(r.otd.t)}</div></td>
-     <td class="hide-s">${spark(r)}</td><td>${notes(r,sea)}</td></tr>`;
+     <td class="num">${pct(e.best.extra)}<div class="t">${when(e.best.t)}</div></td>
+     <td class="num gain${small?" small":""}">${!ice&&e.gain>0?e.gain.toFixed(1)+" "+t("pts")+(e.money!=null?`<div class="t money">${eur(e.money)} · ${e.fuel.toFixed(2)} t</div>`:""):"–"}</td>
+     <td class="advcell">${ice?"–":advice(r,e)}</td>
+     <td class="num hide-s">${pct(r.otd.extra)}<div class="t">${when(r.otd.t)}</div>${more}</td>
+     <td class="hide-s">${spark(r,e)}</td><td>${notes(r,sea)}</td></tr>`;
   });
   return h+"</tbody></table></div></section>";
+}
+function readSettings(){
+  SET.slack=+document.getElementById("slack").value;
+  SET.day=+document.getElementById("daycost").value||0;
+  SET.fuel.black_sea=+document.getElementById("fuel_black_sea").value||0;
+  SET.fuel.baltic=+document.getElementById("fuel_baltic").value||0;
+  try{localStorage.setItem("bulletin_settings",JSON.stringify(SET));}catch(e){}
+  render();
+}
+function fillSettings(){
+  const ec=(DATA&&DATA.economics)||{};
+  if(SET.day==null)SET.day=ec.day_cost_eur_default||15000;
+  ["black_sea","baltic"].forEach(k=>{if(SET.fuel[k]==null)SET.fuel[k]=(ec.fuel_eur_default||{})[k]||600;});
+  document.getElementById("slack").value=String(SET.slack);
+  document.getElementById("daycost").value=SET.day;
+  document.getElementById("fuel_black_sea").value=SET.fuel.black_sea;
+  document.getElementById("fuel_baltic").value=SET.fuel.baltic;
 }
 function render(){
   document.documentElement.lang=L;
@@ -447,10 +536,11 @@ function render(){
   document.getElementById("src").textContent=s.length?t("src")+": "+s.join(" | "):"";
 }
 function setLang(l){L=l;render();}
+["slack","daycost","fuel_black_sea","fuel_baltic"].forEach(id=>document.getElementById(id).addEventListener("change",readSettings));
 async function load(){
   try{const r=await fetch("/api/bulletin");DATA=await r.json();}
   catch(e){document.getElementById("out").innerHTML='<div class="err">'+esc(e)+'</div>';return;}
-  render();
+  fillSettings();render();
 }
 render();load();setInterval(load,15*60*1000);
 </script>
