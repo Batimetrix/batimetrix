@@ -83,6 +83,10 @@ def shortfall_t(h):
 
 
 # ---------- data ----------
+def _empty():
+    return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+
+
 def parse_pangaea(text):
     lines = text.splitlines()
     try:
@@ -90,10 +94,19 @@ def parse_pangaea(text):
     except StopIteration:
         start = 0
     rows = list(csv.reader(io.StringIO("\n".join(lines[start:])), delimiter="\t"))
-    head = rows[0]
-    dcol = next(i for i, c in enumerate(head) if c.lower().startswith("date"))
-    lcol = next(i for i, c in enumerate(head)
-                if ("level" in c.lower() or "stage" in c.lower()) and "**" not in c and "flag" not in c.lower())
+    head = rows[0] if rows else []
+    try:
+        dcol = next(i for i, c in enumerate(head) if c.lower().startswith("date"))
+        lcol = next(i for i, c in enumerate(head)
+                    if ("level" in c.lower() or "stage" in c.lower() or "height" in c.lower())
+                    and "**" not in c and "flag" not in c.lower())
+    except StopIteration:
+        # fallback: the first column in metres that is not a discharge or a flag
+        cand = [i for i, c in enumerate(head) if "[m]" in c and "**" not in c and "flag" not in c.lower()]
+        if not cand or not any(c.lower().startswith("date") for c in head):
+            raise ValueError(f"columns not found; header {head[:8]!r}; text starts {text[:160]!r}")
+        dcol = next(i for i, c in enumerate(head) if c.lower().startswith("date"))
+        lcol = cand[0]
     out = {}
     for r in rows[1:]:
         if len(r) <= max(dcol, lcol) or not r[lcol].strip():
@@ -109,13 +122,15 @@ def fetch_pangaea(log):
     parts = []
     for url, ref, lic in PANGAEA:
         try:
-            s, col = parse_pangaea(lc.http_get(url, timeout=120).decode("utf-8", "replace"))
-            log.append(f"{ref}: {len(s)} days {s.index.min():%Y-%m-%d}..{s.index.max():%Y-%m-%d} (column '{col}')")
+            s, col = parse_pangaea(lc.http_get(url, timeout=180).decode("utf-8", "replace"))
+            if s.empty:
+                raise ValueError("no rows parsed")
+            lc.note(log, f"{ref}: {len(s)} days {s.index.min():%Y-%m-%d}..{s.index.max():%Y-%m-%d} (column '{col}')")
             parts.append(s)
         except Exception as e:  # noqa
-            log.append(f"{ref}: failed {type(e).__name__}: {e}")
+            lc.note(log, f"{ref}: failed {type(e).__name__}: {str(e)[:300]}")
     if not parts:
-        return pd.Series(dtype=float)
+        return _empty()
     s = pd.concat(parts)
     return s[~s.index.duplicated(keep="last")].sort_index()
 
@@ -142,7 +157,7 @@ def fetch_ina(t0, t1, log):
         try:
             rows = _rows(_json(f"{A5}/obs/puntual/series?{q}"))
         except Exception as e:  # noqa
-            log.append(f"a5 series ({q}): {type(e).__name__}: {e}")
+            lc.note(log, f"a5 series ({q}): {type(e).__name__}: {e}")
             continue
         ids = []
         for r in rows:
@@ -151,19 +166,19 @@ def fetch_ina(t0, t1, log):
             pid = (r.get("procedimiento") or {}).get("id") if isinstance(r.get("procedimiento"), dict) else r.get("proc_id")
             if r.get("id") is not None:
                 ids.append((0 if pid in (None, PROC_ID) and uid in (None, UNIT_M) else 1, r["id"]))
-        log.append(f"a5 series ({q}): {len(rows)} rows, ids {[i for _, i in sorted(ids)][:5]}")
+        lc.note(log, f"a5 series ({q}): {len(rows)} rows, ids {[i for _, i in sorted(ids)][:5]}")
         if ids:
             sid = sorted(ids)[0][1]
             break
     if sid is None:
-        return pd.Series(dtype=float), None
+        return _empty(), None
     ts, te = t0.strftime("%Y-%m-%d"), t1.strftime("%Y-%m-%d")
     for url in (f"{A5}/obs/puntual/series/{sid}/observaciones?timestart={ts}&timeend={te}&format=json",
                 f"{A5}/getObservaciones?tipo=puntual&series_id={sid}&timestart={ts}&timeend={te}&format=json"):
         try:
             rows = _rows(_json(url))
         except Exception as e:  # noqa
-            log.append(f"a5 obs {url.split('?')[0].rsplit('/', 2)[-2]}: {type(e).__name__}: {e}")
+            lc.note(log, f"a5 obs {url.split('?')[0].rsplit('/', 2)[-2]}: {type(e).__name__}: {e}")
             continue
         vals = {}
         for r in rows:
@@ -176,12 +191,12 @@ def fetch_ina(t0, t1, log):
                 continue
             if -3.0 < v < 12.0:
                 vals.setdefault(pd.Timestamp(str(t)[:10]), []).append(v)
-        s = pd.Series({d: float(np.mean(v)) for d, v in vals.items()}, dtype=float).sort_index()
-        log.append(f"a5 obs series {sid}: {len(rows)} readings, {len(s)} days"
+        s = pd.Series({d: float(np.mean(v)) for d, v in vals.items()}, dtype=float).sort_index() if vals else _empty()
+        lc.note(log, f"a5 obs series {sid}: {len(rows)} readings, {len(s)} days"
                    + (f" {s.index.min():%Y-%m-%d}..{s.index.max():%Y-%m-%d}" if len(s) else ""))
         if len(s):
             return s, sid
-    return pd.Series(dtype=float), sid
+    return _empty(), sid
 
 
 def probe_forecast(log):
@@ -189,9 +204,9 @@ def probe_forecast(log):
     try:
         rows = _rows(_json(f"{A5}/sim/calibrados?estacion_id={ESTACION_ID}&var_id={VAR_ID}&format=json"))
         ids = [r.get("id") for r in rows if isinstance(r, dict)][:10]
-        log.append(f"a5 forecasts at Rosario: {len(rows)} calibrated models {ids}")
+        lc.note(log, f"a5 forecasts at Rosario: {len(rows)} calibrated models {ids}")
     except Exception as e:  # noqa
-        log.append(f"a5 forecasts: {type(e).__name__}: {e}")
+        lc.note(log, f"a5 forecasts: {type(e).__name__}: {e}")
 
 
 # ---------- analogs ----------
@@ -235,7 +250,7 @@ def analogs(P, i0, exclude_days=None):
 
 def outlook(P, i0, exclude_days=None):
     m, w, band, nyears = analogs(P, i0, exclude_days)
-    if not m.any():
+    if not m.any() or nyears < MIN_YEARS:
         return None
     lev = P["h"][i0] + P["D"][m]                  # (analogs, K)
     sf = shortfall_t(lev)
@@ -317,19 +332,24 @@ def build(now=None, log=None):
     now = now or datetime.now(timezone.utc)
     log = [] if log is None else log
     hist = fetch_pangaea(log)
-    ina, sid = fetch_ina(pd.Timestamp("2023-10-01"), pd.Timestamp(now.date()) + timedelta(days=1), log)
+    # without PANGAEA, ask INA for the long record too (the analogs need decades)
+    t_ina = pd.Timestamp("2023-10-01") if len(hist) else pd.Timestamp(START)
+    ina, sid = fetch_ina(t_ina, pd.Timestamp(now.date()) + timedelta(days=1), log)
     probe_forecast(log)
     overlap = None
     if len(hist) and len(ina):
         common = hist.index.intersection(ina.index)
         if len(common) >= 5:
             overlap = {"days": int(len(common)), "mean_diff_m": round(float((ina[common] - hist[common]).mean()), 3)}
-            log.append(f"PANGAEA vs INA overlap: {overlap}")
-    s = pd.concat([hist[hist.index < (ina.index.min() if len(ina) else pd.Timestamp.max)], ina]).sort_index()
+            lc.note(log, f"PANGAEA vs INA overlap: {overlap}")
+    cut = ina.index.min() if len(ina) else None
+    s = pd.concat([hist if cut is None else hist[hist.index < cut], ina]).sort_index()
     s = s[~s.index.duplicated(keep="last")]
     if s.empty:
         raise SystemExit("no Rosario levels at all")
     P = prepare(s)
+    if not P["ok"].any():
+        raise SystemExit("no usable Rosario levels")
     i0 = int(np.flatnonzero(P["ok"])[-1])
     d0 = P["dates"][i0]
     age = (pd.Timestamp(now.date()) - d0).days
@@ -341,7 +361,7 @@ def build(now=None, log=None):
     if o:
         for d in o["days"]:
             d["date"] = (d0 + timedelta(days=d["k"])).strftime("%Y-%m-%d")
-    bt = backtest(P)
+    bt = backtest(P) if P["full"].sum() > 3650 else None
     return {
         "issued_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "station": {"name": "Rosario", "river": "Parana", "lat": -32.95, "lon": -60.63,
@@ -369,8 +389,6 @@ def main():
     rep = build(log=log)
     os.makedirs(a.out, exist_ok=True)
     lc.write_json(os.path.join(a.out, "latest.json"), rep)
-    for line in log:
-        print("  " + line)
     c = rep["current"]
     print(f"Rosario {c['date']} ({c['source']}, {c['age_days']} d old): {c['level_m']} m, 10-day change "
           f"{c['trend10_m']:+.2f} m -> draft {c['draft_ft']} ft, short {c['shortfall_t']:,.0f} t per ship")
@@ -381,7 +399,7 @@ def main():
             if d["k"] in (7, 14, 21, 28):
                 print(f"  +{d['k']:2d} d {d['date']}: {d['q10']:.2f} / {d['q50']:.2f} / {d['q90']:.2f} m, "
                       f"P(restricted) {d['p_restricted']:.0%}, E[short] {d['e_shortfall_t']:,.0f} t")
-    for k, b in rep["backtest"]["by_k"].items():
+    for k, b in (rep["backtest"] or {}).get("by_k", {}).items():
         print(f"  backtest +{k} d: MAE {b['mae_m']} m vs persistence {b['mae_persistence_m']} m "
               f"(skill {b['skill_vs_persistence']:+.0%}), 10-90 % coverage {b['coverage_10_90']:.0%}, "
               f"Brier {b['brier_restricted']} vs {b['brier_restricted_persistence']}")

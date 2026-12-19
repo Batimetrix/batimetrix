@@ -10,6 +10,7 @@ import json
 import math
 import os
 import time
+import urllib.parse
 import urllib.request
 
 REF_SHIPS = {
@@ -54,7 +55,19 @@ def expected_saving(mean_w_h, s_h, kg_nm, v, steps=400):
     return tot
 
 
+def safe_url(url):
+    """Percent-encode non-ASCII characters (some file names carry an en dash)."""
+    return urllib.parse.quote(url, safe=":/?&=%#+,;@!$'()*~")
+
+
+def note(log, msg):
+    """Keep a log line and print it at once, so a later crash does not hide it."""
+    log.append(msg)
+    print("  " + msg, flush=True)
+
+
 def http_get(url, timeout=60, tries=3, accept=None):
+    url = safe_url(url)
     last = None
     for i in range(tries):
         try:

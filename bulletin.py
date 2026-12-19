@@ -1009,7 +1009,7 @@ function panama(){
     card(usd(m.wait_avg_h/24*ST.day),t("pa_sv"),"a")+card(usd(m.wait_busiest_day_h/24*ST.day),t("pa_svh"),"a")+
     card(num(m.jit_fuel_t*f,1)+" t · "+usd(m.jit_fuel_t*f*ST.fuel),t("pa_jf"),"g")+`</div>`;
   if(m.note)h+=`<p class="note" style="margin-top:8px">${esc(m.note)}</p>`;
-  h+=`<h2>${t("pa_chart")}</h2>`+bars(P.months.map(r=>[r.wait_avg_h,r.wait_busiest_day_h]),P.months.map(r=>r.month.slice(5)+"/"+r.month.slice(2,4)));
+  h+=`<h2>${t("pa_chart")}</h2>`+bars(P.months.slice(-18).map(r=>[r.wait_avg_h,r.wait_busiest_day_h]),P.months.slice(-18).map(r=>r.month.slice(5)+"/"+r.month.slice(2,4)));
   h+=`<div class="tw"><table><thead><tr><th>${t("month")}</th><th>${t("cwt")}</th><th class="hide-s">${t("it")}</th><th>${t("wavg")}</th><th>${t("wbusy")}</th><th>${t("slotv")}</th></tr></thead><tbody>`;
   P.months.slice().reverse().forEach(r=>{h+=`<tr><td class="route"><a href="${esc(r.source)}" target="_blank" rel="noopener">${esc(r.month)}</a>${r.note?"<small>⚠︎</small>":""}</td>
     <td class="num">${num(r.cwt_avg_h,1)} h<div class="t">${num(r.cwt_low_h,1)}–${num(r.cwt_high_h,1)}</div></td>

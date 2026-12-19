@@ -65,8 +65,10 @@ EVENTS = [
     ("2026-10", "A-36-2026: more Neopanamax booking slots, draft adjustment",
      U + "2026/04/ADV-36-2026-Increase-in-the-Number-of-Neopanamax-Booking-Slots-Draft-Adjustment-and-Transit-Reservation-System.pdf"),
 ]
-SEARCH = ("https://pancanal.com/wp-json/wp/v2/media?search=Monthly%20Canal%20Operations%20Summary"
-          "&per_page=100&orderby=date&order=desc&_fields=source_url,date,title")
+SEARCH = ("https://pancanal.com/wp-json/wp/v2/media?search={q}&per_page=100&page={page}"
+          "&orderby=date&order=desc&_fields=source_url,date,title")
+QUERIES = ("Monthly Canal Operations Summary", "Monthly-Canal-Operations-Summary", "Canal Operations Summary",
+           "Operations Summary")
 MONTHS = {m: i + 1 for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july",
                                           "august", "september", "october", "november", "december"])}
 HORIZON_H = 24          # slow-down horizon for the fuel figure (IMO GIA 24-hour scenario)
@@ -106,18 +108,32 @@ def pdf_text(raw):
 
 
 def discover(known_urls, log):
-    """New monthly-summary PDFs on pancanal.com (WordPress media search)."""
-    try:
-        items = json.loads(lc.http_get(SEARCH, timeout=40).decode("utf-8"))
-    except Exception as e:  # noqa
-        log.append(f"media search failed: {type(e).__name__}: {e}")
-        return []
-    urls = []
-    for it in items if isinstance(items, list) else []:
-        u = (it.get("source_url") or "").strip()
-        if u.lower().endswith(".pdf") and "monthly-canal-operations-summary" in u.lower() and u not in known_urls:
-            urls.append(u)
-    log.append(f"media search: {len(items) if isinstance(items, list) else 0} items, {len(urls)} new PDFs")
+    """New monthly-summary PDFs on pancanal.com (WordPress media search, several wordings, paged)."""
+    seen, urls = set(), []
+    for q in QUERIES:
+        n = 0
+        for page in range(1, 6):
+            try:
+                items = json.loads(lc.http_get(SEARCH.format(q=q.replace(" ", "%20"), page=page),
+                                               timeout=40, tries=2).decode("utf-8"))
+            except Exception as e:  # noqa
+                if page == 1:
+                    lc.note(log, f"media search '{q}' failed: {type(e).__name__}: {e}")
+                break                       # WordPress answers 400 past the last page
+            if not isinstance(items, list) or not items:
+                break
+            n += len(items)
+            for it in items:
+                u = (it.get("source_url") or "").strip()
+                key = u.lower()
+                if (key.endswith(".pdf") and "canal-operations-summary" in key and u not in known_urls
+                        and key not in seen):
+                    seen.add(key)
+                    urls.append(u)
+            if len(items) < 100:
+                break
+        lc.note(log, f"media search '{q}': {n} items")
+    lc.note(log, f"{len(urls)} new summary PDFs")
     return urls
 
 
@@ -140,28 +156,29 @@ def load_months(path):
 
 def fetch_new(months, log):
     known = {r["source"] for r in months.values()}
-    for url in discover(known, log)[:24]:
+    for url in discover(known, log)[:40]:
+        name = url.rsplit("/", 1)[-1]
         try:
             mo, rec = parse_summary(pdf_text(lc.http_get(url, timeout=60)))
         except Exception as e:  # noqa
-            log.append(f"read failed {url.rsplit('/', 1)[-1]}: {type(e).__name__}")
+            lc.note(log, f"read failed {name}: {type(e).__name__}: {str(e)[:120]}")
             continue
         if not mo:
-            log.append(f"no traffic table in {url.rsplit('/', 1)[-1]}")
+            lc.note(log, f"no traffic table in {name}")
             continue
         rec = {k: list(v) if v else None for k, v in rec.items()}
         rec.update(source=url, **{"from": "pdf"})
         if mo in months:
             old = months[mo]
             if old["cwt"] and abs(old["cwt"][0] - rec["cwt"][0]) > 0.06:
-                log.append(f"{mo}: PDF CWT {rec['cwt'][0]} differs from table {old['cwt'][0]} (kept table)")
+                lc.note(log, f"{mo}: PDF CWT {rec['cwt'][0]} differs from table {old['cwt'][0]} (kept table)")
             for k in ("in_transit", "arrivals", "transits"):
                 if old.get(k) is None and rec.get(k):
                     old[k] = rec[k]
-                    log.append(f"{mo}: filled {k} from the PDF")
+                    lc.note(log, f"{mo}: filled {k} from the PDF")
         else:
             months[mo] = rec
-            log.append(f"{mo}: added from {url.rsplit('/', 1)[-1]}")
+            lc.note(log, f"{mo}: added from {name}")
 
 
 def summarize(months, now):
@@ -185,7 +202,10 @@ def summarize(months, now):
             "source": r["source"], "note": NOTES.get(mo),
         })
     last = rows[-1]
-    base = statistics.median(x["wait_avg_h"] for x in rows[-13:-1]) if len(rows) > 2 else None
+    ly, lm = int(last["month"][:4]), int(last["month"][5:])
+    first = f"{ly - 1:04d}-{lm:02d}"                     # the 12 calendar months before the latest
+    prev = [x["wait_avg_h"] for x in rows if first <= x["month"] < last["month"]]
+    base = statistics.median(prev) if prev else None
     return {
         "issued_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "latest_month": last["month"],
@@ -224,8 +244,6 @@ def main():
     rep = summarize(months, now)
     rep["log"] = log
     lc.write_json(os.path.join(a.out, "latest.json"), rep)
-    for line in log:
-        print("  " + line)
     L = rep["latest"]
     print(f"Panama {L['month']}: CWT {L['cwt_avg_h']} h (busiest day {L['cwt_high_h']} h), "
           f"waiting {L['wait_avg_h']} h; 12-month median waiting {rep['baseline_wait_h']} h; {len(rep['months'])} months")
