@@ -28,6 +28,7 @@ SLOTS = {
     "baltic_forecast.yml": [("daily", "05:41"), ("daily", "17:41")],
     "baltic_validate.yml": [("weekly", 0, "06:17")],
     "baltic_ais.yml": [("every", 180)],
+    "chile_forecast.yml": [("daily", "10:37"), ("daily", "22:37")],
 }
 GRACE_MIN = 20          # give GitHub's own scheduler this long before starting a missed run
 MAX_TRIES = 2           # runs per slot, counting failed and cancelled ones

@@ -71,49 +71,54 @@ def _iso(t):
     return datetime.fromtimestamp(t, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
 
 
-def fetch_point(pt, t0, t1, log):
-    """3-hourly VHM0/VTPK/VMDR at the ocean cell nearest to pt, as dict of numpy arrays."""
+def fetch_ids(pt, a, b, ids, log):
+    """3-hourly VHM0/VTPK/VMDR from the first dataset in ids that works, at the ocean cell
+    nearest to pt: dict(t, VHM0, VTPK, VMDR, cells=[cell], datasets=[id]) or None."""
     import copernicusmarine
     lat, lon = pt
+    for ds_id in ids:
+        try:
+            ds = copernicusmarine.open_dataset(
+                dataset_id=ds_id, variables=VARS,
+                minimum_longitude=lon - BOX_DEG, maximum_longitude=lon + BOX_DEG,
+                minimum_latitude=lat - BOX_DEG, maximum_latitude=lat + BOX_DEG,
+                start_datetime=_iso(a), end_datetime=_iso(b)).load()
+            hs = ds["VHM0"].transpose("time", "latitude", "longitude").values
+            la, lo = ds["latitude"].values, ds["longitude"].values
+            ok = np.isfinite(hs).mean(axis=0) > 0.9
+            if not ok.any():
+                raise ValueError("no ocean cell in the box")
+            d = np.full(ok.shape, np.inf)
+            for i in range(len(la)):
+                for j in range(len(lo)):
+                    if ok[i, j]:
+                        d[i, j] = math.hypot(la[i] - lat, (lo[j] - lon) * math.cos(math.radians(lat)))
+            i, j = np.unravel_index(np.argmin(d), d.shape)
+            tt = np.array([datetime.fromisoformat(str(x)[:19]).replace(tzinfo=timezone.utc).timestamp()
+                           for x in ds["time"].values])
+            got = {"t": tt, "cells": [(float(la[i]), float(lo[j]))], "datasets": [ds_id]}
+            for v in VARS:
+                got[v] = ds[v].transpose("time", "latitude", "longitude").values[:, i, j].astype("float32")
+            log(f"    {ds_id}: {len(tt)} times, cell {got['cells'][0]}")
+            return got
+        except Exception as e:  # noqa
+            log(f"    {ds_id}: {str(e)[:150]}")
+    return None
+
+
+def fetch_point(pt, t0, t1, log):
+    """Reanalysis before June 2022, the analysis/forecast product after, joined in time order."""
     cut = datetime(2022, 6, 1, tzinfo=timezone.utc).timestamp()
     pieces = []
     for ids, a, b in ((DS_MY, t0, min(t1, cut)), (DS_NRT, max(t0, cut), t1)):
-        if a >= b:
-            continue
-        got = None
-        for ds_id in ids:
-            try:
-                ds = copernicusmarine.open_dataset(
-                    dataset_id=ds_id, variables=VARS,
-                    minimum_longitude=lon - BOX_DEG, maximum_longitude=lon + BOX_DEG,
-                    minimum_latitude=lat - BOX_DEG, maximum_latitude=lat + BOX_DEG,
-                    start_datetime=_iso(a), end_datetime=_iso(b)).load()
-                hs = ds["VHM0"].transpose("time", "latitude", "longitude").values
-                la, lo = ds["latitude"].values, ds["longitude"].values
-                ok = np.isfinite(hs).mean(axis=0) > 0.9
-                if not ok.any():
-                    raise ValueError("no ocean cell in the box")
-                d = np.full(ok.shape, np.inf)
-                for i in range(len(la)):
-                    for j in range(len(lo)):
-                        if ok[i, j]:
-                            d[i, j] = math.hypot(la[i] - lat, (lo[j] - lon) * math.cos(math.radians(lat)))
-                i, j = np.unravel_index(np.argmin(d), d.shape)
-                tt = np.array([datetime.fromisoformat(str(x)[:19]).replace(tzinfo=timezone.utc).timestamp()
-                               for x in ds["time"].values])
-                got = {"t": tt, "cell": (float(la[i]), float(lo[j])), "ds": ds_id}
-                for v in VARS:
-                    got[v] = ds[v].transpose("time", "latitude", "longitude").values[:, i, j].astype("float32")
-                log(f"    {ds_id}: {len(tt)} times, cell {got['cell']}")
-                break
-            except Exception as e:  # noqa
-                log(f"    {ds_id}: {str(e)[:150]}")
-        if got:
-            pieces.append(got)
+        if a < b:
+            got = fetch_ids(pt, a, b, ids, log)
+            if got:
+                pieces.append(got)
     if not pieces:
         return None
-    out = {"t": np.concatenate([p["t"] for p in pieces]), "cells": [p["cell"] for p in pieces],
-           "datasets": [p["ds"] for p in pieces]}
+    out = {"t": np.concatenate([p["t"] for p in pieces]), "cells": [c for p in pieces for c in p["cells"]],
+           "datasets": [d for p in pieces for d in p["datasets"]]}
     for v in VARS:
         out[v] = np.concatenate([p[v] for p in pieces])
     order = np.argsort(out["t"])

@@ -41,6 +41,9 @@ ARRIVALS_URL = os.environ.get(
     "ARRIVALS_URL",
     "https://raw.githubusercontent.com/Batimetrix/batimetrix/ais-baltic/validation/arrivals.json")
 ARRIVALS_CACHE_S = 1800
+CHILE_URL = os.environ.get(
+    "CHILE_URL", "https://raw.githubusercontent.com/Batimetrix/batimetrix/chile-data/latest.json")
+CHILE_CACHE_S = 1800
 BALTIC_CACHE_S = 900          # re-read the Baltic feed at most every 15 min
 BALTIC_TIMEOUT_S = 6
 BLACK_CACHE_S = 600           # Black Sea results are worked out again at most every 10 min
@@ -70,7 +73,8 @@ def ets_share(a, b):
 
 _lock = threading.Lock()
 _cache = {"black": (None, None), "baltic": {"t": 0.0, "data": None, "err": None},
-          "arrivals": {"t": 0.0, "data": None, "err": None}}
+          "arrivals": {"t": 0.0, "data": None, "err": None},
+          "chile": {"t": 0.0, "data": None, "err": None}}
 
 
 def _ts(iso):
@@ -292,6 +296,17 @@ def bulletin(routes_meta=None, now_ts=None):
             "seas": seas}
 
 
+def chile_outlook(now_wall=None):
+    """The latest Chile port-closure outlook (chile-data branch)."""
+    data, err = _fetch_json("chile", CHILE_URL, CHILE_CACHE_S, time.time() if now_wall is None else now_wall,
+                            lambda d: isinstance(d, dict) and isinstance(d.get("ports"), list))
+    if not data:
+        return {"outlook": None, "error": err or "not_published_yet"}
+    out = dict(data)
+    out["ports"] = [{k: v for k, v in p.items() if k != "steps"} for p in data["ports"]]
+    return {"outlook": out, "error": None}
+
+
 def register(app, limiter, routes_meta):
     from flask import Response, jsonify
 
@@ -311,10 +326,20 @@ def register(app, limiter, routes_meta):
     def page_arrivals():
         return Response(ARRIVALS_PAGE, mimetype="text/html")
 
+    def api_chile():
+        resp = jsonify(chile_outlook())
+        resp.headers["Cache-Control"] = "public, max-age=600"
+        return resp
+
+    def page_chile():
+        return Response(CHILE_PAGE, mimetype="text/html")
+
     app.add_url_rule("/api/bulletin", "api_bulletin", limiter.limit("30 per minute")(api_bulletin))
     app.add_url_rule("/bulletin", "page_bulletin", limiter.limit("60 per minute")(page_bulletin))
     app.add_url_rule("/api/arrivals", "api_arrivals", limiter.limit("30 per minute")(api_arrivals))
     app.add_url_rule("/arrivals", "page_arrivals", limiter.limit("60 per minute")(page_arrivals))
+    app.add_url_rule("/api/chile", "api_chile", limiter.limit("30 per minute")(api_chile))
+    app.add_url_rule("/chile", "page_chile", limiter.limit("60 per minute")(page_chile))
 
 
 PAGE = r"""<!DOCTYPE html>
@@ -665,6 +690,108 @@ async function load(){
   render();
 }
 render();load();
+</script>
+</body>
+</html>
+""".replace("<!--STYLE-->", _STYLE)
+
+
+CHILE_PAGE = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Chile port-closure risk | BATIMETRIX</title>
+<!--STYLE-->
+<style>
+.strip{display:flex;gap:2px}
+.strip span{width:22px;height:22px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:#1D1D1F;font-variant-numeric:tabular-nums}
+.st-open{background:#E8F8EE}.st-watch{background:#FFF4E0}.st-closed{background:#FDE2E1;color:#8E1B1B!important;font-weight:600}
+.badge{display:inline-block;padding:4px 10px;border-radius:980px;font-size:12px;font-weight:600;white-space:nowrap}
+.b-open{background:#E8F8EE;color:#1E7F3C}.b-watch{background:#FFF4E0;color:#9A5B00}.b-closed{background:#FDE2E1;color:#8E1B1B}
+.exp{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:980px;background:#FFF4E0;color:#9A5B00;font-size:12px;font-weight:600;vertical-align:middle}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--mute)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <a class="logo" href="/">BATIMETRIX</a>
+  <div class="hdr-r">
+    <button class="btn" id="l_en" onclick="setLang('en')">EN</button>
+    <button class="btn" id="l_tr" onclick="setLang('tr')">TR</button>
+    <button class="btn" id="l_es" onclick="setLang('es')">ES</button>
+    <a class="btn" id="nav_bul" href="/bulletin" data-t="bul">Departure bulletin</a>
+    <a class="btn" href="/" data-t="back">Back to the platform</a>
+  </div>
+</header>
+<h1><span data-t="title">Chile: port-closure risk</span><span class="exp" data-t="exp">experimental</span></h1>
+<p class="sub" data-t="intro"></p>
+<p class="sub t" id="gen" style="margin-top:6px"></p>
+<div class="legend"><span><i class="st-open"></i><span data-t="open"></span></span><span><i class="st-watch"></i><span data-t="watch"></span></span><span><i class="st-closed"></i><span data-t="closed"></span></span></div>
+<div id="out"><p class="sub" style="margin-top:20px" data-t="loading">Loading…</p></div>
+<div class="foot">
+  <p data-t="m1"></p>
+  <p data-t="m2"></p>
+  <p><span data-t="official"></span> <a href="https://sitport.directemar.cl/#/general" target="_blank" rel="noopener">SITPORT (DIRECTEMAR)</a></p>
+  <p>E.U. Copernicus Marine Service Information. Calibration: Camport report (via MundoMaritimo, Aug 2021); AFP 2021; SIOP 2024.</p>
+</div>
+</div>
+<script>
+const T={
+ en:{title:"Chile: port-closure risk",exp:"experimental",back:"Back to the platform",bul:"Departure bulletin",loading:"Loading…",
+  intro:"Chilean ports close when swell makes berthing unsafe. For each port: the significant wave height just offshore in the Copernicus Marine 10-day forecast, against the port's own threshold. One offshore threshold of about 2.3 m reproduced the ranking of yearly closure days of 10 exposed ports (rank correlation 0.93, without tuning on the port itself); Valparaiso, behind its breakwater, has its own.",
+  open:"open",watch:"watch (within 0.3 m)",closed:"closure likely",port:"Port",now:"Now",next:"Next change",days:"Next 10 days (UTC)",x:"Threshold offshore",cy:"Closure days/yr",
+  reopen:"reopens",close:"closes",none:"no change in the forecast",gen:"Forecast of",nyet:"The first outlook is made by the next run. Come back later.",nreach:"The outlook could not be read right now.",
+  m1:"Method: closure likely when the wave height off the port reaches its threshold, calibrated on published yearly closure days (Camport 2021) with the Copernicus 2016-2021 reanalysis. Wave direction, period and wind are not used yet.",
+  m2:"Not yet validated day by day. Decision support only: the port captain's decision is the official status.",official:"Official port status:"},
+ tr:{title:"Şili: liman kapanma riski",exp:"deneysel",back:"Platforma dön",bul:"Kalkış bülteni",loading:"Yükleniyor…",
+  intro:"Şili limanları dalga yanaşmayı tehlikeli hâle getirince kapanır. Her liman için: Copernicus Marine 10 günlük tahminindeki açık deniz dalga yüksekliği, limanın kendi eşiğine göre. Yaklaşık 2,3 metrelik tek bir açık deniz eşiği, açıktaki 10 limanın yıllık kapanma günü sıralamasını yeniden üretti (sıra korelasyonu 0,93; limanın kendi verisiyle ayar yapılmadan). Mendirek arkasındaki Valparaíso'nun kendi eşiği var.",
+  open:"açık",watch:"izle (0,3 m yakın)",closed:"kapanma olası",port:"Liman",now:"Şimdi",next:"Sıradaki değişim",days:"Önümüzdeki 10 gün (UTC)",x:"Açık deniz eşiği",cy:"Yılda kapalı gün",
+  reopen:"açılır",close:"kapanır",none:"tahminde değişim yok",gen:"Tahmin zamanı",nyet:"İlk tahmin bir sonraki çalışmada üretilecek. Sonra tekrar bakın.",nreach:"Tahmin şu an okunamadı.",
+  m1:"Yöntem: liman açığındaki dalga yüksekliği limanın eşiğine ulaşınca kapanma olası sayılır; eşikler yayımlanmış yıllık kapanma günlerine (Camport 2021) Copernicus 2016-2021 yeniden analiziyle kalibre edildi. Dalga yönü, periyodu ve rüzgâr henüz kullanılmıyor.",
+  m2:"Henüz gün gün doğrulanmadı. Yalnızca karar desteğidir: resmî durum liman başkanlığının kararıdır.",official:"Resmî liman durumu:"},
+ es:{title:"Chile: riesgo de cierre de puertos",exp:"experimental",back:"Volver a la plataforma",bul:"Boletín de salidas",loading:"Cargando…",
+  intro:"Los puertos de Chile se cierran cuando las marejadas hacen inseguro el atraque. Para cada puerto: la altura significativa de ola frente al puerto en el pronóstico de 10 días de Copernicus Marine, comparada con el umbral propio del puerto. Un único umbral mar afuera de unos 2,3 m reprodujo el orden de los días de cierre anuales de 10 puertos expuestos (correlación de rangos 0,93, sin ajustar con el propio puerto); Valparaíso, protegido por su molo, tiene uno propio.",
+  open:"abierto",watch:"vigilar (a 0,3 m)",closed:"cierre probable",port:"Puerto",now:"Ahora",next:"Próximo cambio",days:"Próximos 10 días (UTC)",x:"Umbral mar afuera",cy:"Días de cierre/año",
+  reopen:"reabre",close:"cierra",none:"sin cambio en el pronóstico",gen:"Pronóstico de",nyet:"El primer pronóstico se genera en la próxima ejecución. Vuelva más tarde.",nreach:"No se pudo leer el pronóstico ahora.",
+  m1:"Método: cierre probable cuando la altura de ola frente al puerto alcanza su umbral, calibrado con los días de cierre anuales publicados (Camport 2021) y el reanálisis Copernicus 2016-2021. Aún no se usan la dirección, el período ni el viento.",
+  m2:"Aún no validado día a día. Solo apoyo a la decisión: el estado oficial lo decide la Capitanía de Puerto.",official:"Estado oficial de los puertos:"}};
+let L=(new URLSearchParams(location.search).get("lang"))||(((navigator.language||"").toLowerCase().slice(0,2)) in {tr:1,es:1}?(navigator.language||"").toLowerCase().slice(0,2):"en");
+if(!T[L])L="en";
+let DATA=null;
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const t=k=>(T[L]&&T[L][k])||T.en[k]||k;
+const num=(x,d)=>x==null?"–":Number(x).toLocaleString(L==="en"?"en-GB":L==="tr"?"tr-TR":"es-CL",{maximumFractionDigits:d==null?1:d});
+function when(iso){if(!iso)return"";const d=new Date(iso);const p=n=>String(n).padStart(2,"0");return p(d.getUTCDate())+"."+p(d.getUTCMonth()+1)+" "+p(d.getUTCHours())+":"+p(d.getUTCMinutes());}
+const label=s=>s==="closed"?t("closed"):s==="watch"?t("watch"):t("open");
+function body(){
+  if(!DATA||!DATA.outlook){const m=DATA&&DATA.error&&DATA.error!=="not_published_yet"?t("nreach"):t("nyet");return `<div class="warnbar" style="margin-top:20px">${m}</div>`;}
+  const o=DATA.outlook;
+  document.getElementById("gen").textContent=t("gen")+" "+(o.issued_utc||"").slice(0,16).replace("T"," ")+" UTC · "+(o.model||[]).join(", ");
+  let h=`<div class="tw"><table><thead><tr><th>${t("port")}</th><th>${t("now")}</th><th>${t("next")}</th><th>${t("days")}</th><th class="hide-s">${t("x")}</th><th class="hide-s">${t("cy")}</th></tr></thead><tbody>`;
+  o.ports.forEach(p=>{
+    if(p.error){h+=`<tr><td class="route">${esc(p.port)}</td><td colspan="5" class="t">${esc(p.error)}</td></tr>`;return;}
+    const nc=p.next_change?`${p.next_change.kind==="reopen"?t("reopen"):t("close")} ${when(p.next_change.t)}`:`<span class="t">${t("none")}</span>`;
+    const strip=(p.days||[]).slice(0,11).map(d=>`<span class="st-${d.status}" title="${esc(d.date)}: max Hs ${d.max_hs} m, ${d.hours_above} h ≥ X">${d.date.slice(8,10)}</span>`).join("");
+    h+=`<tr><td class="route">${esc(p.port)}${p.sheltered?`<small>${L==="tr"?"korunaklı":L==="es"?"protegido":"sheltered"}</small>`:""}</td>
+      <td><span class="badge b-${p.status_now}">${label(p.status_now)}</span><div class="t">Hs ${num(p.hs_now,2)} m</div></td>
+      <td>${nc}</td><td><div class="strip">${strip}</div></td>
+      <td class="num hide-s">${num(p.x_m,2)} m</td><td class="num hide-s">${num(p.camport_days_per_year)}</td></tr>`;
+  });
+  return h+`</tbody></table></div>`;
+}
+function render(){
+  document.documentElement.lang=L;
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
+  ["en","tr","es"].forEach(x=>document.getElementById("l_"+x).classList.toggle("on",L===x));
+  document.getElementById("nav_bul").href="/bulletin?lang="+(L==="tr"?"tr":"en");
+  if(DATA)document.getElementById("out").innerHTML=body();
+}
+function setLang(l){L=l;render();}
+async function load(){try{const r=await fetch("/api/chile");DATA=await r.json();}catch(e){DATA={outlook:null,error:"x"};}render();}
+render();load();setInterval(load,30*60*1000);
 </script>
 </body>
 </html>

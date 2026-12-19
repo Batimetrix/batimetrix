@@ -1,0 +1,72 @@
+# Chile: 10-day port-closure risk from the Copernicus Marine global wave forecast
+# (chile_forecast.py). Saves latest.json and every outlook as issued on the "chile-data"
+# branch, which the site's /chile page reads. Needs the secrets COPERNICUS_USERNAME and
+# COPERNICUS_PASSWORD (already set).
+name: Chile port-closure risk
+
+on:
+  schedule:
+    - cron: "37 10,22 * * *"   # twice a day, after the global wave forecast updates
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write      # heartbeat.py starts runs that GitHub's scheduler skipped
+
+concurrency:
+  group: chile-forecast
+  cancel-in-progress: false
+
+jobs:
+  outlook:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the Copernicus toolbox
+        run: pip install "copernicusmarine>=2.5,<3" numpy pandas
+
+      - name: Open the chile-data branch
+        run: |
+          if git ls-remote --exit-code --heads origin chile-data >/dev/null 2>&1; then
+            git fetch --depth=1 origin chile-data:chile-data
+            git worktree add chilebranch chile-data
+          else
+            git worktree add --detach chilebranch
+            cd chilebranch
+            git checkout -q --orphan chile-data
+            git rm -rfq . || true
+          fi
+
+      - name: Make the outlook
+        env:
+          COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUS_USERNAME }}
+          COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUS_PASSWORD }}
+        run: python chile_forecast.py --out chilebranch
+
+      - name: Save it on the chile-data branch
+        run: |
+          cd chilebranch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add latest.json thresholds.json README.md forecasts
+          git commit -q -m "Chile port-closure outlook" || exit 0
+          for i in 1 2 3; do
+            git push -q origin chile-data && exit 0
+            git pull -q --rebase origin chile-data || true
+            sleep 5
+          done
+          exit 1
+
+      - name: Start missed scheduled runs (heartbeat)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+        run: python3 heartbeat.py
