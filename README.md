@@ -6,6 +6,10 @@
   measure waiting at anchor before port (`waiting_baltic.py`); reports in `validation/`.
 - `portcalls/`: port calls at Finnish ports (estimated and actual arrival/departure times),
   fetched about hourly by `fetch_portcalls.py`; only new or changed records are written.
+- `forecasts/`: the recommendation log (`baltic_forecast_log.py`, twice a day): for each route
+  in `forecasts/routes.json`, the forecast extra voyage time of every departure hour for 72 h,
+  as known when issued. Rows are never changed afterwards. Contains modified ECMWF IFS open
+  data (CC BY 4.0) and E.U. Copernicus Marine Service Information.
 
 Source: Fintraffic / digitraffic.fi, license CC 4.0 BY - https://www.digitraffic.fi/en/marine-traffic/
 License: https://creativecommons.org/licenses/by/4.0/
