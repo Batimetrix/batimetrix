@@ -1697,6 +1697,9 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
     <div class="sb-item sb-active" onclick="sbNav('analysis_tab',this)" id="sbnav_analysis_tab">
       <span class="sb-icon">📊</span>Analysis
     </div>
+    <a class="sb-item" href="/bulletin" style="text-decoration:none;color:inherit" id="sbnav_bulletin">
+      <span class="sb-icon">&#9973;</span>Departure bulletin
+    </a>
     <div class="sb-item" onclick="sbNav('cii_tab',this)" id="sbnav_cii_tab">
       <span class="sb-icon">⚖️</span>CII Rating
     </div>
@@ -6425,6 +6428,13 @@ def data_status():
     return jsonify({"ssh_end": m.get("data_end"),
                     "currents_date": m.get("currents_date"),
                     "generated_utc": m.get("generated_utc")})
+
+# DEPARTURE_BULLETIN: /bulletin page and /api/bulletin (bulletin.py)
+try:
+    import bulletin as _bulletin
+    _bulletin.register(app, limiter, ROUTES)
+except Exception as _bul_e:  # noqa: the rest of the site must keep working
+    print("Departure bulletin not loaded:", _bul_e)
 
 if __name__ == '__main__':
     import os; app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5001)))

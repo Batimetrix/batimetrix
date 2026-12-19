@@ -18,6 +18,8 @@ Columns:
   route_fp: route version, a fingerprint of the route's points ("rt-" + 8 hex). It changes when
   a route is redrawn, so every row says which version of the route it was computed on.
   Rows written before this column existed have it empty.
+  otd24_utc, otd24_extra_pct: the best departure within 24 h of the first step (what the site's
+  departure bulletin shows; the OTD above is often 2-4 days away). Empty in rows before 19 Dec 2026.
 Running twice on the same forecast adds nothing. Only counts and times are written.
 
 Usage:
@@ -36,7 +38,7 @@ import wave_model as wm
 FIELDS = ["issued_utc", "forecast_utc", "wind_run", "route", "direction", "ref_dwt", "ref_speed_kn",
           "now_utc", "now_extra_pct", "otd_utc", "otd_extra_pct", "otd_waves_pct", "otd_wind_pct",
           "otd_cur_pct", "otd_max_hs", "otd_max_wind_kn", "otd_hours", "gain_pts", "n_departures",
-          "model", "otd_warnings", "route_fp"]
+          "model", "otd_warnings", "route_fp", "otd24_utc", "otd24_extra_pct"]
 
 
 def _ts(iso):
@@ -78,6 +80,15 @@ def recommend(deps):
     return deps[0], min(full, key=lambda d: d["extra_pct"])
 
 
+def best_within(deps, hours=24):
+    """Lowest extra % among departures within `hours` of the first one (ties: the earliest)."""
+    if not deps:
+        return None
+    t0 = _ts(deps[0]["depart"])
+    near = [d for d in deps if _ts(d["depart"]) <= t0 + hours * 3600 and not d.get("partial")] or deps[:1]
+    return min(near, key=lambda d: d["extra_pct"])
+
+
 def rows_for(data, dwt, speed, issued, model, now_ts=None):
     out = []
     for key, rw in data.get("routes", {}).items():
@@ -86,6 +97,7 @@ def rows_for(data, dwt, speed, issued, model, now_ts=None):
             now, best = recommend(deps)
             if best is None:
                 continue
+            b24 = best_within(deps)
             out.append({
                 "issued_utc": issued, "forecast_utc": data.get("generated_utc", ""),
                 "wind_run": data.get("wind_run") or "", "route": key, "direction": direction,
@@ -99,6 +111,7 @@ def rows_for(data, dwt, speed, issued, model, now_ts=None):
                 "n_departures": len(deps), "model": model,
                 "otd_warnings": active_warnings(rw, best["depart"], best["hours"]),
                 "route_fp": route_fingerprint(rw),
+                "otd24_utc": b24["depart"], "otd24_extra_pct": b24["extra_pct"],
             })
     return out
 
@@ -151,7 +164,8 @@ def main():
     for r in rows:
         print(f"{r['route']:>24} {r['direction']:>4}: simdi {r['now_extra_pct']:+.1f}%, "
               f"en iyi {r['otd_utc'][5:16].replace('T', ' ')} UTC {r['otd_extra_pct']:+.1f}% "
-              f"(kazanc {r['gain_pts']:.1f} puan, rota {r['route_fp']})" + (f", uyari: {r['otd_warnings']}" if r["otd_warnings"] else ""))
+              f"(kazanc {r['gain_pts']:.1f} puan; 24 saatte en iyi {r['otd24_utc'][5:16].replace('T', ' ')} "
+              f"{r['otd24_extra_pct']:+.1f}%, rota {r['route_fp']})" + (f", uyari: {r['otd_warnings']}" if r["otd_warnings"] else ""))
     print(f"{len(new)} yeni satir -> {a.out}" + ("" if new else " (bu tahmin zaten kayitli)"))
     return 0
 

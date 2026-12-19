@@ -72,8 +72,10 @@ DEFAULT_LEN = 140.0
 CO2_PER_FUEL = 3.151                      # same factor as the site
 # last fallback: approximate harbour positions for busy ports that have no position in
 # Digitraffic or UN/LOCODE (only the start/end of a sea route; searoute snaps to sea)
+# SEHLD is Holmsund, Umea's port (Swedish Customs port list; Helsingborg is SEHEL). Until
+# 19 Dec 2026 it was wrongly placed at Helsingborg; baltic_forecast_log.py redraws such routes.
 PORT_EXTRA = {"FIHKO": (59.82, 22.97), "LVRIX": (56.96, 24.08), "LTKLJ": (55.71, 21.12),
-              "SEHLD": (56.04, 12.69)}
+              "SEHLD": (63.69, 20.34)}
 # liner traffic sails to a timetable, so its departure hour is rarely free to choose
 LINER_TYPES = {"Ro-pax ship", "Passenger ship", "Ro-ro ship", "Container ship",
                "Container/ro-ro cargo ship", "Vehicle carrier"}
@@ -373,8 +375,10 @@ def ets_share(a, b):
     return 1.0 if ina and inb else 0.5 if ina or inb else 0.0
 
 
-def load_logs(fc_dir):
-    """{(from, to): [(issued_t, first_dep_t, step_s, curve np.array), ...]} sorted by issue time."""
+def load_logs(fc_dir, route_set=None):
+    """{(from, to): [(issued_t, first_dep_t, step_s, curve np.array), ...]} sorted by issue time.
+    With route_set, rows made on an older drawing of a route (another route_fp) are left out."""
+    fp_now = {(r["from"], r["to"]): r.get("route_fp") for r in (route_set or {}).values()}
     logs = {}
     for f in sorted(glob.glob(os.path.join(fc_dir, "*", "*.csv.gz"))):
         try:
@@ -382,6 +386,9 @@ def load_logs(fc_dir):
         except Exception:  # noqa
             continue
         for r in d.to_dict("records"):
+            fp = fp_now.get((r["from"], r["to"]))
+            if fp and r.get("route_fp") and r["route_fp"] != fp:
+                continue
             curve = np.array([float(x) if x else np.nan for x in r["extra_pct"].split(";")])
             logs.setdefault((r["from"], r["to"]), []).append(
                 (_epoch(r["issued_utc"]), _epoch(r["first_dep_utc"]), 3600.0 * float(r["step_h"] or 1), curve))
@@ -623,7 +630,7 @@ def main():
     if a.forecasts and os.path.exists(os.path.join(a.forecasts, "routes.json")):
         with open(os.path.join(a.forecasts, "routes.json"), encoding="utf-8") as f:
             route_set = json.load(f).get("routes", {})
-        logs = load_logs(a.forecasts)
+        logs = load_logs(a.forecasts, route_set)
         print(f"Recommendation log: {len(route_set)} routes, {sum(len(v) for v in logs.values())} logged forecasts")
     routes = build_routes(dep, ports, route_set)
     methods = pd.Series([r[5] for r in routes.values()]).value_counts().to_dict()

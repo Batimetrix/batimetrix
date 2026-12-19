@@ -48,6 +48,25 @@ MAX_NEW_ROUTES = 20          # routes added per run, at most
 MAX_ROUTES = 40              # the route set never grows beyond this
 MIN_DEPARTURES = 2           # a port pair must have been sailed at least this often
 WIND_MAX_S = 480             # a slow ECMWF server must not hold up the log: then no wind
+LATEST = "latest.json"        # the newest log as JSON, overwritten every run: read by the site's bulletin
+MOVED_NM = 2.0               # a built-in port position this far from a route's end: redraw the route
+# Names for the bulletin (UN/LOCODE). A code not listed here is shown as the code.
+PORT_NAMES = {
+    "FIHEL": "Helsinki", "FIHKO": "Hanko", "FITKU": "Turku", "FINLI": "Naantali", "FIRAU": "Rauma",
+    "FIPOR": "Pori", "FIVAA": "Vaasa", "FIKOK": "Kokkola", "FIOUL": "Oulu", "FIRAA": "Raahe",
+    "FIKEM": "Kemi", "FITOR": "Tornio", "FIKTK": "Kotka", "FIHMN": "Hamina", "FIINK": "Inkoo",
+    "FIMHQ": "Mariehamn", "FIECK": "Eckero", "FILAN": "Langnas", "FIUKI": "Uusikaupunki",
+    "FIPRS": "Pietarsaari", "FIKAS": "Kaskinen", "FISKV": "Skoldvik (Porvoo)",
+    "SESTO": "Stockholm", "SEKPS": "Kapellskar", "SEGRH": "Grisslehamn", "SENYN": "Nynashamn",
+    "SELLA": "Lulea", "SEUME": "Umea", "SEHLD": "Holmsund (Umea)", "SEHEL": "Helsingborg",
+    "SEGOT": "Gothenburg", "SEMMA": "Malmo", "SETRG": "Trelleborg", "SEGVX": "Gavle",
+    "SESDL": "Sundsvall", "SESKE": "Skelleftehamn", "SEOXE": "Oxelosund", "SENRK": "Norrkoping",
+    "EETLL": "Tallinn", "EEMUG": "Muuga", "DETRV": "Travemunde", "DELBC": "Lubeck",
+    "DEROK": "Rostock", "DEKEL": "Kiel", "DEHAM": "Hamburg", "DEBRV": "Bremerhaven",
+    "PLGDY": "Gdynia", "PLGDN": "Gdansk", "PLSZZ": "Szczecin", "PLSWI": "Swinoujscie",
+    "LVRIX": "Riga", "LVVNT": "Ventspils", "LVLPX": "Liepaja", "LTKLJ": "Klaipeda",
+    "DKCPH": "Copenhagen", "DKAAR": "Aarhus", "NLRTM": "Rotterdam", "BEANR": "Antwerp",
+}
 FIELDS = ["issued_utc", "route", "route_fp", "from", "to", "route_nm", "ref_speed_kn", "ref_len_m",
           "first_dep_utc", "step_h", "extra_pct", "otd_utc", "otd_extra_pct", "now_extra_pct",
           "ice_max", "wind_run", "fields", "model"]
@@ -70,6 +89,8 @@ def update_routes(path, pc_dir, mrv_path, now):
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
     routes = data.setdefault("routes", {})
+    for msg in redraw_moved_ports(routes, now):
+        print(f"Route redrawn: {msg}")
     dep = md.load_departures(pc_dir, 14, now)
     added = []
     if len(dep) and len(routes) < MAX_ROUTES:
@@ -102,6 +123,50 @@ def update_routes(path, pc_dir, mrv_path, now):
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(data, f, indent=1)
     return routes, added
+
+
+def redraw_moved_ports(routes, now):
+    """Redraw routes that start or end at a built-in port position that has since been corrected
+    (SEHLD was placed at Helsingborg until 19 Dec 2026; it is Holmsund). The redrawn route gets a
+    new route_fp, so rows logged on the old drawing are never mixed with the new ones."""
+    fixed = []
+    for key, r in routes.items():
+        a, b = tuple(r["pts"][0]), tuple(r["pts"][-1])
+        pa, pb = md.PORT_EXTRA.get(r["from"], a), md.PORT_EXTRA.get(r["to"], b)
+        if md.gc_nm(*a, *pa) <= MOVED_NM and md.gc_nm(*b, *pb) <= MOVED_NM:
+            continue
+        pts, method = md.sea_route(pa, pb)
+        mids, dist, hdg, nm, cut = md.prepare_route(pts)
+        old = r["route_fp"]
+        r.update({"pts": [[round(p[0], 5), round(p[1], 5)] for p in pts], "route_fp": route_fp(pts),
+                  "method": method, "cut_at_model_edge": cut, "baltic_nm": round(nm, 1)})
+        r.setdefault("replaced", []).append({"route_fp": old, "until_utc": iso(now.timestamp()),
+                                             "why": "port position corrected"})
+        fixed.append(f"{key} ({old} -> {r['route_fp']}, {nm:.0f} nm)")
+    return fixed
+
+
+def write_latest(rows, routes, out_dir, now, log_path):
+    """The newest log as one small JSON file (overwritten every run) for the site's departure
+    bulletin. The dated .csv.gz files stay the permanent record."""
+    out = {"issued_utc": iso(now.timestamp()), "log_file": os.path.relpath(log_path, out_dir).replace(os.sep, "/"),
+           "ref_speed_kn": REF_SPEED, "ref_len_m": REF_LEN, "step_h": 1,
+           "sources": "E.U. Copernicus Marine Service Information; Contains modified ECMWF IFS open data "
+                      "(CC BY 4.0); route set from port calls: Source: Fintraffic / digitraffic.fi, license CC 4.0 BY",
+           "routes": []}
+    for r in rows:
+        meta = routes.get(r["route"], {})
+        out["routes"].append({
+            "key": r["route"], "from": r["from"], "to": r["to"],
+            "from_name": PORT_NAMES.get(r["from"], r["from"]), "to_name": PORT_NAMES.get(r["to"], r["to"]),
+            "route_nm": float(r["route_nm"]), "route_fp": r["route_fp"], "cut_at_model_edge": bool(meta.get("cut_at_model_edge")),
+            "first_dep_utc": r["first_dep_utc"], "wind_run": r["wind_run"], "ice_max": float(r["ice_max"]),
+            "extra_pct": [float(x) if x else None for x in r["extra_pct"].split(";")],
+        })
+    path = os.path.join(out_dir, LATEST)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(out, f, separators=(",", ":"))
+    return path
 
 
 # ---------- wind forecast ----------
@@ -245,13 +310,15 @@ def main():
         print("SKIP: no route had forecast data")
         return 0
     path = write_log(rows, a.out, now)
+    print(f"Bulletin feed -> {write_latest(rows, routes, a.out, now, path)}")
     gains = [float(r["now_extra_pct"]) - r["otd_extra_pct"] for r in rows if r["now_extra_pct"] != ""]
     print(f"Logged {len(rows)} routes -> {path}")
     if gains:
         print(f"  leaving at the OTD instead of the next hour: median gain {np.median(gains):.2f} points, "
               f"largest {max(gains):.2f} points")
     for r in sorted(rows, key=lambda r: -(float(r["now_extra_pct"] or 0) - r["otd_extra_pct"]))[:5]:
-        print(f"  {r['route']}: next hour +{r['now_extra_pct']}%, OTD {r['otd_utc'][5:16]} +{r['otd_extra_pct']}%")
+        nxt = "n/a" if r["now_extra_pct"] == "" else f"{float(r['now_extra_pct']):+.2f}%"
+        print(f"  {r['route']}: next hour {nxt}, OTD {r['otd_utc'][5:16]} {r['otd_extra_pct']:+.2f}%")
     print("Sources: E.U. Copernicus Marine Service Information; Contains modified ECMWF IFS open data (CC BY 4.0)")
     return 0
 
