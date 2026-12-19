@@ -17,7 +17,9 @@ import argparse
 import json
 import math
 import os
+import signal
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 
 import numpy as np
@@ -26,7 +28,40 @@ IN = "waves_blacksea.json"
 BOX = (26.5, 40.0, 42.5, 48.0)          # lon0, lat0, lon1, lat1 (Black Sea with margin)
 ALL_STEPS = list(range(0, 145, 3)) + list(range(150, 241, 6))
 TAIL_H = 48                              # wind kept this long after the last wave time
-SOURCES = ("ecmwf", "aws", "azure")
+# Mirrors first: on 18-19 Dec 2026 ECMWF's own server kept GitHub runners waiting for
+# 8-12+ minutes, so each source now gets at most SOURCE_MAX_S seconds.
+SOURCES = ("azure", "aws", "ecmwf")
+SOURCE_MAX_S = 150
+
+
+class SourceTimeout(Exception):
+    pass
+
+
+def _limited(seconds, fn):
+    """Run fn() for at most `seconds` (Linux; elsewhere without a limit). If an outer alarm
+    (e.g. baltic_forecast_log.py's overall limit) would fire first, that one is kept."""
+    if not hasattr(signal, "SIGALRM"):
+        return fn()
+    prev_handler = signal.getsignal(signal.SIGALRM)
+    prev_left = signal.alarm(0)
+    t0 = time.monotonic()
+    use_outer = bool(prev_left) and prev_left <= seconds
+
+    def _handler(sig, frame):
+        if use_outer and callable(prev_handler):
+            prev_handler(sig, frame)
+        raise SourceTimeout(f"no complete answer in {seconds} s")
+
+    signal.signal(signal.SIGALRM, _handler)
+    signal.alarm(int(prev_left) if use_outer else int(seconds))
+    try:
+        return fn()
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, prev_handler)
+        if prev_left and not use_outer:
+            signal.alarm(max(1, int(round(prev_left - (time.monotonic() - t0)))))
 ATTR = "Contains modified ECMWF IFS open data (CC BY 4.0)"
 
 
@@ -63,10 +98,12 @@ def download(target, run, steps):
     last = None
     for src in SOURCES:
         try:
-            Client(source=src).retrieve(date=run.strftime("%Y%m%d"), time=run.hour, stream="oper",
-                                        type="fc", levtype="sfc", step=steps,
-                                        param=["10u", "10v"], target=target)
+            _limited(SOURCE_MAX_S, lambda: Client(source=src).retrieve(
+                date=run.strftime("%Y%m%d"), time=run.hour, stream="oper", type="fc", levtype="sfc",
+                step=steps, param=["10u", "10v"], target=target))
             return src
+        except TimeoutError:
+            raise                       # a caller's overall time limit
         except Exception as e:  # noqa
             last = e
             print(f"  {src} {run:%Y-%m-%d %H}z: {str(e)[:140]}")
