@@ -4,9 +4,10 @@ Batimetrix - heartbeat: starts scheduled workflows that GitHub's scheduler skipp
 GitHub runs cron schedules on a best-effort basis, and in this repository it dropped many:
 the hourly Baltic sampler ran 3 times in 16 hours and the daily Black Sea refresh did not
 run on 19 Dec 2026. Every workflow ends with this script. For each workflow below it finds
-the latest slot that has passed; if no run of that workflow was created since that slot and
-none is queued or running, it starts one (workflow_dispatch). A workflow is only started
-for a slot it missed, so this never turns into an endless chain of runs.
+the latest slot that has passed; if no run of that workflow succeeded since that slot and
+none is queued or running, it starts one (workflow_dispatch). A run that failed or was
+cancelled is retried once (MAX_TRIES runs per slot), so a broken workflow is not restarted
+over and over, and a workflow is only started for a slot it missed: no endless chain.
 
 Uses the GitHub CLI with the job token (the workflow needs permissions: actions: write).
 Usage:  python heartbeat.py [--dry-run]
@@ -29,6 +30,7 @@ SLOTS = {
     "baltic_ais.yml": [("every", 180)],
 }
 GRACE_MIN = 20          # give GitHub's own scheduler this long before starting a missed run
+MAX_TRIES = 2           # runs per slot, counting failed and cancelled ones
 BUSY = {"queued", "in_progress", "waiting", "requested", "pending"}
 
 
@@ -60,7 +62,7 @@ def gh(args):
 
 def list_runs(wf):
     out = gh(["run", "list", "-R", REPO, "--workflow", wf, "--limit", "20",
-              "--json", "databaseId,status,createdAt,event"])
+              "--json", "databaseId,status,conclusion,createdAt,event"])
     return json.loads(out or "[]")
 
 
@@ -72,17 +74,24 @@ def _t(s):
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
-def decide(wf, rules, runs, now, me):
-    """'start', or a reason not to."""
+def decide(wf, rules, runs, now, me, my_status=""):
+    """'start', or a reason not to. my_status: how the calling run ended (job.status)."""
     slot = last_slot(rules, now)
     if rules[0][0] != "every" and now - slot < timedelta(minutes=GRACE_MIN):
         return f"slot {slot:%m-%d %H:%M} is too recent (GitHub may still start it)"
     others = [r for r in runs if str(r.get("databaseId")) != str(me)]
     if any(r.get("status") in BUSY for r in others):
         return "a run is already queued or running"
-    latest = max((_t(r["createdAt"]) for r in runs if r.get("createdAt")), default=None)
-    if latest is not None and latest >= slot:
-        return f"ok, last run {latest:%m-%d %H:%M} (slot {slot:%m-%d %H:%M})"
+    since = []
+    for r in runs:
+        if r.get("createdAt") and _t(r["createdAt"]) >= slot:
+            ok = (my_status.lower() == "success") if str(r.get("databaseId")) == str(me) and my_status \
+                else r.get("conclusion") == "success"
+            since.append(ok)
+    if any(since):
+        return f"ok, ran since its slot {slot:%m-%d %H:%M}"
+    if len(since) >= MAX_TRIES:
+        return f"failed {len(since)} times since its slot {slot:%m-%d %H:%M}: not retrying, needs a look"
     return "start"
 
 
@@ -92,13 +101,14 @@ def main():
     a = ap.parse_args()
     now = datetime.now(timezone.utc)
     me = os.environ.get("GITHUB_RUN_ID", "")
+    my_status = os.environ.get("JOB_STATUS", "")
     for wf, rules in SLOTS.items():
         try:
             runs = list_runs(wf)
         except Exception as e:  # noqa: never fail the calling workflow
             print(f"heartbeat {wf}: cannot list runs ({str(e)[:120]})")
             continue
-        why = decide(wf, rules, runs, now, me)
+        why = decide(wf, rules, runs, now, me, my_status)
         if why != "start":
             print(f"heartbeat {wf}: {why}")
             continue

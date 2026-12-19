@@ -32,6 +32,7 @@ import hashlib
 import io
 import json
 import os
+import signal
 import tempfile
 from datetime import datetime, timedelta, timezone
 
@@ -46,6 +47,7 @@ REF_LEN = 140.0
 MAX_NEW_ROUTES = 20          # routes added per run, at most
 MAX_ROUTES = 40              # the route set never grows beyond this
 MIN_DEPARTURES = 2           # a port pair must have been sailed at least this often
+WIND_MAX_S = 480             # a slow ECMWF server must not hold up the log: then no wind
 FIELDS = ["issued_utc", "route", "route_fp", "from", "to", "route_nm", "ref_speed_kn", "ref_len_m",
           "first_dep_utc", "step_h", "extra_pct", "otd_utc", "otd_extra_pct", "now_extra_pct",
           "ice_max", "wind_run", "fields", "model"]
@@ -112,6 +114,26 @@ def load_wind_forecast(bbox, t_first, t_last, now):
         return None, ""
     first = datetime.fromtimestamp(t_first, tz=timezone.utc)
     last = datetime.fromtimestamp(t_last, tz=timezone.utc)
+
+    def _too_slow(sig, frame):
+        raise TimeoutError(f"ECMWF download took over {WIND_MAX_S} s")
+
+    has_alarm = hasattr(signal, "SIGALRM")
+    if has_alarm:
+        old = signal.signal(signal.SIGALRM, _too_slow)
+        signal.alarm(WIND_MAX_S)
+    try:
+        return _wind_runs(fw, bbox, first, last, now)
+    except TimeoutError as e:
+        print(f"  wind: {e}; logging without wind")
+        return None, ""
+    finally:
+        if has_alarm:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, old)
+
+
+def _wind_runs(fw, bbox, first, last, now):
     for run in fw.candidate_runs(now):
         steps = fw.steps_for(run, first, last)
         if not steps:
@@ -123,6 +145,8 @@ def load_wind_forecast(bbox, t_first, t_last, now):
             tt = [t.timestamp() for t in times]
             print(f"    ECMWF IFS {run_t:%Y-%m-%d %H}z ({src}): {len(tt)} times, {len(lats)} x {len(lons)} cells")
             return Grid(tt, lats, lons, {"eastward_wind": u, "northward_wind": v}), f"{run_t:%Y-%m-%dT%H}Z"
+        except TimeoutError:
+            raise                           # the overall time limit: stop trying
         except Exception as e:  # noqa
             print(f"  wind {run:%Y-%m-%d %H}z: {str(e)[:140]}")
         finally:

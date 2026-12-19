@@ -27,7 +27,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,6 +41,7 @@ jobs:
         run: pip install "copernicusmarine>=2.5,<3" numpy
 
       - name: Download the forecast
+        timeout-minutes: 25
         env:
           COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUS_USERNAME }}
           COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUS_PASSWORD }}
@@ -48,6 +49,7 @@ jobs:
 
       - name: Add ECMWF wind (optional)
         continue-on-error: true
+        timeout-minutes: 12      # a slow ECMWF server must not cancel the whole refresh
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq libeccodes-dev
           pip install "ecmwf-opendata>=0.3" eccodes
@@ -55,6 +57,7 @@ jobs:
 
       - name: Add NAVAREA III warnings (optional)
         continue-on-error: true
+        timeout-minutes: 5
         run: python fetch_navwarnings.py
 
       - name: Check the result (nothing is committed if it looks wrong)
@@ -124,4 +127,5 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
         run: python3 heartbeat.py
