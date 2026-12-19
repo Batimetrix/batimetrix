@@ -1775,9 +1775,37 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
       <option value="es">🇪🇸 ES</option>
       <option value="fr">🇫🇷 FR</option>
     </select>
+    <a id="bul_link" href="/bulletin" title="Departure bulletin" style="background:#FFFFFF;color:#1D1D1F;border:1px solid #D2D2D7;border-radius:10px;padding:7px 12px;font-size:12px;font-weight:500;text-decoration:none;white-space:nowrap">&#9973; <span id="bul_link_txt">Departure bulletin</span></a>
     <div class="v-badge">V3 PRO</div>
   </div>
 </header>
+<style>
+/* Phones: the header kept a left margin for the hidden side menu and was pushed off screen */
+@media(max-width:900px){
+  header{margin-left:0!important;width:100%!important;height:auto!important;flex-wrap:wrap;gap:8px;padding:8px 12px!important}
+  .hdr-right{flex-wrap:wrap;gap:8px}
+  .hdr-right .lang-sel{width:auto!important}
+}
+</style>
+<script>
+/* Departure bulletin link in the header: label and page language follow the language menu */
+(function(){
+  var N={en:"Departure bulletin",tr:"Kalk\u0131\u015f b\u00fclteni",el:"\u0394\u03b5\u03bb\u03c4\u03af\u03bf \u03b1\u03bd\u03b1\u03c7\u03ce\u03c1\u03b7\u03c3\u03b7\u03c2",
+         zh:"\u5f00\u822a\u7b80\u62a5",ru:"\u0411\u044e\u043b\u043b\u0435\u0442\u0435\u043d\u044c \u043e\u0442\u0445\u043e\u0434\u0430",
+         es:"Bolet\u00edn de salidas",fr:"Bulletin de d\u00e9part"};
+  function upd(l){
+    var a=document.getElementById("bul_link"),s=document.getElementById("bul_link_txt");
+    if(!a||!s)return;
+    s.textContent=N[l]||N.en; a.title=s.textContent;
+    a.href="/bulletin?lang="+(l==="tr"?"tr":"en");
+  }
+  window.addEventListener("load",function(){
+    var sel=document.getElementById("lang_sel");
+    upd(sel?sel.value:"en");
+    if(sel)sel.addEventListener("change",function(){upd(sel.value);});
+  });
+})();
+</script>
 <div class="wct-wrap"><div class="wct-track" id="wct_track"></div></div>
 
 <div class="satbar">
@@ -3951,41 +3979,10 @@ function initMap(){
 var aisMarkers={};
 var aisWS=null;
 function startAIS(){
-  if(aisWS) return;
-  var API_KEY="d451be71cb01176584568bcd91c632349587eaff";
-  aisWS=new WebSocket("wss://stream.aisstream.io/v0/stream");
-  aisWS.onopen=function(){
-    aisWS.send(JSON.stringify({
-      APIKey:API_KEY,
-      BoundingBoxes:[[[-90,-180],[90,180]]],
-      FilterMessageTypes:["PositionReport"]
-    }));
-  };
-  aisWS.onmessage=function(ev){
-    try{
-      var msg=JSON.parse(ev.data);
-      if(msg.MessageType!=="PositionReport") return;
-      var r=msg.Message.PositionReport;
-      var mmsi=r.UserID;
-      var lat=r.Latitude, lon=r.Longitude;
-      var cog=r.Cog||0;
-      if(aisMarkers[mmsi]){
-        aisMarkers[mmsi].setLatLng([lat,lon]);
-      }else{
-        if(Object.keys(aisMarkers).length>500) return;
-        var icon=L.divIcon({
-          className:"ais-ship",
-          html:"<div style='width:8px;height:8px;background:#00E5B0;border-radius:50%;box-shadow:0 0 6px #00E5B0;transform:rotate("+cog+"deg)'></div>",
-          iconSize:[8,8]
-        });
-        var m=L.marker([lat,lon],{icon:icon}).addTo(map);
-        var name=(msg.MetaData&&msg.MetaData.ShipName)?msg.MetaData.ShipName.trim():"Vessel";
-        m.bindTooltip("<b>"+name+"</b><br>MMSI: "+mmsi+"<br>Speed: "+(r.Sog||0)+" kn",{className:"leaflet-tooltip-dark"});
-        aisMarkers[mmsi]=m;
-      }
-    }catch(e){}
-  };
-  aisWS.onclose=function(){aisWS=null;setTimeout(startAIS,5000);};
+  /* Live AIS from aisstream.io is switched off (19 Dec 2026): its key was sent to every
+     visitor's browser, raw AIS positions and ship names must not be republished, and
+     aisstream.io closes on 31 Dec 2026. Kept as a no-op so existing calls still work. */
+  return;
 }
 
 function previewRoute(){

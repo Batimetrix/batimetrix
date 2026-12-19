@@ -249,48 +249,49 @@ PAGE = r"""<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>Departure bulletin | BATIMETRIX</title>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#030B14;--panel:#071525;--panel2:#0A1C2E;--line:#0F2A42;--teal:#00E5B0;--amber:#FFC107;
---coral:#FF4757;--sky:#3498DB;--ink:#ECF0F1;--mute:#7C93B5;--grad:linear-gradient(135deg,#00E5B0,#3498DB)}
+:root{--bg:#FFFFFF;--panel:#F5F5F7;--line:#E5E5EA;--line2:#F2F2F7;--ink:#1D1D1F;--mute:#6E6E73;
+--green:#1E7F3C;--green-bg:#E8F8EE;--amber:#9A5B00;--amber-bg:#FFF4E0;--blue:#1F5FA8;--blue-bg:#E8F1FB;--red-bg:#FDECEC}
 *{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:'Inter',system-ui,sans-serif;font-size:14px;line-height:1.45}
-a{color:var(--teal)}
+body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,sans-serif;
+font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+a{color:var(--blue)}
 .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 40px}
-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--line)}
-.logo{font-family:'Space Grotesk',system-ui,sans-serif;font-size:20px;font-weight:700;letter-spacing:3px;background:var(--grad);-webkit-background-clip:text;-webkit-text-fill-color:transparent;text-decoration:none}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:12px}
+.logo{font-size:28px;font-weight:700;letter-spacing:-0.02em;color:#3A3A3C;text-decoration:none}
 .hdr-r{display:flex;gap:8px;align-items:center}
-.btn{background:var(--panel);border:1px solid var(--line);color:var(--ink);padding:6px 11px;border-radius:6px;font-size:12px;cursor:pointer;text-decoration:none}
-.btn.on{border-color:var(--teal);color:var(--teal)}
-h1{font-family:'Space Grotesk',system-ui,sans-serif;font-size:24px;margin:22px 0 4px}
+.btn{background:#FFFFFF;border:1px solid #D2D2D7;color:var(--ink);padding:7px 12px;border-radius:10px;font-size:12px;cursor:pointer;text-decoration:none;font-family:inherit}
+.btn.on{background:var(--ink);border-color:var(--ink);color:#FFFFFF}
+h1{font-size:30px;font-weight:700;letter-spacing:-0.02em;margin:14px 0 6px}
 .sub{color:var(--mute);max-width:820px}
-.sea{margin-top:26px}
-.sea h2{font-family:'Space Grotesk',system-ui,sans-serif;font-size:17px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
-.sea h2 small{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;color:var(--mute);font-weight:400}
-.warnbar{margin:8px 0 0;padding:8px 11px;border:1px solid #6b5300;background:#FFC10712;border-radius:6px;font-size:12px}
-.err{margin:8px 0 0;padding:8px 11px;border:1px solid #6b1f28;background:#FF475712;border-radius:6px;font-size:12px}
-table{width:100%;border-collapse:collapse;margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
-th{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--mute);text-align:left;padding:9px 10px;background:var(--panel2);font-weight:600}
-td{padding:9px 10px;border-top:1px solid var(--line);vertical-align:middle}
-td.num{font-family:'JetBrains Mono',ui-monospace,monospace;white-space:nowrap}
-.t{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11.5px;color:var(--mute);white-space:nowrap}
+.sea{margin-top:30px}
+.sea h2{font-size:20px;font-weight:600;letter-spacing:-0.01em;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.sea h2 small{font-size:12px;color:var(--mute);font-weight:400}
+.warnbar{margin:10px 0 0;padding:10px 14px;background:var(--amber-bg);color:#5C3A00;border-radius:12px;font-size:13px}
+.warnbar a{color:#7A4A00}
+.err{margin:10px 0 0;padding:10px 14px;background:var(--red-bg);color:#8E1B1B;border-radius:12px;font-size:13px}
+.tw{overflow-x:auto;margin-top:12px;border:1px solid var(--line);border-radius:18px}
+table{width:100%;border-collapse:collapse;background:#FFFFFF}
+th{font-size:12px;color:var(--mute);text-align:left;padding:11px 12px;background:var(--panel);font-weight:600}
+td{padding:11px 12px;border-top:1px solid var(--line2);vertical-align:middle}
+tr:hover td{background:#FAFAFA}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:500}
+.t{font-size:11.5px;color:var(--mute);white-space:nowrap;font-weight:400;font-variant-numeric:tabular-nums}
 .route{font-weight:600}
 .route small{display:block;font-weight:400;color:var(--mute);font-size:11.5px}
-.adv{display:inline-block;padding:3px 8px;border-radius:5px;font-size:12px;font-weight:600;white-space:nowrap}
-.adv.wait{background:#00E5B01f;color:var(--teal);border:1px solid #00E5B055}
-.adv.now{background:#3498DB1a;color:#8ec5ec;border:1px solid #3498DB44}
-.adv.later{background:#FFC1071a;color:var(--amber);border:1px solid #FFC10755}
-.gain{font-weight:600;color:var(--teal)}
+.adv{display:inline-block;padding:4px 10px;border-radius:12px;font-size:12px;font-weight:600;max-width:210px}
+.adv.wait{background:var(--green-bg);color:var(--green)}
+.adv.now{background:var(--panel);color:var(--mute)}
+.adv.later{background:var(--amber-bg);color:var(--amber)}
+.gain{font-weight:600;color:var(--green)}
 .gain.small{color:var(--mute);font-weight:400}
-.tw{overflow-x:auto;margin-top:10px;border-radius:8px}
-.tw table{margin-top:0}
-.tag{white-space:nowrap;display:inline-block;font-size:11px;padding:1px 6px;border-radius:4px;margin:1px 3px 1px 0;border:1px solid var(--line);color:var(--mute)}
-.tag.ice{border-color:#3498DB66;color:#8ec5ec}
-.tag.w{border-color:#FFC10766;color:var(--amber)}
+.tag{white-space:nowrap;display:inline-block;font-size:11px;padding:2px 8px;border-radius:980px;margin:1px 3px 1px 0;background:var(--panel);color:var(--mute);text-decoration:none}
+.tag.ice{background:var(--blue-bg);color:var(--blue)}
+.tag.w{background:var(--amber-bg);color:var(--amber)}
 svg.sp{display:block}
-.foot{margin-top:30px;color:var(--mute);font-size:12px;border-top:1px solid var(--line);padding-top:14px}
+.foot{margin-top:34px;color:var(--mute);font-size:12px;border-top:1px solid var(--line);padding-top:16px}
 .foot p{margin-bottom:6px}
-@media(max-width:820px){.hide-s{display:none}td,th{padding:8px 6px}}
+@media(max-width:820px){.hide-s{display:none}td,th{padding:9px 8px}h1{font-size:24px}}
 </style>
 </head>
 <body>
@@ -332,8 +333,9 @@ const T={
   otd:"Tahmindeki en iyi",curve:"Önümüzdeki günler",notes:"Notlar",wait:"Bekle:",nowa:"Her saat uygun",later:"Esnekseniz bekleyin:",
   pts:"puan",fc:"tahmin",wind:"rüzgâr",gen:"Güncellendi",age:"saat önce",stale:"Bu Baltık tahmini 30 saatten eski; bir sonraki çalışma yenileyecek.",
   ice:"deniz buzu",cut:"rota kısmen model dışında",warn:"NAVAREA",none:"Şu an tahmin verisi olan rota yok.",
-  src:"Kaynaklar",hs:"en yüksek dalga",slot:"saat",nofeed:"Baltık tahmini şu an alınamıyor.",gw:"Bölgede yürürlükte:"}};
+  src:"Kaynaklar",hs:"maks. dalga",slot:"saat",nofeed:"Baltık tahmini şu an alınamıyor.",gw:"Bölgede yürürlükte:"}};
 let L=(new URLSearchParams(location.search).get("lang"))||((navigator.language||"").toLowerCase().startsWith("tr")?"tr":"en");
+if(!T[L])L="en";
 let DATA=null;
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const t=k=>(T[L]&&T[L][k])||T.en[k]||k;
@@ -348,11 +350,11 @@ function spark(r){
   const x24=X(Date.parse(r.now.t)+24*3600e3);
   const b=r.best24,o=r.otd;
   return `<svg class="sp" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">
-   <rect x="${P}" y="0" width="${Math.max(0,Math.min(W,x24)-P)}" height="${H}" fill="#00E5B00d"/>
-   <line x1="${P}" x2="${W-P}" y1="${Y(0)}" y2="${Y(0)}" stroke="#0F2A42"/>
-   <path d="${d}" fill="none" stroke="#7C93B5" stroke-width="1.4"/>
-   <circle cx="${X(Date.parse(o.t))}" cy="${Y(o.extra)}" r="3" fill="#FFC107"/>
-   <circle cx="${X(Date.parse(b.t))}" cy="${Y(b.extra)}" r="3.4" fill="#00E5B0"/></svg>`;
+   <rect x="${P}" y="0" width="${Math.max(0,Math.min(W,x24)-P)}" height="${H}" rx="4" fill="#E8F8EE"/>
+   <line x1="${P}" x2="${W-P}" y1="${Y(0)}" y2="${Y(0)}" stroke="#E5E5EA"/>
+   <path d="${d}" fill="none" stroke="#8E8E93" stroke-width="1.4"/>
+   <circle cx="${X(Date.parse(o.t))}" cy="${Y(o.extra)}" r="3" fill="#C77700"/>
+   <circle cx="${X(Date.parse(b.t))}" cy="${Y(b.extra)}" r="3.4" fill="#1E7F3C"/></svg>`;
 }
 function advice(r){
   if(r.advice==="wait")return `<span class="adv wait">${t("wait")} ${when(r.best24.t)}</span>`;

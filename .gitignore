@@ -23,3 +23,6 @@ results_*/
 patch_token.py
 test_ais*.py
 app2_backup_*.py
+add_ais.py
+app2_backup.py
+app2_backup2.py
