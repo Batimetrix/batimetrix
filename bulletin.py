@@ -44,6 +44,9 @@ ARRIVALS_CACHE_S = 1800
 CHILE_URL = os.environ.get(
     "CHILE_URL", "https://raw.githubusercontent.com/Batimetrix/batimetrix/chile-data/latest.json")
 CHILE_CACHE_S = 1800
+LATAM_BASE = os.environ.get(
+    "LATAM_BASE", "https://raw.githubusercontent.com/Batimetrix/batimetrix/latam-data")
+LATAM_CACHE_S = 1800
 BALTIC_CACHE_S = 900          # re-read the Baltic feed at most every 15 min
 BALTIC_TIMEOUT_S = 6
 BLACK_CACHE_S = 600           # Black Sea results are worked out again at most every 10 min
@@ -74,7 +77,10 @@ def ets_share(a, b):
 _lock = threading.Lock()
 _cache = {"black": (None, None), "baltic": {"t": 0.0, "data": None, "err": None},
           "arrivals": {"t": 0.0, "data": None, "err": None},
-          "chile": {"t": 0.0, "data": None, "err": None}}
+          "chile": {"t": 0.0, "data": None, "err": None},
+          "latam_brazil": {"t": 0.0, "data": None, "err": None},
+          "latam_panama": {"t": 0.0, "data": None, "err": None},
+          "latam_parana": {"t": 0.0, "data": None, "err": None}}
 
 
 def _ts(iso):
@@ -307,6 +313,20 @@ def chile_outlook(now_wall=None):
     return {"outlook": out, "error": None}
 
 
+def latam_data(now_wall=None):
+    """Brazil, Panama and Parana outputs from the latam-data branch (each may be missing)."""
+    now_wall = time.time() if now_wall is None else now_wall
+    out = {"brazil": None, "panama": None, "parana": None, "errors": {}}
+    for k in ("brazil", "panama", "parana"):
+        data, err = _fetch_json("latam_" + k, f"{LATAM_BASE}/{k}/latest.json", LATAM_CACHE_S, now_wall,
+                                lambda d: isinstance(d, dict) and "issued_utc" in d)
+        if data:
+            out[k] = {kk: vv for kk, vv in data.items() if kk != "log"}
+        if err:
+            out["errors"][k] = err
+    return out
+
+
 def register(app, limiter, routes_meta):
     from flask import Response, jsonify
 
@@ -334,12 +354,22 @@ def register(app, limiter, routes_meta):
     def page_chile():
         return Response(CHILE_PAGE, mimetype="text/html")
 
+    def api_latam():
+        resp = jsonify(latam_data())
+        resp.headers["Cache-Control"] = "public, max-age=600"
+        return resp
+
+    def page_latam():
+        return Response(LATAM_PAGE, mimetype="text/html")
+
     app.add_url_rule("/api/bulletin", "api_bulletin", limiter.limit("30 per minute")(api_bulletin))
     app.add_url_rule("/bulletin", "page_bulletin", limiter.limit("60 per minute")(page_bulletin))
     app.add_url_rule("/api/arrivals", "api_arrivals", limiter.limit("30 per minute")(api_arrivals))
     app.add_url_rule("/arrivals", "page_arrivals", limiter.limit("60 per minute")(page_arrivals))
     app.add_url_rule("/api/chile", "api_chile", limiter.limit("30 per minute")(api_chile))
     app.add_url_rule("/chile", "page_chile", limiter.limit("60 per minute")(page_chile))
+    app.add_url_rule("/api/latam", "api_latam", limiter.limit("30 per minute")(api_latam))
+    app.add_url_rule("/latam", "page_latam", limiter.limit("60 per minute")(page_latam))
 
 
 PAGE = r"""<!DOCTYPE html>
@@ -791,6 +821,255 @@ function render(){
 }
 function setLang(l){L=l;render();}
 async function load(){try{const r=await fetch("/api/chile");DATA=await r.json();}catch(e){DATA={outlook:null,error:"x"};}render();}
+render();load();setInterval(load,30*60*1000);
+</script>
+</body>
+</html>
+""".replace("<!--STYLE-->", _STYLE)
+
+LATAM_PAGE = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Latin America: time at the port | BATIMETRIX</title>
+<!--STYLE-->
+<style>
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.tabs .btn.on{background:#1D1D1F;color:#FFFFFF;border-color:#1D1D1F}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:16px}
+.card{background:var(--panel);border-radius:16px;padding:14px 16px}
+.card .v{font-size:24px;font-weight:700;letter-spacing:-0.01em;font-variant-numeric:tabular-nums}
+.card .k{font-size:12px;color:var(--mute);margin-top:2px}
+.card.g .v{color:var(--green)}.card.a .v{color:var(--amber)}
+h2{font-size:18px;margin-top:26px;letter-spacing:-0.01em}
+.kind{display:inline-block;font-size:11px;padding:2px 8px;border-radius:980px;background:var(--panel);color:var(--mute);margin-left:6px}
+.strip{display:flex;gap:2px;flex-wrap:wrap}
+.strip span{width:24px;height:30px;border-radius:5px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;font-size:9.5px;line-height:1.1;font-variant-numeric:tabular-nums}
+.p0{background:#E8F8EE}.p1{background:#FFF4E0}.p2{background:#FDE2E1;color:#8E1B1B}
+.dec{margin-top:14px;padding:14px 16px;border-radius:14px;background:var(--green-bg);color:#14532D;font-size:14px}
+.dec.w{background:var(--amber-bg);color:#5C3A00}
+.exp{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:980px;background:#FFF4E0;color:#9A5B00;font-size:12px;font-weight:600;vertical-align:middle}
+.note{font-size:12px;color:var(--amber)}
+.bars{display:flex;align-items:flex-end;gap:3px;padding:12px 10px 6px}
+.bc{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center}
+.bb{position:relative;width:100%;display:flex;align-items:flex-end;justify-content:center}
+.bb i{position:absolute;bottom:0;border-radius:3px 3px 0 0}
+.b2{left:0;right:0;background:#D6E4F5}
+.b1{left:0;right:0;background:#1F5FA8}.b1.in{left:22%;right:22%}.b1.pt{background:#C7C7CC}
+.bc span{font-size:10px;color:var(--mute);margin-top:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kind.sk{background:var(--blue-bg);color:var(--blue)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <a class="logo" href="/">BATIMETRIX</a>
+  <div class="hdr-r">
+    <button class="btn" id="l_en" onclick="setLang('en')">EN</button>
+    <button class="btn" id="l_tr" onclick="setLang('tr')">TR</button>
+    <button class="btn" id="l_es" onclick="setLang('es')">ES</button>
+    <a class="btn" id="nav_chl" href="/chile" data-t="chile">Chile port risk</a>
+    <a class="btn" href="/" data-t="back">Back to the platform</a>
+  </div>
+</header>
+<h1><span data-t="title">Latin America: the value of time at the port</span><span class="exp" data-t="exp">experimental</span></h1>
+<p class="sub" data-t="intro"></p>
+<div class="tabs">
+  <button class="btn" id="tab_br" onclick="setTab('br')" data-t="t_br">Brazil: waiting to berth</button>
+  <button class="btn" id="tab_pa" onclick="setTab('pa')" data-t="t_pa">Panama Canal: slot or queue</button>
+  <button class="btn" id="tab_ar" onclick="setTab('ar')" data-t="t_ar">Paraná: draft window</button>
+</div>
+<div class="econ">
+  <label><span data-t="daycost">Day cost (US$/day)</span> <input id="in_day" type="number" min="0" step="500"></label>
+  <label><span data-t="fuel">Fuel (US$/t)</span> <input id="in_fuel" type="number" min="0" step="10"></label>
+  <label id="lb_ship"><span data-t="ship">Ship</span> <select id="in_ship"><option value="bulk"></option><option value="container"></option><option value="tanker"></option></select></label>
+  <label id="lb_hor"><span data-t="hor">Known ahead</span> <select id="in_hor"><option value="24">24 h</option><option value="96">96 h</option></select></label>
+  <label id="lb_short"><span data-t="ushort">US$ per tonne left behind</span> <input id="in_short" type="number" min="0" step="1"></label>
+</div>
+<div id="out"><p class="sub" style="margin-top:20px" data-t="loading">Loading…</p></div>
+<div class="foot" id="foot"></div>
+</div>
+<script>
+const T={
+ en:{title:"Latin America: the value of time at the port",exp:"experimental",back:"Back to the platform",chile:"Chile port risk",loading:"Loading…",
+  intro:"Three places where time decides the money: ships waiting at anchor in Brazil, the queue at the Panama Canal, and the river level that sets how much a ship may load at Rosario. Set your own day cost and fuel price; every figure below follows them.",
+  t_br:"Brazil: waiting to berth",t_pa:"Panama Canal: slot or queue",t_ar:"Paraná: draft window",
+  daycost:"Day cost (US$/day)",fuel:"Fuel (US$/t)",ship:"Ship",hor:"Wait known ahead",ushort:"US$ per tonne left behind",
+  bulk:"Bulk carrier",container:"Container ship",tanker:"Oil tanker",
+  nyet:"Not published yet: the first run of the Latin America workflow makes it.",nreach:"Could not be read right now.",
+  br_sd:"ship-days at anchor, sea ports",br_sy:"ship-years",br_mw:"mean wait per call",br_tv:"time value at your day cost",br_jf:"fuel a just-in-time arrival saves",br_jd:"that fuel at your price",
+  br_trend:"Ship-days waiting at sea ports, by year",br_top:"Where ships wait",port:"Port",kind:"Type",n:"Berthings",w:"Mean wait",sd:"Ship-days",tv:"Time value",jf:"JIT fuel",
+  sea:"sea",mixed:"river + sea",inland:"inland",partial:"partial year",
+  br_m:"Wait = mean hours from arrival at the anchorage to berthing (ANTAQ). Just-in-time: a ship told its wait sails the last 24 h (or 96 h, a line-up known four days ahead) slower, never below 0.7 of its speed; fuel per mile follows speed squared; waits are spread around the published mean. Mixed river terminals and inland ports are listed but not counted in the fuel figure: barges share their berths.",
+  pa_cw:"Canal Waters Time, daily average",pa_w:"waiting (CWT minus transit)",pa_wh:"waiting on the busiest day",pa_sv:"a booked slot saves an average ship",pa_svh:"…on the busiest day",pa_jf:"fuel if it arrives later instead (per transit)",
+  pa_chart:"Waiting before the transit, hours (monthly average and busiest day)",slotv:"Slot value",month:"Month",cwt:"CWT",it:"In transit",wavg:"Waiting",wbusy:"Busiest day",est:"est.",events:"ACP advisories that changed the queue",
+  pa_m:"Waiting = Canal Waters Time minus In-Transit Time, from the ACP's Monthly Canal Operations Summary. The monthly average mixes booked and unbooked ships, so an unbooked ship usually waits longer: read the slot value as a lower bound for what a booking is worth to you.",
+  ar_lv:"Rosario river level",ar_dr:"allowed draft",ar_sh:"cargo left behind per Panamax/Supramax",ar_usd:"cost per ship",ar_out:"Next 4 weeks (analog years)",ar_dec:"Load now or wait for the river?",
+  ar_open:"No draft restriction: the river is above 2.47 m and ships can load to the trunk route's 34 ft.",
+  ar_now:"Load now: waiting for the river does not pay at your day cost.",ar_wait:"Waiting pays: best in {k} days, expected gain {g} (more cargo minus {k} days of ship time).",
+  ar_bt:"Checked on {p}: the median level misses by {m} m at 2 weeks, against {pm} m if the river simply stayed where it is.",
+  ar_led:"Days per year with the river below 2.47 m at Rosario (draft under 34 ft)",ar_alert:"Alert level {a} m, evacuation {e} m (INA).",
+  ar_stale:"Latest reading is {d} days old.",k:"Day",lvl:"Level (10 / 50 / 90 %)",pr:"Chance of a restriction",es:"Expected cargo short",
+  ar_m:"Allowed draft rises from 29 ft at 0.08 m to 34 ft at 2.47 m (Bolsa de Comercio de Rosario figures), capped at the trunk route's 34 ft; each foot is about 2,000 t for a Panamax or Supramax. Outlook: past years with a similar date, level and 10-day trend, and how the river moved next. Not an INA forecast."},
+ tr:{title:"Latin Amerika: limanda zamanın değeri",exp:"deneysel",back:"Platforma dön",chile:"Şili liman riski",loading:"Yükleniyor…",
+  intro:"Zamanın parayı belirlediği üç yer: Brezilya'da demirde bekleyen gemiler, Panama Kanalı kuyruğu ve Rosario'da bir geminin ne kadar yük alabileceğini belirleyen nehir seviyesi. Günlük maliyetinizi ve yakıt fiyatınızı girin; aşağıdaki her rakam bunlara göre hesaplanır.",
+  t_br:"Brezilya: yanaşma beklemesi",t_pa:"Panama Kanalı: slot mu kuyruk mu",t_ar:"Paraná: draft penceresi",
+  daycost:"Günlük maliyet (US$/gün)",fuel:"Yakıt (US$/t)",ship:"Gemi",hor:"Bekleme ne kadar önce biliniyor",ushort:"Geride kalan ton başına US$",
+  bulk:"Dökme yük gemisi",container:"Konteyner gemisi",tanker:"Petrol tankeri",
+  nyet:"Henüz yayımlanmadı: Latin Amerika iş akışının ilk çalışması üretecek.",nreach:"Şu an okunamadı.",
+  br_sd:"gemi-gün demirde, deniz limanları",br_sy:"gemi-yıl",br_mw:"sefer başına ortalama bekleme",br_tv:"günlük maliyetinizle zamanın değeri",br_jf:"tam zamanında varışın tasarruf ettiği yakıt",br_jd:"o yakıt sizin fiyatınızla",
+  br_trend:"Deniz limanlarında bekleyen gemi-gün, yıllara göre",br_top:"Gemiler nerede bekliyor",port:"Liman",kind:"Tür",n:"Yanaşma",w:"Ort. bekleme",sd:"Gemi-gün",tv:"Zaman değeri",jf:"JIT yakıt",
+  sea:"deniz",mixed:"nehir + deniz",inland:"iç su",partial:"eksik yıl",
+  br_m:"Bekleme = demir yerine varıştan yanaşmaya ortalama saat (ANTAQ). Tam zamanında varış: beklemesini bilen gemi son 24 saati (ya da sıra dört gün önceden biliniyorsa 96 saati) daha yavaş gider, hızının 0,7'sinin altına inmez; mil başına yakıt hızın karesiyle değişir; beklemeler yayımlanan ortalama etrafında dağıtılır. Karma nehir terminalleri ve iç su limanları listelenir ama yakıt rakamına katılmaz: rıhtımlarını mavnalarla paylaşırlar.",
+  pa_cw:"Kanal suları süresi, günlük ortalama",pa_w:"bekleme (CWT eksi geçiş)",pa_wh:"en yoğun günde bekleme",pa_sv:"rezerve slot ortalama bir gemiye kazandırır",pa_svh:"…en yoğun günde",pa_jf:"bunun yerine geç gelirse yakıt (geçiş başına)",
+  pa_chart:"Geçiş öncesi bekleme, saat (aylık ortalama ve en yoğun gün)",slotv:"Slot değeri",month:"Ay",cwt:"CWT",it:"Geçişte",wavg:"Bekleme",wbusy:"En yoğun gün",est:"tahmini",events:"Kuyruğu değiştiren ACP duyuruları",
+  pa_m:"Bekleme = Kanal Suları Süresi eksi Geçiş Süresi, ACP'nin aylık operasyon özetinden. Aylık ortalama rezerveli ve rezervesiz gemileri karıştırır; rezervesiz bir gemi genelde daha uzun bekler: slot değerini, rezervasyonun size değerinin alt sınırı olarak okuyun.",
+  ar_lv:"Rosario nehir seviyesi",ar_dr:"izin verilen draft",ar_sh:"Panamax/Supramax başına geride kalan yük",ar_usd:"gemi başına maliyet",ar_out:"Önümüzdeki 4 hafta (benzer yıllar)",ar_dec:"Şimdi mi yükle, nehri mi bekle?",
+  ar_open:"Draft kısıtı yok: nehir 2,47 m'nin üstünde, gemiler ana kanalın 34 ft'ine kadar yükleyebilir.",
+  ar_now:"Şimdi yükle: günlük maliyetinizle nehri beklemek kazandırmaz.",ar_wait:"Beklemek kazandırır: en iyisi {k} gün, beklenen kazanç {g} (fazla yük eksi {k} günlük gemi zamanı).",
+  ar_bt:"{p} döneminde sınandı: medyan seviye 2 haftada {m} m sapıyor; nehir olduğu yerde kalsaydı {pm} m.",
+  ar_led:"Rosario'da nehrin 2,47 m'nin altında olduğu gün sayısı (draft 34 ft'in altında)",ar_alert:"Alarm seviyesi {a} m, tahliye {e} m (INA).",
+  ar_stale:"Son ölçüm {d} günlük.",k:"Gün",lvl:"Seviye (%10 / 50 / 90)",pr:"Kısıt olasılığı",es:"Beklenen eksik yük",
+  ar_m:"İzin verilen draft 0,08 m'de 29 ft'ten 2,47 m'de 34 ft'e çıkar (Rosario Ticaret Borsası rakamları), ana kanalın 34 ft'i ile sınırlıdır; her ft bir Panamax ya da Supramax için yaklaşık 2.000 t. Görünüm: benzer tarih, seviye ve 10 günlük eğilime sahip geçmiş yıllar ve nehrin sonra nasıl hareket ettiği. INA tahmini değildir."},
+ es:{title:"América Latina: el valor del tiempo en puerto",exp:"experimental",back:"Volver a la plataforma",chile:"Riesgo puertos Chile",loading:"Cargando…",
+  intro:"Tres lugares donde el tiempo decide el dinero: buques fondeados esperando en Brasil, la cola del Canal de Panamá y la altura del río que fija cuánto puede cargar un buque en Rosario. Ingrese su costo diario y su precio de combustible; cada cifra los sigue.",
+  t_br:"Brasil: espera para atracar",t_pa:"Canal de Panamá: cupo o cola",t_ar:"Paraná: ventana de calado",
+  daycost:"Costo diario (US$/día)",fuel:"Combustible (US$/t)",ship:"Buque",hor:"Espera conocida con",ushort:"US$ por tonelada que no se carga",
+  bulk:"Granelero",container:"Portacontenedores",tanker:"Petrolero",
+  nyet:"Aún no publicado: lo genera la primera ejecución del flujo de América Latina.",nreach:"No se pudo leer ahora.",
+  br_sd:"buque-días fondeados, puertos marítimos",br_sy:"buque-años",br_mw:"espera media por escala",br_tv:"valor del tiempo a su costo diario",br_jf:"combustible que ahorra llegar justo a tiempo",br_jd:"ese combustible a su precio",
+  br_trend:"Buque-días de espera en puertos marítimos, por año",br_top:"Dónde esperan los buques",port:"Puerto",kind:"Tipo",n:"Atraques",w:"Espera media",sd:"Buque-días",tv:"Valor del tiempo",jf:"Comb. JIT",
+  sea:"marítimo",mixed:"fluvial + marítimo",inland:"fluvial",partial:"año parcial",
+  br_m:"Espera = horas medias desde la llegada al fondeadero hasta el atraque (ANTAQ). Justo a tiempo: un buque que conoce su espera navega más lento las últimas 24 h (o 96 h, con la fila conocida cuatro días antes), nunca por debajo de 0,7 de su velocidad; el combustible por milla sigue el cuadrado de la velocidad; las esperas se reparten alrededor de la media publicada. Las terminales fluviales mixtas y los puertos interiores se listan pero no entran en la cifra de combustible: comparten muelles con barcazas.",
+  pa_cw:"Tiempo en aguas del Canal, promedio diario",pa_w:"espera (CWT menos tránsito)",pa_wh:"espera en el día más cargado",pa_sv:"un cupo reservado ahorra a un buque medio",pa_svh:"…en el día más cargado",pa_jf:"combustible si en vez de esperar llega más tarde (por tránsito)",
+  pa_chart:"Espera antes del tránsito, horas (promedio mensual y día más cargado)",slotv:"Valor del cupo",month:"Mes",cwt:"CWT",it:"En tránsito",wavg:"Espera",wbusy:"Día más cargado",est:"est.",events:"Avisos de la ACP que cambiaron la cola",
+  pa_m:"Espera = Tiempo en Aguas del Canal menos Tiempo en Tránsito, del resumen mensual de operaciones de la ACP. El promedio mezcla buques con y sin reserva; un buque sin reserva suele esperar más: lea el valor del cupo como un mínimo de lo que vale reservar.",
+  ar_lv:"Altura del río en Rosario",ar_dr:"calado permitido",ar_sh:"carga que queda en tierra por Panamax/Supramax",ar_usd:"costo por buque",ar_out:"Próximas 4 semanas (años análogos)",ar_dec:"¿Cargar ahora o esperar al río?",
+  ar_open:"Sin restricción de calado: el río está sobre 2,47 m y los buques pueden cargar a los 34 pies de la vía troncal.",
+  ar_now:"Cargar ahora: a su costo diario, esperar al río no compensa.",ar_wait:"Esperar compensa: lo mejor en {k} días, ganancia esperada {g} (más carga menos {k} días de buque).",
+  ar_bt:"Verificado en {p}: la altura mediana erra {m} m a 2 semanas, contra {pm} m si el río se quedara donde está.",
+  ar_led:"Días por año con el río bajo 2,47 m en Rosario (calado menor a 34 pies)",ar_alert:"Nivel de alerta {a} m, evacuación {e} m (INA).",
+  ar_stale:"La última lectura tiene {d} días.",k:"Día",lvl:"Altura (10 / 50 / 90 %)",pr:"Probabilidad de restricción",es:"Carga faltante esperada",
+  ar_m:"El calado permitido sube de 29 pies con 0,08 m a 34 pies con 2,47 m (cifras de la Bolsa de Comercio de Rosario), con tope en los 34 pies de la vía troncal; cada pie son unas 2.000 t para un Panamax o Supramax. Perspectiva: años pasados con fecha, altura y tendencia de 10 días parecidas, y cómo siguió el río. No es un pronóstico del INA."}};
+let L=(new URLSearchParams(location.search).get("lang"))||(((navigator.language||"").toLowerCase().slice(0,2)) in {tr:1,es:1}?(navigator.language||"").toLowerCase().slice(0,2):"en");
+if(!T[L])L="en";
+let TAB=(new URLSearchParams(location.search).get("tab"))||"br"; if(!["br","pa","ar"].includes(TAB))TAB="br";
+let DATA=null;
+const ST={day:15000,fuel:636,ship_br:"bulk",ship_pa:"container",hor:"24",short:25};
+try{Object.assign(ST,JSON.parse(localStorage.getItem("latam_settings")||"{}"));}catch(e){}
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const t=k=>(T[L]&&T[L][k])||T.en[k]||k;
+const loc=()=>L==="en"?"en-US":L==="tr"?"tr-TR":"es-AR";
+const num=(x,d)=>x==null||isNaN(x)?"–":Number(x).toLocaleString(loc(),{maximumFractionDigits:d==null?0:d});
+const usd=x=>x==null||isNaN(x)?"–":(Math.abs(x)>=1e9?"$"+num(x/1e9,2)+" bn":Math.abs(x)>=1e6?"$"+num(x/1e6,1)+" M":Math.abs(x)>=1e4?"$"+num(x/1e3,0)+"k":"$"+num(x,0));
+const fill=(s,o)=>s.replace(/\{(\w+)\}/g,(m,k)=>o[k]!=null?o[k]:m);
+function bars(vals,labels,opt){
+  opt=opt||{};const H=opt.h||110,mx=Math.max(1,...vals.map(v=>Math.max(v[0]||0,v[1]||0)));
+  const every=vals.length>20?2:1;
+  const cols=vals.map((v,i)=>{
+    const h1=Math.round((v[0]||0)/mx*H),h2=v[1]!=null?Math.round(v[1]/mx*H):0;
+    const tip=esc(labels[i])+": "+num(v[0],1)+(v[1]!=null?" / "+num(v[1],1):"");
+    return `<div class="bc" title="${tip}"><div class="bb" style="height:${H}px">`+
+      (v[1]!=null?`<i class="b2" style="height:${h2}px"></i>`:"")+
+      `<i class="b1${v[2]?" pt":""}${v[1]!=null?" in":""}" style="height:${h1}px"></i></div>`+
+      `<span>${i%every===0?esc(labels[i]):""}</span></div>`;}).join("");
+  return `<div class="tw bars">${cols}</div>`;
+}
+function card(v,k,c){return `<div class="card ${c||""}"><div class="v">${v}</div><div class="k">${k}</div></div>`;}
+function shipFactor(ref,ships,type){const r=ships[type]||ships[ref.type];return (r.kg_per_nm*r.vref_kn)/(ref.kg_per_nm*ref.vref_kn);}
+function missing(k){const e=DATA&&DATA.errors&&DATA.errors[k];return `<div class="warnbar" style="margin-top:20px">${e&&e!=="not_published_yet"?t("nreach"):t("nyet")}</div>`;}
+function brazil(){
+  const B=DATA&&DATA.brazil;if(!B)return missing("brazil");
+  const f=shipFactor(B.method.ref_ship,B.ref_ships,ST.ship_br),hor=ST.hor;
+  const nat=B.national,y=nat.find(r=>r.year===B.latest_full_year);
+  const jf=y.jit_fuel_t_sea[hor]*f;
+  let h=`<p class="sub t" style="margin-top:14px">${B.latest_full_year} · ANTAQ</p><div class="cards">`+
+    card(num(y.ship_days_sea),t("br_sd"))+card(num(y.ship_days_sea/365),t("br_sy"))+card(num(y.mean_wait_h_sea,1)+" h",t("br_mw"))+
+    card(usd(y.ship_days_sea*ST.day),t("br_tv"),"a")+card(num(jf)+" t",t("br_jf"))+card(usd(jf*ST.fuel),t("br_jd"),"g")+`</div>`;
+  h+=`<h2>${t("br_trend")}</h2>`+bars(nat.map(r=>[r.ship_days_sea,null,r.partial]),nat.map(r=>String(r.year).slice(2)+(r.partial?"*":"")));
+  h+=`<h2>${t("br_top")}</h2><div class="tw"><table><thead><tr><th>${t("port")}</th><th class="hide-s">${t("kind")}</th><th>${t("n")}</th><th>${t("w")}</th><th>${t("sd")}</th><th>${t("tv")}</th><th class="hide-s">${t("jf")}</th></tr></thead><tbody>`;
+  B.ports.slice(0,30).forEach(p=>{
+    const jt=p.jit_fuel_t_per_call?p.jit_fuel_t_per_call[hor]*p.berthings*f:null;
+    const hist=(p.history||[]).filter(x=>x[0]>=2019&&x[0]<=B.latest_full_year);
+    const tr=hist.length>1?`<div class="t">${hist[0][0]}: ${num(hist[0][1])} h → ${num(hist[hist.length-1][1])} h</div>`:"";
+    h+=`<tr><td class="route">${esc(p.name||p.complex)}<small>${esc(p.code)} · ${esc(p.complex)}</small></td>
+      <td class="hide-s"><span class="kind ${p.kind==="sea"?"sk":""}">${t(p.kind)}</span></td>
+      <td class="num">${num(p.berthings)}</td><td class="num">${num(p.wait_h,1)} h${tr}</td><td class="num">${num(p.ship_days)}</td>
+      <td class="num">${usd(p.ship_days*ST.day)}</td><td class="num hide-s">${jt==null?"–":num(jt)+" t<div class='t'>"+usd(jt*ST.fuel)+"</div>"}</td></tr>`;});
+  h+=`</tbody></table></div><div class="foot" style="margin-top:14px"><p>${t("br_m")}</p>${B.method.caveats.map(c=>`<p>${esc(c)}</p>`).join("")}
+    <p>Source: <a href="${esc(B.source.doi)}" target="_blank" rel="noopener">${esc(B.source.name)}</a>, from ${esc(B.source.origin)}. Licence ODbL 1.0: this table is ODbL too; ANTAQ is not responsible for the aggregation. Ship fuel: EU MRV 2025 medians (EMSA THETIS-MRV).</p></div>`;
+  return h;
+}
+function panama(){
+  const P=DATA&&DATA.panama;if(!P)return missing("panama");
+  const f=shipFactor(P.method.ref_ship,P.ref_ships,ST.ship_pa),m=P.latest;
+  let h=`<p class="sub t" style="margin-top:14px">${esc(m.month)} · ACP</p><div class="cards">`+
+    card(num(m.cwt_avg_h,1)+" h",t("pa_cw"))+card(num(m.wait_avg_h,1)+" h",t("pa_w"))+card(num(m.wait_busiest_day_h,1)+" h",t("pa_wh"))+
+    card(usd(m.wait_avg_h/24*ST.day),t("pa_sv"),"a")+card(usd(m.wait_busiest_day_h/24*ST.day),t("pa_svh"),"a")+
+    card(num(m.jit_fuel_t*f,1)+" t · "+usd(m.jit_fuel_t*f*ST.fuel),t("pa_jf"),"g")+`</div>`;
+  if(m.note)h+=`<p class="note" style="margin-top:8px">${esc(m.note)}</p>`;
+  h+=`<h2>${t("pa_chart")}</h2>`+bars(P.months.map(r=>[r.wait_avg_h,r.wait_busiest_day_h]),P.months.map(r=>r.month.slice(5)+"/"+r.month.slice(2,4)));
+  h+=`<div class="tw"><table><thead><tr><th>${t("month")}</th><th>${t("cwt")}</th><th class="hide-s">${t("it")}</th><th>${t("wavg")}</th><th>${t("wbusy")}</th><th>${t("slotv")}</th></tr></thead><tbody>`;
+  P.months.slice().reverse().forEach(r=>{h+=`<tr><td class="route"><a href="${esc(r.source)}" target="_blank" rel="noopener">${esc(r.month)}</a>${r.note?"<small>⚠︎</small>":""}</td>
+    <td class="num">${num(r.cwt_avg_h,1)} h<div class="t">${num(r.cwt_low_h,1)}–${num(r.cwt_high_h,1)}</div></td>
+    <td class="num hide-s">${num(r.in_transit_h,1)} h${r.in_transit_estimated?` <span class="t">${t("est")}</span>`:""}</td>
+    <td class="num">${num(r.wait_avg_h,1)} h</td><td class="num">${num(r.wait_busiest_day_h,1)} h</td><td class="num">${usd(r.wait_avg_h/24*ST.day)}</td></tr>`;});
+  h+=`</tbody></table></div><h2>${t("events")}</h2><div class="foot" style="margin-top:8px;border:0;padding-top:0">`+
+    P.events.map(e=>`<p>${esc(e.date)} · <a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.text)}</a></p>`).join("")+`</div>`;
+  h+=`<div class="foot" style="margin-top:14px"><p>${t("pa_m")}</p><p>Source: Panama Canal Authority (ACP), Advisories to Shipping, Monthly Canal Operations Summary (linked per month). Ship fuel: EU MRV 2025 medians.</p></div>`;
+  return h;
+}
+function parana(){
+  const R=DATA&&DATA.parana;if(!R)return missing("parana");
+  const c=R.current,o=R.outlook,u=ST.short;
+  let h=`<p class="sub t" style="margin-top:14px">${esc(c.date)} · ${esc(c.source)}${c.stale?" · "+fill(t("ar_stale"),{d:c.age_days}):""}</p><div class="cards">`+
+    card(num(c.level_m,2)+" m"+`<span class="t"> ${c.trend10_m>=0?"+":""}${num(c.trend10_m,2)} m / 10 d</span>`,t("ar_lv"))+
+    card(num(c.draft_ft,1)+" ft",t("ar_dr"),c.draft_ft<34?"a":"g")+card(num(c.shortfall_t)+" t",t("ar_sh"))+card(usd(c.shortfall_t*u),t("ar_usd"))+`</div>`;
+  h+=`<p class="sub t" style="margin-top:8px">${fill(t("ar_alert"),{a:num(R.station.alert_m,2),e:num(R.station.evacuation_m,2)})}</p>`;
+  if(o){
+    h+=`<h2>${t("ar_out")}</h2><div class="strip" style="margin-top:10px">`+o.days.map(d=>`<span class="${d.p_restricted>=0.5?"p2":d.p_restricted>=0.1?"p1":"p0"}" title="${esc(d.date)}: ${d.q10}–${d.q90} m, ${Math.round(d.p_restricted*100)}%">${d.date.slice(8,10)}<b>${num(d.q50,1)}</b></span>`).join("")+`</div>`;
+    h+=`<div class="tw"><table><thead><tr><th>${t("k")}</th><th>${t("lvl")}</th><th>${t("pr")}</th><th>${t("es")}</th></tr></thead><tbody>`;
+    o.days.filter(d=>[7,14,21,28].includes(d.k)).forEach(d=>{h+=`<tr><td class="route">+${d.k}<small>${esc(d.date)}</small></td><td class="num">${num(d.q10,2)} / <b>${num(d.q50,2)}</b> / ${num(d.q90,2)} m</td><td class="num">${num(d.p_restricted*100)}%</td><td class="num">${num(d.e_shortfall_t)} t<div class="t">${usd(d.e_shortfall_t*u)}</div></td></tr>`;});
+    h+=`</tbody></table></div>`;
+    let best=null;o.days.forEach(d=>{const g=(c.shortfall_t-d.e_shortfall_t)*u-d.k*ST.day;if(best==null||g>best.g)best={k:d.k,g:g};});
+    h+=`<h2>${t("ar_dec")}</h2>`;
+    if(c.shortfall_t<=0&&o.days.every(d=>d.e_shortfall_t<=0))h+=`<div class="dec">${t("ar_open")}</div>`;
+    else if(!best||best.g<=0)h+=`<div class="dec">${t("ar_now")}</div>`;
+    else h+=`<div class="dec w">${fill(t("ar_wait"),{k:best.k,g:usd(best.g)})}</div>`;
+  }
+  const b=R.backtest&&R.backtest.by_k&&R.backtest.by_k["14"];
+  if(b)h+=`<p class="sub t" style="margin-top:10px;white-space:normal">${fill(t("ar_bt"),{p:esc(R.backtest.period),m:num(b.mae_m,2),pm:num(b.mae_persistence_m,2)})} 10–90 %: ${num(b.coverage_10_90*100)}%.</p>`;
+  const led=R.ledger||[];
+  h+=`<h2>${t("ar_led")}</h2>`+bars(led.map(r=>[r.restricted_days,null,r.partial]),led.map(r=>String(r.year).slice(2)+(r.partial?"*":"")));
+  h+=`<div class="foot" style="margin-top:14px"><p>${t("ar_m")}</p>`+(R.sources||[]).map(s=>`<p>${esc(s.what)}: <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.cite)}</a>${s.license?" ("+esc(s.license)+")":""}</p>`).join("")+`</div>`;
+  return h;
+}
+function render(){
+  document.documentElement.lang=L;
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
+  ["en","tr","es"].forEach(x=>document.getElementById("l_"+x).classList.toggle("on",L===x));
+  ["br","pa","ar"].forEach(x=>document.getElementById("tab_"+x).classList.toggle("on",TAB===x));
+  document.getElementById("nav_chl").href="/chile?lang="+L;
+  const sel=document.getElementById("in_ship");[...sel.options].forEach(o=>o.textContent=t(o.value));
+  sel.value=TAB==="pa"?ST.ship_pa:ST.ship_br;
+  document.getElementById("lb_ship").style.display=TAB==="ar"?"none":"";
+  document.getElementById("lb_hor").style.display=TAB==="br"?"":"none";
+  document.getElementById("lb_short").style.display=TAB==="ar"?"":"none";
+  document.getElementById("in_fuel").parentElement.style.display=TAB==="ar"?"none":"";
+  document.getElementById("in_day").value=ST.day;document.getElementById("in_fuel").value=ST.fuel;
+  document.getElementById("in_hor").value=ST.hor;document.getElementById("in_short").value=ST.short;
+  if(DATA)document.getElementById("out").innerHTML=TAB==="br"?brazil():TAB==="pa"?panama():parana();
+}
+function save(){try{localStorage.setItem("latam_settings",JSON.stringify(ST));}catch(e){}}
+function setLang(l){L=l;render();}
+function setTab(x){TAB=x;try{history.replaceState(null,"","?tab="+x+"&lang="+L);}catch(e){}render();}
+document.getElementById("in_day").addEventListener("change",e=>{const v=parseFloat(e.target.value);if(v>=0){ST.day=v;save();render();}});
+document.getElementById("in_fuel").addEventListener("change",e=>{const v=parseFloat(e.target.value);if(v>=0){ST.fuel=v;save();render();}});
+document.getElementById("in_short").addEventListener("change",e=>{const v=parseFloat(e.target.value);if(v>=0){ST.short=v;save();render();}});
+document.getElementById("in_hor").addEventListener("change",e=>{ST.hor=e.target.value;save();render();});
+document.getElementById("in_ship").addEventListener("change",e=>{if(TAB==="pa")ST.ship_pa=e.target.value;else ST.ship_br=e.target.value;save();render();});
+async function load(){try{const r=await fetch("/api/latam");DATA=await r.json();}catch(e){DATA={errors:{brazil:"x",panama:"x",parana:"x"}};}render();}
 render();load();setInterval(load,30*60*1000);
 </script>
 </body>

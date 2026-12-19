@@ -1,0 +1,87 @@
+# Latin America: Brazil waiting-to-berth ledger (brazil_waiting.py), Panama Canal waiting and
+# slot value (panama_canal.py), Parana draft window at Rosario (parana_draft.py). Saves
+# brazil/, panama/ and parana/ on the "latam-data" branch, which the site's /latam page reads.
+# No secrets needed: every source is public.
+name: Latin America data
+
+on:
+  schedule:
+    - cron: "23 15 * * *"   # after the Prefectura's morning river readings reach INA
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write      # heartbeat.py starts runs that GitHub's scheduler skipped
+
+concurrency:
+  group: latam-data
+  cancel-in-progress: false
+
+jobs:
+  latam:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install numpy pandas pypdf
+
+      - name: Open the latam-data branch
+        run: |
+          if git ls-remote --exit-code --heads origin latam-data >/dev/null 2>&1; then
+            git fetch --depth=1 origin latam-data:latam-data
+            git worktree add latambranch latam-data
+          else
+            git worktree add --detach latambranch
+            cd latambranch
+            git checkout -q --orphan latam-data
+            git rm -rfq . || true
+          fi
+
+      - name: Brazil (ANTAQ waiting ledger)
+        continue-on-error: true
+        run: |
+          git clone -q --depth 1 https://github.com/darlianecunha/antaq-port-statistics.git antaq
+          python brazil_waiting.py --src antaq --out latambranch/brazil
+
+      - name: Panama Canal (ACP monthly summaries)
+        continue-on-error: true
+        run: python panama_canal.py --out latambranch/panama
+
+      - name: Parana draft window (Rosario)
+        continue-on-error: true
+        run: python parana_draft.py --out latambranch/parana
+
+      - name: Save it on the latam-data branch
+        run: |
+          cd latambranch
+          cat > README.md <<'MD'
+          # latam-data
+          Written by .github/workflows/latam_data.yml. brazil/: ODbL 1.0 (derived from Cunha 2026,
+          ANTAQ). panama/: figures from Panama Canal Authority advisories (linked). parana/: derived
+          from PANGAEA (CC BY) and INA readings; draft rule from the Bolsa de Comercio de Rosario.
+          MD
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          for d in brazil panama parana; do [ -d "$d" ] && git add "$d"; done
+          git commit -q -m "Latin America data" || exit 0
+          for i in 1 2 3; do
+            git push -q origin latam-data && exit 0
+            git pull -q --rebase origin latam-data || true
+            sleep 5
+          done
+          exit 1
+
+      - name: Start missed scheduled runs (heartbeat)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+        run: python3 heartbeat.py
