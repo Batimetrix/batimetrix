@@ -1,0 +1,80 @@
+{
+ "generated_utc": "2026-12-19T19:18:46Z",
+ "coverage": {
+  "snapshots": 30,
+  "from": "2026-12-18T12:45Z",
+  "to": "2026-12-19T17:07Z",
+  "median_gap_h": 0.33,
+  "max_gap_h": 4.7
+ },
+ "arrivals": 155,
+ "in_ais_period": 62,
+ "no_port_position": 9,
+ "not_sampled": 33,
+ "tracked": 20,
+ "seen_near_port": 13,
+ "waits": 1,
+ "wait_h": {
+  "median": 2.5,
+  "total": 2.0,
+  "per_tracked_arrival": 0.12
+ },
+ "priced": 1,
+ "outside_ice_area": {
+  "waits": 1,
+  "wait_h_total": 2.0,
+  "fuel_saved_t": 0.8,
+  "co2_saved_t": 2.5,
+  "ets_eur": 217.0
+ },
+ "ice_area": {
+  "waits": 0,
+  "wait_h_total": 0.0,
+  "fuel_saved_t": 0.0,
+  "co2_saved_t": 0.0,
+  "ets_eur": 0.0
+ },
+ "by_segment": {
+  "tramp": {
+   "waits": 1,
+   "wait_h_total": 2.0,
+   "fuel_saved_t": 0.8,
+   "co2_saved_t": 2.5,
+   "ets_eur": 217.0
+  }
+ },
+ "ports": [
+  {
+   "waits": 1,
+   "wait_h_total": 2.0,
+   "fuel_saved_t": 0.8,
+   "co2_saved_t": 2.5,
+   "ets_eur": 217.0,
+   "port": "FIKTK",
+   "median_wait_h": 2.5
+  }
+ ],
+ "largest": [
+  {
+   "port": "FIKTK",
+   "prev_port": "LVVNT",
+   "ata": "2026-12-19T11:00:00Z",
+   "wait_h": 2.5,
+   "speed_kn": 9.2,
+   "jit_speed_kn": 8.3,
+   "fuel_saved_t": 0.784,
+   "ets_eur": 216.6,
+   "mrv_type": "General cargo ship"
+  }
+ ],
+ "assumptions": {
+  "lookback_h": 48,
+  "wait_nm": 25.0,
+  "wait_sog_kn": 2.0,
+  "approach_h": 1.0,
+  "jit_h": 24.0,
+  "min_speed_frac": 0.7,
+  "propulsion_share": 0.8,
+  "eua_eur_t": 86.22
+ }
+}

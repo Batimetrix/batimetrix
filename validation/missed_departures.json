@@ -1,17 +1,19 @@
 {
- "generated_utc": "2026-12-18T21:40:29Z",
+ "generated_utc": "2026-12-19T19:18:57Z",
  "window_h": 12,
- "departures_found": 59,
+ "departures_found": 116,
  "port_positions": {
-  "digitraffic": 35,
+  "digitraffic": 47,
   "unlocode": 1,
   "builtin": 4,
   "missing": [
-   "FILAN"
+   "FIINK",
+   "FILAN",
+   "SESAE"
   ]
  },
  "routes_method": {
-  "searoute": 33
+  "searoute": 55
  },
  "fields": {
   "waves": "cmems_mod_bal_wav_anfc_PT1H-i",
@@ -21,171 +23,182 @@
  },
  "period": [
   "2026-12-14T05:15Z",
-  "2026-12-18T19:34Z"
+  "2026-12-19T16:28Z"
  ],
- "departures_evaluated": 46,
+ "departures_evaluated": 91,
  "skipped": {
-  "no_port_position": 10,
+  "no_port_position": 23,
   "route_too_short": 0,
-  "no_wave_data": 3
+  "no_wave_data": 2
  },
  "eua_eur_per_t": 86.22,
  "eua_note": "Platts nearest-December EUA, assessed 18 Dec 2026",
- "ice_on_route_not_counted": 8,
- "with_mrv_fuel": 34,
- "wind_used_share": 0.03,
+ "ice_on_route_not_counted": 16,
+ "with_mrv_fuel": 68,
+ "wind_used_share": 0.25,
  "missed_pct": {
-  "median": 0.36,
-  "mean": 0.5,
-  "share_over_1pct": 0.21,
-  "share_over_3pct": 0.0
+  "median": 0.59,
+  "mean": 0.91,
+  "share_over_1pct": 0.32,
+  "share_over_3pct": 0.03
  },
- "extra_actual_pct_median": 0.33,
+ "extra_actual_pct_median": 1.12,
  "best_offset": {
-  "earlier": 22,
-  "same_hour": 4,
-  "later": 12
+  "earlier": 32,
+  "same_hour": 5,
+  "later": 38
  },
  "planned_vs_actual": {
-  "n": 37,
+  "n": 72,
   "median_pct_points": 0.0,
   "note": "planned (first ETD) minus actual extra; > 0 = leaving at the plan would have cost more"
  },
  "by_segment": {
   "liner": {
-   "departures": 28,
-   "median_missed_pct": 0.36,
-   "share_over_1pct": 0.21,
-   "missed_fuel_t": 2.73,
-   "missed_ets_eur": 728.0
+   "departures": 55,
+   "median_missed_pct": 0.65,
+   "share_over_1pct": 0.4,
+   "missed_fuel_t": 10.28,
+   "missed_ets_eur": 2754.0
   },
   "tramp": {
-   "departures": 6,
-   "median_missed_pct": 0.32,
-   "share_over_1pct": 0.17,
-   "missed_fuel_t": 0.34,
-   "missed_ets_eur": 51.0
+   "departures": 13,
+   "median_missed_pct": 0.41,
+   "share_over_1pct": 0.08,
+   "missed_fuel_t": 0.75,
+   "missed_ets_eur": 103.0
   },
   "unknown": {
-   "departures": 4,
-   "median_missed_pct": 0.23,
-   "share_over_1pct": 0.25,
-   "missed_fuel_t": 0.14,
+   "departures": 7,
+   "median_missed_pct": 0.32,
+   "share_over_1pct": 0.14,
+   "missed_fuel_t": 0.4,
    "missed_ets_eur": 0.0
   }
  },
  "totals": {
-  "missed_fuel_t": 3.2,
-  "missed_co2_t": 10.0,
-  "missed_ets_eur": 779.0
+  "missed_fuel_t": 11.4,
+  "missed_co2_t": 35.6,
+  "missed_ets_eur": 2857.0
  },
  "routes": [
   {
-   "route": "FIHEL -> DETRV",
+   "route": "FIMHQ -> FIHEL",
    "departures": 2,
-   "missed_fuel_t": 0.6,
-   "median_missed_pct": 0.27
+   "missed_fuel_t": 2.17,
+   "median_missed_pct": 3.28
+  },
+  {
+   "route": "FIMHQ -> SESTO",
+   "departures": 6,
+   "missed_fuel_t": 1.93,
+   "median_missed_pct": 2.27
   },
   {
    "route": "FIHEL -> EETLL",
-   "departures": 11,
-   "missed_fuel_t": 0.59,
-   "median_missed_pct": 0.6
+   "departures": 20,
+   "missed_fuel_t": 1.7,
+   "median_missed_pct": 0.96
   },
   {
-   "route": "FIRAU -> FIHEL",
-   "departures": 1,
-   "missed_fuel_t": 0.28,
-   "median_missed_pct": 1.33
+   "route": "FIHEL -> DETRV",
+   "departures": 3,
+   "missed_fuel_t": 1.08,
+   "median_missed_pct": 0.33
+  },
+  {
+   "route": "FIHEL -> FIMHQ",
+   "departures": 4,
+   "missed_fuel_t": 0.71,
+   "median_missed_pct": 0.54
   },
   {
    "route": "FIHKO -> DELBC",
    "departures": 2,
-   "missed_fuel_t": 0.24,
-   "median_missed_pct": 0.2
+   "missed_fuel_t": 0.53,
+   "median_missed_pct": 0.42
   },
   {
-   "route": "FIKTK -> LTKLJ",
+   "route": "FIRAU -> FIHEL",
    "departures": 1,
-   "missed_fuel_t": 0.24,
-   "median_missed_pct": 0.62
+   "missed_fuel_t": 0.43,
+   "median_missed_pct": 2.01
   },
   {
-   "route": "FIHKO -> PLGDY",
-   "departures": 1,
-   "missed_fuel_t": 0.21,
-   "median_missed_pct": 0.36
-  },
-  {
-   "route": "FIHEL -> PLGDN",
-   "departures": 1,
-   "missed_fuel_t": 0.15,
-   "median_missed_pct": 0.55
-  },
-  {
-   "route": "FIHKO -> ILHFA",
-   "departures": 1,
-   "missed_fuel_t": 0.13,
-   "median_missed_pct": 0.53
-  },
-  {
-   "route": "FIHEL -> FIMHQ",
+   "route": "FIMHQ -> FITKU",
    "departures": 2,
-   "missed_fuel_t": 0.13,
-   "median_missed_pct": 0.2
+   "missed_fuel_t": 0.42,
+   "median_missed_pct": 0.99
   },
   {
    "route": "FIHEL -> EEMUG",
    "departures": 2,
-   "missed_fuel_t": 0.12,
-   "median_missed_pct": 1.01
+   "missed_fuel_t": 0.25,
+   "median_missed_pct": 2.09
+  },
+  {
+   "route": "FIKTK -> DEBRV",
+   "departures": 1,
+   "missed_fuel_t": 0.23,
+   "median_missed_pct": 0.33
   }
  ],
+ "followed": {
+  "departures": 13,
+  "median_gain_pct": 0.74,
+  "mean_gain_pct": 0.93,
+  "share_better_than_actual": 1.0,
+  "share_worse_than_actual": 0.0,
+  "captured_share_of_hindsight": 0.97,
+  "fuel_t": 1.69,
+  "ets_eur": 451.0,
+  "note": "recommendations issued at least 6 h before ATD, forecast data only"
+ },
  "top_departures": [
+  {
+   "port": "FIMHQ",
+   "next_port": "FIHEL",
+   "atd": "2026-12-18T21:53:00Z",
+   "best_offset_h": -10,
+   "missed_pct": 3.28,
+   "missed_fuel_t": 1.199,
+   "missed_ets_eur": 331.5
+  },
+  {
+   "port": "FIMHQ",
+   "next_port": "FIHEL",
+   "atd": "2026-12-18T21:05:00Z",
+   "best_offset_h": -10,
+   "missed_pct": 3.28,
+   "missed_fuel_t": 0.972,
+   "missed_ets_eur": 268.6
+  },
   {
    "port": "FIHEL",
    "next_port": "DETRV",
-   "atd": "2026-12-18T12:46:00Z",
-   "best_offset_h": -11,
-   "missed_pct": 0.31,
-   "missed_fuel_t": 0.402,
-   "missed_ets_eur": 108.3
+   "atd": "2026-12-19T12:57:00Z",
+   "best_offset_h": -9,
+   "missed_pct": 0.5,
+   "missed_fuel_t": 0.657,
+   "missed_ets_eur": 176.7
+  },
+  {
+   "port": "FIMHQ",
+   "next_port": "SESTO",
+   "atd": "2026-12-19T02:16:00Z",
+   "best_offset_h": 12,
+   "missed_pct": 2.55,
+   "missed_fuel_t": 0.495,
+   "missed_ets_eur": 136.8
   },
   {
    "port": "FIRAU",
    "next_port": "FIHEL",
    "atd": "2026-12-18T08:05:00Z",
-   "best_offset_h": -10,
-   "missed_pct": 1.33,
-   "missed_fuel_t": 0.284,
-   "missed_ets_eur": 77.2
-  },
-  {
-   "port": "FIKTK",
-   "next_port": "LTKLJ",
-   "atd": "2026-12-18T13:55:00Z",
-   "best_offset_h": -12,
-   "missed_pct": 0.62,
-   "missed_fuel_t": 0.241,
-   "missed_ets_eur": 64.7
-  },
-  {
-   "port": "FIHKO",
-   "next_port": "DELBC",
-   "atd": "2026-12-17T20:41:00Z",
-   "best_offset_h": 5,
-   "missed_pct": 0.41,
-   "missed_fuel_t": 0.241,
-   "missed_ets_eur": 64.9
-  },
-  {
-   "port": "FIHKO",
-   "next_port": "PLGDY",
-   "atd": "2026-12-18T10:45:00Z",
-   "best_offset_h": -5,
-   "missed_pct": 0.36,
-   "missed_fuel_t": 0.215,
-   "missed_ets_eur": 57.8
+   "best_offset_h": -11,
+   "missed_pct": 2.01,
+   "missed_fuel_t": 0.429,
+   "missed_ets_eur": 116.6
   }
  ]
 }
