@@ -1,5 +1,5 @@
 {
- "updated_utc": "2026-12-19T22:00:17Z",
+ "updated_utc": "2026-12-19T22:07:30Z",
  "months": {
   "2025-07": {
    "cwt": [
@@ -308,6 +308,54 @@
    "transits": null,
    "source": "https://pancanal.com/wp-content/uploads/2026/04/ADV-41-2026-Monthly-Canal-Operations-Summary-November-2026.pdf",
    "from": "seed"
+  },
+  "2025-06": {
+   "cwt": [
+    18.9,
+    27.6,
+    15.4
+   ],
+   "in_transit": [
+    10.0,
+    14.2,
+    8.1
+   ],
+   "arrivals": [
+    31.6,
+    44.0,
+    18.0
+   ],
+   "transits": [
+    31.4,
+    38.0,
+    24.0
+   ],
+   "source": "https://pancanal.com/wp-content/uploads/2026/11/ADV-21-2025-Monthly-Canal-Operations-Summary-June-2025.pdf",
+   "from": "pdf"
+  },
+  "2023-10": {
+   "cwt": [
+    53.72,
+    100.23,
+    30.96
+   ],
+   "in_transit": [
+    12.27,
+    16.05,
+    10.2
+   ],
+   "arrivals": [
+    31.55,
+    43.0,
+    21.0
+   ],
+   "transits": [
+    32.35,
+    37.0,
+    30.0
+   ],
+   "source": "https://pancanal.com/wp-content/uploads/2023/11/ADV49-2023-Monthly-Canal-Operations-Summary-–-October-2023.pdf",
+   "from": "pdf"
   }
  }
 }

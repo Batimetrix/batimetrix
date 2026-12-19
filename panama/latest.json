@@ -1,5 +1,5 @@
 {
- "issued_utc": "2026-12-19T22:00:17Z",
+ "issued_utc": "2026-12-19T22:07:30Z",
  "latest_month": "2026-10",
  "latest": {
   "month": "2026-10",
@@ -19,6 +19,38 @@
  },
  "baseline_wait_h": 11.59,
  "months": [
+  {
+   "month": "2023-10",
+   "cwt_avg_h": 53.72,
+   "cwt_high_h": 100.23,
+   "cwt_low_h": 30.96,
+   "in_transit_h": 12.27,
+   "in_transit_estimated": false,
+   "wait_avg_h": 41.45,
+   "wait_busiest_day_h": 87.96,
+   "arrivals_per_day": 31.55,
+   "transits_per_day": 32.35,
+   "jit_fuel_t": 20.95,
+   "jit_fuel_t_busiest": 23.14,
+   "source": "https://pancanal.com/wp-content/uploads/2023/11/ADV49-2023-Monthly-Canal-Operations-Summary-–-October-2023.pdf",
+   "note": null
+  },
+  {
+   "month": "2025-06",
+   "cwt_avg_h": 18.9,
+   "cwt_high_h": 27.6,
+   "cwt_low_h": 15.4,
+   "in_transit_h": 10.0,
+   "in_transit_estimated": false,
+   "wait_avg_h": 8.9,
+   "wait_busiest_day_h": 17.6,
+   "arrivals_per_day": 31.6,
+   "transits_per_day": 31.4,
+   "jit_fuel_t": 15.13,
+   "jit_fuel_t_busiest": 23.14,
+   "source": "https://pancanal.com/wp-content/uploads/2026/11/ADV-21-2025-Monthly-Canal-Operations-Summary-June-2025.pdf",
+   "note": null
+  },
   {
    "month": "2025-07",
    "cwt_avg_h": 20.8,
@@ -332,8 +364,12 @@
   "note": "Figures only; advisories are linked, not copied."
  },
  "log": [
-  "media search: 4 items, 2 new PDFs",
-  "read failed ADV-21-2025-Monthly-Canal-Operations-Summary-June-2025.pdf: DependencyError",
-  "read failed ADV49-2023-Monthly-Canal-Operations-Summary-–-October-2023.pdf: UnicodeEncodeError"
+  "media search 'Monthly Canal Operations Summary': 4 items",
+  "media search 'Monthly-Canal-Operations-Summary': 4 items",
+  "media search 'Canal Operations Summary': 4 items",
+  "media search 'Operations Summary': 4 items",
+  "2 new summary PDFs",
+  "2025-06: added from ADV-21-2025-Monthly-Canal-Operations-Summary-June-2025.pdf",
+  "2023-10: added from ADV49-2023-Monthly-Canal-Operations-Summary-–-October-2023.pdf"
  ]
 }

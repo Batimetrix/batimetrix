@@ -1,0 +1,891 @@
+{
+ "issued_utc": "2026-12-19T22:07:35Z",
+ "station": {
+  "name": "Rosario",
+  "river": "Parana",
+  "lat": -32.95,
+  "lon": -60.63,
+  "alert_m": 5.0,
+  "evacuation_m": 5.25,
+  "ina_series_id": 34
+ },
+ "rule": {
+  "anchors_m_ft": [
+   [
+    0.08,
+    29.0
+   ],
+   [
+    2.47,
+    34.0
+   ]
+  ],
+  "cap_ft": 34.0,
+  "restricted_below_m": 2.47,
+  "tonnes_per_ft": 2000.0,
+  "usd_per_tonne_short": 25.0,
+  "day_cost_usd_default": 15000.0,
+  "text": "allowed draft rises linearly from 29 ft at 0.08 m to 34 ft at 2.47 m (BCR), capped at 34 ft; cargo short = (34 - draft) x 2,000 t; US$25 per tonne short (BCR)"
+ },
+ "current": {
+  "date": "2026-12-19",
+  "level_m": 4.87,
+  "trend10_m": -0.03,
+  "draft_ft": 34.0,
+  "shortfall_t": 0.0,
+  "age_days": 0,
+  "stale": false,
+  "source": "INA a5"
+ },
+ "outlook": {
+  "analog_days": 260,
+  "analog_years": 15,
+  "band_m": 0.5,
+  "trend_band_m": 0.3,
+  "days": [
+   {
+    "k": 1,
+    "q10": 4.83,
+    "q50": 4.87,
+    "q90": 4.9,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2026-12-20"
+   },
+   {
+    "k": 2,
+    "q10": 4.81,
+    "q50": 4.86,
+    "q90": 4.91,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2026-12-21"
+   },
+   {
+    "k": 3,
+    "q10": 4.79,
+    "q50": 4.86,
+    "q90": 4.92,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2026-12-22"
+   },
+   {
+    "k": 4,
+    "q10": 4.78,
+    "q50": 4.86,
+    "q90": 4.93,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2026-12-23"
+   },
+   {
+    "k": 5,
+    "q10": 4.72,
+    "q50": 4.86,
+    "q90": 4.94,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2026-12-24"
+   },
+   {
+    "k": 6,
+    "q10": 4.67,
+    "q50": 4.86,
+    "q90": 4.95,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2026-12-25"
+   },
+   {
+    "k": 7,
+    "q10": 4.63,
+    "q50": 4.85,
+    "q90": 4.96,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2026-12-26"
+   },
+   {
+    "k": 8,
+    "q10": 4.61,
+    "q50": 4.85,
+    "q90": 4.97,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2026-12-27"
+   },
+   {
+    "k": 9,
+    "q10": 4.57,
+    "q50": 4.84,
+    "q90": 4.98,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2026-12-28"
+   },
+   {
+    "k": 10,
+    "q10": 4.55,
+    "q50": 4.83,
+    "q90": 4.98,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2026-12-29"
+   },
+   {
+    "k": 11,
+    "q10": 4.53,
+    "q50": 4.82,
+    "q90": 4.98,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2026-12-30"
+   },
+   {
+    "k": 12,
+    "q10": 4.5,
+    "q50": 4.81,
+    "q90": 4.99,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2026-12-31"
+   },
+   {
+    "k": 13,
+    "q10": 4.47,
+    "q50": 4.79,
+    "q90": 5.01,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2027-01-01"
+   },
+   {
+    "k": 14,
+    "q10": 4.45,
+    "q50": 4.78,
+    "q90": 5.01,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2027-01-02"
+   },
+   {
+    "k": 15,
+    "q10": 4.4,
+    "q50": 4.77,
+    "q90": 5.02,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2027-01-03"
+   },
+   {
+    "k": 16,
+    "q10": 4.37,
+    "q50": 4.75,
+    "q90": 5.03,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2027-01-04"
+   },
+   {
+    "k": 17,
+    "q10": 4.35,
+    "q50": 4.73,
+    "q90": 5.05,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2027-01-05"
+   },
+   {
+    "k": 18,
+    "q10": 4.34,
+    "q50": 4.73,
+    "q90": 5.05,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2027-01-06"
+   },
+   {
+    "k": 19,
+    "q10": 4.31,
+    "q50": 4.71,
+    "q90": 5.06,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2027-01-07"
+   },
+   {
+    "k": 20,
+    "q10": 4.23,
+    "q50": 4.7,
+    "q90": 5.07,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2027-01-08"
+   },
+   {
+    "k": 21,
+    "q10": 4.19,
+    "q50": 4.69,
+    "q90": 5.07,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2027-01-09"
+   },
+   {
+    "k": 22,
+    "q10": 4.17,
+    "q50": 4.67,
+    "q90": 5.08,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2027-01-10"
+   },
+   {
+    "k": 23,
+    "q10": 4.14,
+    "q50": 4.66,
+    "q90": 5.09,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2027-01-11"
+   },
+   {
+    "k": 24,
+    "q10": 4.11,
+    "q50": 4.64,
+    "q90": 5.09,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2027-01-12"
+   },
+   {
+    "k": 25,
+    "q10": 4.1,
+    "q50": 4.63,
+    "q90": 5.1,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2027-01-13"
+   },
+   {
+    "k": 26,
+    "q10": 4.09,
+    "q50": 4.62,
+    "q90": 5.1,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2027-01-14"
+   },
+   {
+    "k": 27,
+    "q10": 4.08,
+    "q50": 4.62,
+    "q90": 5.12,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2027-01-15"
+   },
+   {
+    "k": 28,
+    "q10": 4.06,
+    "q50": 4.62,
+    "q90": 5.13,
+    "p_restricted": 0.0,
+    "e_shortfall_t": 0.0,
+    "date": "2027-01-16"
+   }
+  ]
+ },
+ "backtest": {
+  "issues": 2319,
+  "period": "1995-2026",
+  "step_days": 5,
+  "rule": "issue year excluded (analogs more than 365 days away)",
+  "by_k": {
+   "7": {
+    "mae_m": 0.169,
+    "mae_persistence_m": 0.188,
+    "skill_vs_persistence": 0.1,
+    "coverage_10_90": 0.818,
+    "brier_restricted": 0.0417,
+    "brier_restricted_persistence": 0.0604,
+    "low_water": {
+     "n": 1170,
+     "mae_m": 0.212,
+     "mae_persistence_m": 0.215
+    }
+   },
+   "14": {
+    "mae_m": 0.301,
+    "mae_persistence_m": 0.322,
+    "skill_vs_persistence": 0.063,
+    "coverage_10_90": 0.8,
+    "brier_restricted": 0.076,
+    "brier_restricted_persistence": 0.1087,
+    "low_water": {
+     "n": 1170,
+     "mae_m": 0.351,
+     "mae_persistence_m": 0.344
+    }
+   },
+   "28": {
+    "mae_m": 0.495,
+    "mae_persistence_m": 0.522,
+    "skill_vs_persistence": 0.052,
+    "coverage_10_90": 0.79,
+    "brier_restricted": 0.1188,
+    "brier_restricted_persistence": 0.1716,
+    "low_water": {
+     "n": 1170,
+     "mae_m": 0.523,
+     "mae_persistence_m": 0.521
+    }
+   }
+  }
+ },
+ "ledger": [
+  {
+   "year": 1990,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 0,
+   "mean_level_m": 4.32,
+   "min_level_m": 2.78,
+   "min_date": "1990-01-01",
+   "mean_draft_ft": 34.0,
+   "mean_shortfall_t": 0.0,
+   "mean_shortfall_restricted_t": 0
+  },
+  {
+   "year": 1991,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 54,
+   "mean_level_m": 3.31,
+   "min_level_m": 1.92,
+   "min_date": "1991-11-30",
+   "mean_draft_ft": 33.92,
+   "mean_shortfall_t": 159.0,
+   "mean_shortfall_restricted_t": 1072.0
+  },
+  {
+   "year": 1992,
+   "days": 366,
+   "partial": false,
+   "restricted_days": 0,
+   "mean_level_m": 4.53,
+   "min_level_m": 3.47,
+   "min_date": "1992-01-01",
+   "mean_draft_ft": 34.0,
+   "mean_shortfall_t": 0.0,
+   "mean_shortfall_restricted_t": 0
+  },
+  {
+   "year": 1993,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 25,
+   "mean_level_m": 3.93,
+   "min_level_m": 2.19,
+   "min_date": "1993-09-20",
+   "mean_draft_ft": 33.98,
+   "mean_shortfall_t": 42.0,
+   "mean_shortfall_restricted_t": 613.0
+  },
+  {
+   "year": 1994,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 43,
+   "mean_level_m": 3.44,
+   "min_level_m": 2.16,
+   "min_date": "1994-09-21",
+   "mean_draft_ft": 33.97,
+   "mean_shortfall_t": 55.0,
+   "mean_shortfall_restricted_t": 470.0
+  },
+  {
+   "year": 1995,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 31,
+   "mean_level_m": 3.64,
+   "min_level_m": 2.19,
+   "min_date": "1995-12-31",
+   "mean_draft_ft": 33.98,
+   "mean_shortfall_t": 32.0,
+   "mean_shortfall_restricted_t": 379.0
+  },
+  {
+   "year": 1996,
+   "days": 366,
+   "partial": false,
+   "restricted_days": 85,
+   "mean_level_m": 3.33,
+   "min_level_m": 1.68,
+   "min_date": "1996-01-20",
+   "mean_draft_ft": 33.81,
+   "mean_shortfall_t": 377.0,
+   "mean_shortfall_restricted_t": 1625.0
+  },
+  {
+   "year": 1997,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 0,
+   "mean_level_m": 4.14,
+   "min_level_m": 2.62,
+   "min_date": "1997-05-20",
+   "mean_draft_ft": 34.0,
+   "mean_shortfall_t": 0.0,
+   "mean_shortfall_restricted_t": 0
+  },
+  {
+   "year": 1998,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 0,
+   "mean_level_m": 4.98,
+   "min_level_m": 3.08,
+   "min_date": "1998-12-29",
+   "mean_draft_ft": 34.0,
+   "mean_shortfall_t": 0.0,
+   "mean_shortfall_restricted_t": 0
+  },
+  {
+   "year": 1999,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 104,
+   "mean_level_m": 3.18,
+   "min_level_m": 1.54,
+   "min_date": "1999-12-05",
+   "mean_draft_ft": 33.71,
+   "mean_shortfall_t": 581.0,
+   "mean_shortfall_restricted_t": 2041.0
+  },
+  {
+   "year": 2000,
+   "days": 366,
+   "partial": false,
+   "restricted_days": 67,
+   "mean_level_m": 3.05,
+   "min_level_m": 1.56,
+   "min_date": "2000-01-10",
+   "mean_draft_ft": 33.84,
+   "mean_shortfall_t": 310.0,
+   "mean_shortfall_restricted_t": 1695.0
+  },
+  {
+   "year": 2001,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 129,
+   "mean_level_m": 2.84,
+   "min_level_m": 1.31,
+   "min_date": "2001-09-25",
+   "mean_draft_ft": 33.58,
+   "mean_shortfall_t": 838.0,
+   "mean_shortfall_restricted_t": 2372.0
+  },
+  {
+   "year": 2002,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 47,
+   "mean_level_m": 3.38,
+   "min_level_m": 1.58,
+   "min_date": "2002-01-09",
+   "mean_draft_ft": 33.87,
+   "mean_shortfall_t": 253.0,
+   "mean_shortfall_restricted_t": 1967.0
+  },
+  {
+   "year": 2003,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 135,
+   "mean_level_m": 3.18,
+   "min_level_m": 1.82,
+   "min_date": "2003-09-20",
+   "mean_draft_ft": 33.79,
+   "mean_shortfall_t": 427.0,
+   "mean_shortfall_restricted_t": 1156.0
+  },
+  {
+   "year": 2004,
+   "days": 366,
+   "partial": false,
+   "restricted_days": 142,
+   "mean_level_m": 2.72,
+   "min_level_m": 1.55,
+   "min_date": "2004-10-15",
+   "mean_draft_ft": 33.62,
+   "mean_shortfall_t": 762.0,
+   "mean_shortfall_restricted_t": 1965.0
+  },
+  {
+   "year": 2005,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 72,
+   "mean_level_m": 2.99,
+   "min_level_m": 1.53,
+   "min_date": "2005-09-08",
+   "mean_draft_ft": 33.82,
+   "mean_shortfall_t": 370.0,
+   "mean_shortfall_restricted_t": 1875.0
+  },
+  {
+   "year": 2006,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 160,
+   "mean_level_m": 2.51,
+   "min_level_m": 1.45,
+   "min_date": "2006-09-18",
+   "mean_draft_ft": 33.62,
+   "mean_shortfall_t": 755.0,
+   "mean_shortfall_restricted_t": 1722.0
+  },
+  {
+   "year": 2007,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 91,
+   "mean_level_m": 3.34,
+   "min_level_m": 1.86,
+   "min_date": "2007-09-05",
+   "mean_draft_ft": 33.84,
+   "mean_shortfall_t": 320.0,
+   "mean_shortfall_restricted_t": 1282.0
+  },
+  {
+   "year": 2008,
+   "days": 366,
+   "partial": false,
+   "restricted_days": 129,
+   "mean_level_m": 2.61,
+   "min_level_m": 1.55,
+   "min_date": "2008-12-31",
+   "mean_draft_ft": 33.81,
+   "mean_shortfall_t": 371.0,
+   "mean_shortfall_restricted_t": 1053.0
+  },
+  {
+   "year": 2009,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 188,
+   "mean_level_m": 2.58,
+   "min_level_m": 1.0,
+   "min_date": "2009-05-18",
+   "mean_draft_ft": 33.26,
+   "mean_shortfall_t": 1482.0,
+   "mean_shortfall_restricted_t": 2877.0
+  },
+  {
+   "year": 2010,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 91,
+   "mean_level_m": 3.63,
+   "min_level_m": 1.75,
+   "min_date": "2010-12-08",
+   "mean_draft_ft": 33.84,
+   "mean_shortfall_t": 312.0,
+   "mean_shortfall_restricted_t": 1252.0
+  },
+  {
+   "year": 2011,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 3,
+   "mean_level_m": 3.55,
+   "min_level_m": 2.4,
+   "min_date": "2011-12-30",
+   "mean_draft_ft": 34.0,
+   "mean_shortfall_t": 2.0,
+   "mean_shortfall_restricted_t": 209.0
+  },
+  {
+   "year": 2012,
+   "days": 366,
+   "partial": false,
+   "restricted_days": 158,
+   "mean_level_m": 2.6,
+   "min_level_m": 1.66,
+   "min_date": "2012-01-23",
+   "mean_draft_ft": 33.7,
+   "mean_shortfall_t": 595.0,
+   "mean_shortfall_restricted_t": 1378.0
+  },
+  {
+   "year": 2013,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 36,
+   "mean_level_m": 3.17,
+   "min_level_m": 1.56,
+   "min_date": "2013-02-14",
+   "mean_draft_ft": 33.93,
+   "mean_shortfall_t": 139.0,
+   "mean_shortfall_restricted_t": 1406.0
+  },
+  {
+   "year": 2014,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 18,
+   "mean_level_m": 3.65,
+   "min_level_m": 2.1,
+   "min_date": "2014-01-11",
+   "mean_draft_ft": 33.98,
+   "mean_shortfall_t": 32.0,
+   "mean_shortfall_restricted_t": 653.0
+  },
+  {
+   "year": 2015,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 0,
+   "mean_level_m": 3.61,
+   "min_level_m": 2.61,
+   "min_date": "2015-10-16",
+   "mean_draft_ft": 34.0,
+   "mean_shortfall_t": 0.0,
+   "mean_shortfall_restricted_t": 0
+  },
+  {
+   "year": 2016,
+   "days": 366,
+   "partial": false,
+   "restricted_days": 1,
+   "mean_level_m": 4.17,
+   "min_level_m": 2.44,
+   "min_date": "2016-10-15",
+   "mean_draft_ft": 34.0,
+   "mean_shortfall_t": 0.0,
+   "mean_shortfall_restricted_t": 126.0
+  },
+  {
+   "year": 2017,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 6,
+   "mean_level_m": 3.61,
+   "min_level_m": 2.28,
+   "min_date": "2017-09-26",
+   "mean_draft_ft": 34.0,
+   "mean_shortfall_t": 5.0,
+   "mean_shortfall_restricted_t": 321.0
+  },
+  {
+   "year": 2018,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 104,
+   "mean_level_m": 3.31,
+   "min_level_m": 1.55,
+   "min_date": "2018-09-26",
+   "mean_draft_ft": 33.76,
+   "mean_shortfall_t": 482.0,
+   "mean_shortfall_restricted_t": 1691.0
+  },
+  {
+   "year": 2019,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 134,
+   "mean_level_m": 3.14,
+   "min_level_m": 1.18,
+   "min_date": "2019-12-13",
+   "mean_draft_ft": 33.47,
+   "mean_shortfall_t": 1066.0,
+   "mean_shortfall_restricted_t": 2903.0
+  },
+  {
+   "year": 2020,
+   "days": 366,
+   "partial": false,
+   "restricted_days": 355,
+   "mean_level_m": 1.16,
+   "min_level_m": 0.08,
+   "min_date": "2020-05-21",
+   "mean_draft_ft": 31.24,
+   "mean_shortfall_t": 5511.0,
+   "mean_shortfall_restricted_t": 5682.0
+  },
+  {
+   "year": 2021,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 333,
+   "mean_level_m": 0.9,
+   "min_level_m": -0.33,
+   "min_date": "2021-08-19",
+   "mean_draft_ft": 30.67,
+   "mean_shortfall_t": 6656.0,
+   "mean_shortfall_restricted_t": 7296.0
+  },
+  {
+   "year": 2022,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 313,
+   "mean_level_m": 1.28,
+   "min_level_m": -0.49,
+   "min_date": "2022-01-12",
+   "mean_draft_ft": 31.42,
+   "mean_shortfall_t": 5162.0,
+   "mean_shortfall_restricted_t": 6020.0
+  },
+  {
+   "year": 2023,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 205,
+   "mean_level_m": 2.49,
+   "min_level_m": 0.04,
+   "min_date": "2023-01-16",
+   "mean_draft_ft": 33.06,
+   "mean_shortfall_t": 1879.0,
+   "mean_shortfall_restricted_t": 3345.0
+  },
+  {
+   "year": 2024,
+   "days": 352,
+   "partial": true,
+   "restricted_days": 251,
+   "mean_level_m": 1.89,
+   "min_level_m": 0.33,
+   "min_date": "2024-10-02",
+   "mean_draft_ft": 32.18,
+   "mean_shortfall_t": 3636.0,
+   "mean_shortfall_restricted_t": 5099.0
+  },
+  {
+   "year": 2025,
+   "days": 365,
+   "partial": false,
+   "restricted_days": 334,
+   "mean_level_m": 1.72,
+   "min_level_m": 0.6,
+   "min_date": "2025-05-02",
+   "mean_draft_ft": 32.42,
+   "mean_shortfall_t": 3157.0,
+   "mean_shortfall_restricted_t": 3450.0
+  },
+  {
+   "year": 2026,
+   "days": 353,
+   "partial": true,
+   "restricted_days": 172,
+   "mean_level_m": 2.7,
+   "min_level_m": 1.08,
+   "min_date": "2026-03-17",
+   "mean_draft_ft": 33.48,
+   "mean_shortfall_t": 1048.0,
+   "mean_shortfall_restricted_t": 2151.0
+  }
+ ],
+ "climate": [
+  {
+   "month": 1,
+   "p_restricted": 0.296,
+   "median_level_m": 3.03
+  },
+  {
+   "month": 2,
+   "p_restricted": 0.279,
+   "median_level_m": 3.4
+  },
+  {
+   "month": 3,
+   "p_restricted": 0.238,
+   "median_level_m": 3.68
+  },
+  {
+   "month": 4,
+   "p_restricted": 0.236,
+   "median_level_m": 3.5
+  },
+  {
+   "month": 5,
+   "p_restricted": 0.179,
+   "median_level_m": 3.65
+  },
+  {
+   "month": 6,
+   "p_restricted": 0.245,
+   "median_level_m": 3.29
+  },
+  {
+   "month": 7,
+   "p_restricted": 0.289,
+   "median_level_m": 3.22
+  },
+  {
+   "month": 8,
+   "p_restricted": 0.353,
+   "median_level_m": 2.91
+  },
+  {
+   "month": 9,
+   "p_restricted": 0.555,
+   "median_level_m": 2.39
+  },
+  {
+   "month": 10,
+   "p_restricted": 0.409,
+   "median_level_m": 2.65
+  },
+  {
+   "month": 11,
+   "p_restricted": 0.242,
+   "median_level_m": 3.3
+  },
+  {
+   "month": 12,
+   "p_restricted": 0.253,
+   "median_level_m": 3.06
+  }
+ ],
+ "overlap": {
+  "days": 92,
+  "mean_diff_m": -0.022
+ },
+ "sources": [
+  {
+   "what": "levels 1875-2017",
+   "cite": "Antico, A.; Aguiar, R.O.; Amsler, M.L. (2017), PANGAEA",
+   "url": "https://doi.org/10.1594/PANGAEA.882611",
+   "license": "CC BY 3.0"
+  },
+  {
+   "what": "levels 2017-2023",
+   "cite": "Antico, A.; Aguiar, R.O. (2024), PANGAEA",
+   "url": "https://doi.org/10.1594/PANGAEA.965497",
+   "license": "CC BY 4.0"
+  },
+  {
+   "what": "levels 2024-",
+   "cite": "INA, Alerta Hidrologico Cuenca del Plata (Prefectura Naval Argentina readings)",
+   "url": "https://alerta.ina.gob.ar/a5/secciones"
+  },
+  {
+   "what": "draft rule, t per ft, US$/t",
+   "cite": "Bolsa de Comercio de Rosario (BCR), 2020-2022",
+   "url": "https://www.bcr.com.ar/es/print/pdf/node/79277"
+  }
+ ],
+ "log": [
+  "doi:10.1594/PANGAEA.882611: 52077 days 1875-01-01..2017-07-31 (column 'WL [m] (daily, official)')",
+  "doi:10.1594/PANGAEA.965497: 2344 days 2017-08-01..2023-12-31 (column 'WL [m]')",
+  "a5 series (estacion_id=34&var_id=2&proc_id=1&format=json): 1 rows, ids [34]",
+  "a5 obs series 34: 1231 readings, 1162 days 2023-10-01..2026-12-19",
+  "a5 forecasts at Rosario: 1 calibrated models [289]",
+  "PANGAEA vs INA overlap: {'days': 92, 'mean_diff_m': -0.022}"
+ ]
+}
