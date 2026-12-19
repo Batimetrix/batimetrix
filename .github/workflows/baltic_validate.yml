@@ -19,6 +19,7 @@ on:
 
 permissions:
   contents: write
+  actions: write      # heartbeat.py starts runs that GitHub's scheduler skipped
 
 concurrency:
   group: baltic-validate
@@ -81,3 +82,10 @@ jobs:
             sleep 5
           done
           exit 1
+
+      - name: Start missed scheduled runs (heartbeat)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 heartbeat.py

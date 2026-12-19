@@ -6,6 +6,7 @@
 # 3. Checks the result and commits waves_blacksea.json to main (Render redeploys).
 # 4. forecast_log.py: appends the day's recommended departure times (OTD) to
 #    departure_log.csv on the separate "data" branch (no redeploy).
+# 5. heartbeat.py: starts any workflow whose scheduled slot GitHub skipped.
 # Needs repository secrets COPERNICUS_USERNAME and COPERNICUS_PASSWORD
 # (Settings > Secrets and variables > Actions). Nothing secret is written to the repo.
 name: Refresh Black Sea forecast
@@ -17,6 +18,7 @@ on:
 
 permissions:
   contents: write
+  actions: write      # heartbeat.py starts runs that GitHub's scheduler skipped
 
 concurrency:
   group: refresh-forecast
@@ -116,3 +118,10 @@ jobs:
             sleep 5
           done
           exit 1
+
+      - name: Start missed scheduled runs (heartbeat)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 heartbeat.py

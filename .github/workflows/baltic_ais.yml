@@ -1,10 +1,11 @@
-# Baltic AIS sampler: every run takes 3 snapshots, 20 minutes apart, of cargo ships and
+# Baltic AIS sampler: every run takes 5 snapshots, 20 minutes apart, of cargo ships and
 # tankers under way or at anchor in Finnish waters from Fintraffic's open AIS API
 # (Digitraffic, CC BY 4.0, no key needed) and saves them on the separate "ais-baltic"
 # branch, so the site on Render (main branch) is not redeployed. validate_baltic.py and
 # waiting_baltic.py use these snapshots.
-# Why 3 per run: GitHub's scheduler often skips or delays frequent cron runs, so one
-# hourly run that samples for 40 minutes gives steady data even when runs are missed.
+# Why 5 per run: GitHub's scheduler skips many cron runs (here it ran about every 3-6 h), so
+# each run must stand on its own: 5 positions over 80 minutes make a usable leg for the
+# model check. The last step (heartbeat.py) starts any workflow that missed its slot.
 # About once an hour it also saves new or changed port calls at Finnish ports
 # (estimated and actual arrival/departure times; fetch_portcalls.py; a failure is skipped).
 name: Baltic AIS sample
@@ -16,6 +17,7 @@ on:
 
 permissions:
   contents: write
+  actions: write      # heartbeat.py starts runs that GitHub's scheduler skipped
 
 concurrency:
   group: baltic-ais
@@ -24,7 +26,7 @@ concurrency:
 jobs:
   sample:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
 
@@ -39,12 +41,12 @@ jobs:
             git rm -rf --quiet . || true
           fi
 
-      - name: Take 3 snapshots, 20 minutes apart (port calls about hourly)
+      - name: Take 5 snapshots, 20 minutes apart (port calls about hourly)
         run: |
-          for i in 1 2 3; do
+          for i in 1 2 3 4 5; do
             python3 fetch_baltic_ais.py --out aisbranch/ais
             python3 fetch_portcalls.py --out aisbranch/portcalls || echo "portcalls: failed, skipped"
-            if [ "$i" -lt 3 ]; then sleep 1190; fi
+            if [ "$i" -lt 5 ]; then sleep 1190; fi
           done
 
       - name: Save it on the ais-baltic branch
@@ -62,3 +64,10 @@ jobs:
             sleep 5
           done
           exit 1
+
+      - name: Start missed scheduled runs (heartbeat)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 heartbeat.py
