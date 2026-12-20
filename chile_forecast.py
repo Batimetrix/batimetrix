@@ -16,6 +16,10 @@ time of a port that is likely closed now, and a daily summary.
 Every run is kept unchanged (forecasts/<day>/<HHMM>.json.gz) next to latest.json, so each
 forecast can later be scored against the real port status (day-by-day validation).
 
+Ports that publish their closure hours every year (San Antonio) get a threshold refitted on
+the latest years (chile_yearly.py, yearly/latest.json), since their operating rules changed
+after 2021; the fixed threshold stays for the others.
+
 EXPERIMENTAL: calibrated on yearly counts only; not yet checked day by day. Wave direction,
 period and wind are not used yet.
 
@@ -103,6 +107,34 @@ def map_thresholds(path, log):
     return out
 
 
+def yearly_overrides(out_dir, log):
+    """Thresholds refitted on the latest published yearly closure hours (chile_yearly.py):
+    ({port: row}, summary for the page) or ({}, None)."""
+    path = os.path.join(out_dir, "yearly", "latest.json")
+    if not os.path.exists(path):
+        return {}, None
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+    except Exception as e:  # noqa
+        log(f"yearly/latest.json unreadable: {e}")
+        return {}, None
+    ov, summary = {}, {"made_utc": d.get("made_utc"), "ports": []}
+    for name, r in d.get("ports", {}).items():
+        if r.get("use_in_forecast") and r.get("x_forecast_m"):
+            ov[name] = r
+        summary["ports"].append({
+            "port": name, "used": bool(r.get("use_in_forecast")), "why_not": r.get("why_not"),
+            "x_base_m": r.get("x_base_m"), "x_recent_m": r.get("x_recent_m"), "dx_m": r.get("dx_m"),
+            "x_forecast_m": r.get("x_forecast_m"), "x_previous_forecast_m": r.get("x_previous_forecast_m"),
+            "base_years": r.get("base_years"), "recent_years": r.get("recent_years"),
+            "decomposition": r.get("decomposition_days_per_year"), "events": r.get("events", []),
+            "years": [{k: y.get(k) for k in ("year", "reported_hours", "reported_hours_range", "reported_days",
+                                              "x_day_m", "days_at_base_x", "ops_effect_days", "source_url", "error")}
+                      for y in r.get("years", [])]})
+    return ov, summary
+
+
 def windows(times, hs, x):
     """[(start, end)] of consecutive steps with hs >= x (end = last such step + 3 h)."""
     out, cur = [], None
@@ -168,6 +200,7 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     log = lambda s: print(s, flush=True)
     th = map_thresholds(os.path.join(a.out, "thresholds.json"), log)
+    ov, yearly = yearly_overrides(a.out, log)
     t0 = (now - timedelta(hours=6)).timestamp()
     t1 = (now + timedelta(days=FORECAST_DAYS)).timestamp()
     ports, cache, used = [], {}, set()
@@ -180,6 +213,11 @@ def main():
         x = th["ports"].get(name, {}).get("x_m", X_MY[name])
         row = {"port": name, "point": p["pt"], "x_m": x, "x_reanalysis_m": X_MY[name],
                "camport_days_per_year": p["camport_days"], "sheltered": bool(p.get("sheltered"))}
+        if name in ov:
+            r = ov[name]
+            row.update({"x_previous_m": x, "x_m": r["x_forecast_m"], "x_reanalysis_m": r["x_recent_m"],
+                        "x_basis": f"refitted on reported closure hours {r['recent_years'][0]}-{r['recent_years'][1]}"})
+            x = r["x_forecast_m"]
         if ser is None:
             row["error"] = "no forecast data"
         else:
@@ -197,6 +235,11 @@ def main():
                      "calibrated on published yearly closure days (Camport 2021) with the 2016-2021 reanalysis "
                      "and carried over to the forecast product. Not yet validated day by day.",
            "attribution": ATTRIBUTION, "ports": ports}
+    if yearly:
+        rep["yearly"] = yearly
+    if ov:
+        rep["method"] += (" " + ", ".join(sorted(ov)) + ": threshold refitted on the latest published yearly "
+                          "closure hours (operating rules changed after 2021).")
     day_dir = os.path.join(a.out, "forecasts", now.strftime("%Y-%m-%d"))
     os.makedirs(day_dir, exist_ok=True)
     with gzip.open(os.path.join(day_dir, now.strftime("%H%M") + ".json.gz"), "wt", encoding="utf-8") as f:
@@ -210,7 +253,8 @@ def main():
             f.write("# Batimetrix - Chile port-closure risk (data branch)\n\n"
                     "- `latest.json`: newest 10-day outlook per port (read by the site's /chile page)\n"
                     "- `forecasts/<day>/<HHMM>.json.gz`: every outlook as issued, never changed (for scoring)\n"
-                    "- `thresholds.json`: offshore wave-height thresholds per port\n\n"
+                    "- `thresholds.json`: offshore wave-height thresholds per port\n"
+                    "- `yearly/`: thresholds refitted on published yearly closure hours (San Antonio)\n\n"
                     "Experimental: thresholds calibrated on yearly closure counts, not yet validated day by day.\n\n"
                     f"{ATTRIBUTION}\n")
     log(f"Outlook -> {a.out}/latest.json ({len(ports)} ports)")

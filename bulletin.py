@@ -843,6 +843,14 @@ CHILE_PAGE = r"""<!DOCTYPE html>
 .exp{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:980px;background:#FFF4E0;color:#9A5B00;font-size:12px;font-weight:600;vertical-align:middle}
 .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--mute)}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+h2{font-size:18px;margin-top:28px;letter-spacing:-0.01em}
+.ysum{margin-top:12px;padding:14px 16px;border-radius:14px;background:var(--panel);font-size:14px;line-height:1.5}
+.ysum b{font-variant-numeric:tabular-nums}
+.ev{margin:8px 0 0 18px;font-size:13px;color:var(--mute)}
+.ev li{margin-top:4px}
+.neg{color:var(--green)}.pos{color:#8E1B1B}
+td.num small{display:block;font-size:11px;color:var(--mute);font-weight:400}
+.yn{font-size:12px;color:var(--mute);margin-top:8px}
 </style>
 </head>
 <body>
@@ -862,11 +870,12 @@ CHILE_PAGE = r"""<!DOCTYPE html>
 <p class="sub t" id="gen" style="margin-top:6px"></p>
 <div class="legend"><span><i class="st-open"></i><span data-t="open"></span></span><span><i class="st-watch"></i><span data-t="watch"></span></span><span><i class="st-closed"></i><span data-t="closed"></span></span></div>
 <div id="out"><p class="sub" style="margin-top:20px" data-t="loading">Loading…</p></div>
+<div id="yr"></div>
 <div class="foot">
   <p data-t="m1"></p>
   <p data-t="m2"></p>
   <p><span data-t="official"></span> <a href="https://sitport.directemar.cl/#/general" target="_blank" rel="noopener">SITPORT (DIRECTEMAR)</a></p>
-  <p>E.U. Copernicus Marine Service Information. Calibration: Camport report (via MundoMaritimo, Aug 2021); AFP 2021; SIOP 2024.</p>
+  <p>E.U. Copernicus Marine Service Information. Calibration: Camport report (via MundoMaritimo, Aug 2021); AFP 2021; SIOP 2024; Puerto San Antonio closure hours and availability (via MundoMaritimo, 2021-2025).</p>
 </div>
 </div>
 <script>
@@ -876,19 +885,37 @@ const T={
   open:"open",watch:"watch (within 0.3 m)",closed:"closure likely",port:"Port",now:"Now",next:"Next change",days:"Next 10 days (UTC)",x:"Threshold offshore",cy:"Closure days/yr",
   reopen:"reopens",close:"closes",none:"no change in the forecast",gen:"Forecast of",nyet:"The first outlook is made by the next run. Come back later.",nreach:"The outlook could not be read right now.",
   m1:"Method: closure likely when the wave height off the port reaches its threshold, calibrated on published yearly closure days (Camport 2021) with the Copernicus 2016-2021 reanalysis. Wave direction, period and wind are not used yet.",
-  m2:"Not yet validated day by day. Decision support only: the port captain's decision is the official status.",official:"Official port status:"},
+  m2:"Not yet validated day by day. Decision support only: the port captain's decision is the official status.",official:"Official port status:",
+  was:"was",yh:"San Antonio: real closure hours, year by year",
+  yi:"Puerto San Antonio publishes its closure hours every year, and its operating limit rose after 2021 (December 2021: 1.8 to 2.0 m for ships of 300 m and more). So the threshold is refitted year by year on one and the same wave reanalysis.",
+  yy:"Year",yrep:"Reported closure hours",yd:"= days",yx:"Threshold that fits (m)",yw:"Days the {b} threshold would give",yo:"Operations effect (days)",
+  ysum:"Threshold {xb} m ({b}) → {xr} m ({r}). Closure days per year {rb} → {rr} ({ch}): {wp} from calmer or rougher seas, {op} from operations (rules, breakwater, procedures).",
+  yuse:"The 10-day outlook and the probabilistic decisions now use {xf} m for San Antonio (was {xp} m).",ynot:"Not used in the outlook yet:",
+  yev:"What changed",ynote:"Closure hours count all causes (waves, wind, visibility). A calibration on yearly totals, not a day-by-day validation.",ysrc:"Source"},
  tr:{title:"Şili: liman kapanma riski",exp:"deneysel",back:"Platforma dön",bul:"Kalkış bülteni",loading:"Yükleniyor…",
   intro:"Şili limanları dalga yanaşmayı tehlikeli hâle getirince kapanır. Her liman için: Copernicus Marine 10 günlük tahminindeki açık deniz dalga yüksekliği, limanın kendi eşiğine göre. Yaklaşık 2,3 metrelik tek bir açık deniz eşiği, açıktaki 10 limanın yıllık kapanma günü sıralamasını yeniden üretti (sıra korelasyonu 0,93; limanın kendi verisiyle ayar yapılmadan). Mendirek arkasındaki Valparaíso'nun kendi eşiği var.",
   open:"açık",watch:"izle (0,3 m yakın)",closed:"kapanma olası",port:"Liman",now:"Şimdi",next:"Sıradaki değişim",days:"Önümüzdeki 10 gün (UTC)",x:"Açık deniz eşiği",cy:"Yılda kapalı gün",
   reopen:"açılır",close:"kapanır",none:"tahminde değişim yok",gen:"Tahmin zamanı",nyet:"İlk tahmin bir sonraki çalışmada üretilecek. Sonra tekrar bakın.",nreach:"Tahmin şu an okunamadı.",
   m1:"Yöntem: liman açığındaki dalga yüksekliği limanın eşiğine ulaşınca kapanma olası sayılır; eşikler yayımlanmış yıllık kapanma günlerine (Camport 2021) Copernicus 2016-2021 yeniden analiziyle kalibre edildi. Dalga yönü, periyodu ve rüzgâr henüz kullanılmıyor.",
-  m2:"Henüz gün gün doğrulanmadı. Yalnızca karar desteğidir: resmî durum liman başkanlığının kararıdır.",official:"Resmî liman durumu:"},
+  m2:"Henüz gün gün doğrulanmadı. Yalnızca karar desteğidir: resmî durum liman başkanlığının kararıdır.",official:"Resmî liman durumu:",
+  was:"önce",yh:"San Antonio: yıl yıl gerçek kapanma saatleri",
+  yi:"Puerto San Antonio kapanma saatlerini her yıl yayımlıyor ve 2021'den sonra işletme sınırı yükseldi (Aralık 2021: 300 m ve üzeri gemiler için 1,8 m'den 2,0 m'ye). Bu yüzden eşik, hep aynı dalga yeniden analiziyle, yıl yıl yeniden kalibre ediliyor.",
+  yy:"Yıl",yrep:"Bildirilen kapanma saati",yd:"= gün",yx:"Uyan eşik (m)",yw:"{b} eşiğinin vereceği gün",yo:"İşletme etkisi (gün)",
+  ysum:"Eşik {xb} m ({b}) → {xr} m ({r}). Yılda kapalı gün {rb} → {rr} ({ch}): {wp} daha sakin ya da daha sert denizden, {op} işletmeden (kurallar, mendirek, prosedürler).",
+  yuse:"10 günlük tahmin ve olasılıklı kararlar San Antonio için artık {xf} m kullanıyor (önce {xp} m).",ynot:"Henüz tahminde kullanılmıyor:",
+  yev:"Ne değişti",ynote:"Kapanma saatleri tüm nedenleri içerir (dalga, rüzgâr, görüş). Yıllık toplamlara kalibrasyon; gün gün doğrulama değil.",ysrc:"Kaynak"},
  es:{title:"Chile: riesgo de cierre de puertos",exp:"experimental",back:"Volver a la plataforma",bul:"Boletín de salidas",loading:"Cargando…",
   intro:"Los puertos de Chile se cierran cuando las marejadas hacen inseguro el atraque. Para cada puerto: la altura significativa de ola frente al puerto en el pronóstico de 10 días de Copernicus Marine, comparada con el umbral propio del puerto. Un único umbral mar afuera de unos 2,3 m reprodujo el orden de los días de cierre anuales de 10 puertos expuestos (correlación de rangos 0,93, sin ajustar con el propio puerto); Valparaíso, protegido por su molo, tiene uno propio.",
   open:"abierto",watch:"vigilar (a 0,3 m)",closed:"cierre probable",port:"Puerto",now:"Ahora",next:"Próximo cambio",days:"Próximos 10 días (UTC)",x:"Umbral mar afuera",cy:"Días de cierre/año",
   reopen:"reabre",close:"cierra",none:"sin cambio en el pronóstico",gen:"Pronóstico de",nyet:"El primer pronóstico se genera en la próxima ejecución. Vuelva más tarde.",nreach:"No se pudo leer el pronóstico ahora.",
   m1:"Método: cierre probable cuando la altura de ola frente al puerto alcanza su umbral, calibrado con los días de cierre anuales publicados (Camport 2021) y el reanálisis Copernicus 2016-2021. Aún no se usan la dirección, el período ni el viento.",
-  m2:"Aún no validado día a día. Solo apoyo a la decisión: el estado oficial lo decide la Capitanía de Puerto.",official:"Estado oficial de los puertos:"}};
+  m2:"Aún no validado día a día. Solo apoyo a la decisión: el estado oficial lo decide la Capitanía de Puerto.",official:"Estado oficial de los puertos:",
+  was:"antes",yh:"San Antonio: horas reales de cierre, año por año",
+  yi:"Puerto San Antonio publica cada año sus horas de cierre, y su límite operacional subió después de 2021 (diciembre de 2021: de 1,8 a 2,0 m para naves de 300 m o más). Por eso el umbral se recalibra año por año con un mismo reanálisis de oleaje.",
+  yy:"Año",yrep:"Horas de cierre informadas",yd:"= días",yx:"Umbral que ajusta (m)",yw:"Días con el umbral {b}",yo:"Efecto operacional (días)",
+  ysum:"Umbral {xb} m ({b}) → {xr} m ({r}). Días de cierre por año {rb} → {rr} ({ch}): {wp} por mar más calmo o más bravo, {op} por la operación (reglas, molo, procedimientos).",
+  yuse:"El pronóstico de 10 días y las decisiones probabilísticas usan ahora {xf} m para San Antonio (antes {xp} m).",ynot:"Aún no se usa en el pronóstico:",
+  yev:"Qué cambió",ynote:"Las horas de cierre incluyen todas las causas (oleaje, viento, visibilidad). Calibración con totales anuales, no validación día a día.",ysrc:"Fuente"}};
 let L=(new URLSearchParams(location.search).get("lang"))||(((navigator.language||"").toLowerCase().slice(0,2)) in {tr:1,es:1}?(navigator.language||"").toLowerCase().slice(0,2):"en");
 if(!T[L])L="en";
 let DATA=null;
@@ -909,16 +936,43 @@ function body(){
     h+=`<tr><td class="route">${esc(p.port)}${p.sheltered?`<small>${L==="tr"?"korunaklı":L==="es"?"protegido":"sheltered"}</small>`:""}</td>
       <td><span class="badge b-${p.status_now}">${label(p.status_now)}</span><div class="t">Hs ${num(p.hs_now,2)} m</div></td>
       <td>${nc}</td><td><div class="strip">${strip}</div></td>
-      <td class="num hide-s">${num(p.x_m,2)} m</td><td class="num hide-s">${num(p.camport_days_per_year)}</td></tr>`;
+      <td class="num hide-s">${num(p.x_m,2)} m${p.x_previous_m!=null?`<small>${t("was")} ${num(p.x_previous_m,2)} m</small>`:""}</td><td class="num hide-s">${num(p.camport_days_per_year)}</td></tr>`;
   });
   return h+`</tbody></table></div>`;
+}
+const sg=(x,d)=>x==null?"–":(x>0?"+":x<0?"−":"")+num(Math.abs(x),d);
+const fill=(s,o)=>s.replace(/\{(\w+)\}/g,(m,k)=>o[k]!=null?o[k]:m);
+function yearly(){
+  const y=DATA&&DATA.outlook&&DATA.outlook.yearly;if(!y||!y.ports||!y.ports.length)return"";
+  let h="";
+  y.ports.forEach(p=>{
+    const b=(p.base_years||[]).join("–"),r=(p.recent_years||[]).join("–");
+    h+=`<h2>${t("yh")}</h2><p class="sub">${t("yi")}</p>`;
+    h+=`<div class="tw"><table><thead><tr><th>${t("yy")}</th><th class="num">${t("yrep")}</th><th class="num">${t("yd")}</th><th class="num">${t("yx")}</th><th class="num hide-s">${fill(t("yw"),{b})}</th><th class="num hide-s">${t("yo")}</th></tr></thead><tbody>`;
+    (p.years||[]).forEach(q=>{
+      if(q.error){h+=`<tr><td>${q.year}</td><td colspan="5" class="t">${esc(q.error)}</td></tr>`;return;}
+      const hr=q.reported_hours_range||[];const hs=hr.length===2&&hr[0]!==hr[1]?`${num(hr[0],0)}–${num(hr[1],0)}`:num(q.reported_hours,0);
+      const oe=q.ops_effect_days;
+      h+=`<tr><td style="white-space:nowrap">${q.year}${q.source_url?` <a class="t" href="${esc(q.source_url)}" target="_blank" rel="noopener">↗</a>`:""}</td><td class="num">${hs}</td><td class="num">${num(q.reported_days,1)}</td><td class="num">${num(q.x_day_m,2)}</td><td class="num hide-s">${q.days_at_base_x==null?"–":num(q.days_at_base_x,0)}</td><td class="num hide-s ${oe<0?"neg":oe>0?"pos":""}">${sg(oe,1)}</td></tr>`;
+    });
+    h+=`</tbody></table></div>`;
+    const d=p.decomposition;
+    if(d&&p.x_recent_m!=null){
+      h+=`<div class="ysum">${fill(t("ysum"),{xb:`<b>${num(p.x_base_m,2)}</b>`,xr:`<b>${num(p.x_recent_m,2)}</b>`,b,r,rb:`<b>${num(d.reported_base,1)}</b>`,rr:`<b>${num(d.reported_recent,1)}</b>`,ch:sg(d.change,1),wp:`<b>${sg(d.waves_part,1)}</b>`,op:`<b>${sg(d.operations_part,1)}</b>`})}`;
+      h+=p.used?`<br>${fill(t("yuse"),{xf:`<b>${num(p.x_forecast_m,2)}</b>`,xp:num(p.x_previous_forecast_m,2)})}`:(p.why_not?`<br>${t("ynot")} ${esc(p.why_not)}`:"");
+      h+=`</div>`;
+    }
+    if((p.events||[]).length)h+=`<p class="sub" style="margin-top:14px"><b>${t("yev")}</b></p><ul class="ev">${p.events.map(e=>`<li>${esc(e.date)}: ${esc(typeof e.what==="object"?(e.what[L]||e.what.en):e.what)} <a href="${esc(e.source)}" target="_blank" rel="noopener">${t("ysrc")}</a></li>`).join("")}</ul>`;
+    h+=`<p class="yn">${t("ynote")}</p>`;
+  });
+  return h;
 }
 function render(){
   document.documentElement.lang=L;
   document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
   ["en","tr","es"].forEach(x=>document.getElementById("l_"+x).classList.toggle("on",L===x));
   document.getElementById("nav_bul").href="/bulletin?lang="+(L==="tr"?"tr":"en");
-  if(DATA)document.getElementById("out").innerHTML=body();
+  if(DATA){document.getElementById("out").innerHTML=body();document.getElementById("yr").innerHTML=yearly();}
 }
 function setLang(l){L=l;render();}
 async function load(){try{const r=await fetch("/api/chile");DATA=await r.json();}catch(e){DATA={outlook:null,error:"x"};}render();}

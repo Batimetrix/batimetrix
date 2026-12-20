@@ -1,5 +1,6 @@
 # Chile: 10-day port-closure risk from the Copernicus Marine global wave forecast
-# (chile_forecast.py). Saves latest.json and every outlook as issued on the "chile-data"
+# (chile_forecast.py). San Antonio's threshold is refitted on its published yearly closure
+# hours (chile_yearly.py, cached for 30 days in yearly/). Saves latest.json and every outlook as issued on the "chile-data"
 # branch, which the site's /chile page reads. Needs the secrets COPERNICUS_USERNAME and
 # COPERNICUS_PASSWORD (already set).
 name: Chile port-closure risk
@@ -20,7 +21,7 @@ concurrency:
 jobs:
   outlook:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -43,6 +44,13 @@ jobs:
             git rm -rfq . || true
           fi
 
+      - name: Refit thresholds on published yearly closure hours (monthly)
+        continue-on-error: true
+        env:
+          COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUS_USERNAME }}
+          COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUS_PASSWORD }}
+        run: python chile_yearly.py --out chilebranch
+
       - name: Make the outlook
         env:
           COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUS_USERNAME }}
@@ -55,6 +63,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add latest.json thresholds.json README.md forecasts
+          git add yearly 2>/dev/null || true
           git commit -q -m "Chile port-closure outlook" || exit 0
           for i in 1 2 3; do
             git push -q origin chile-data && exit 0
