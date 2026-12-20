@@ -1780,6 +1780,7 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
     <a id="chl_link" href="/chile" title="Chile port risk" style="background:#FFFFFF;color:#1D1D1F;border:1px solid #D2D2D7;border-radius:10px;padding:7px 12px;font-size:12px;font-weight:500;text-decoration:none;white-space:nowrap">&#127754; <span id="chl_link_txt">Chile port risk</span></a>
     <a id="lat_link" href="/latam" title="Latin America" style="background:#FFFFFF;color:#1D1D1F;border:1px solid #D2D2D7;border-radius:10px;padding:7px 12px;font-size:12px;font-weight:500;text-decoration:none;white-space:nowrap">&#127758; <span id="lat_link_txt">Latin America</span></a>
     <a id="oce_link" href="/oceania" title="Oceania" style="background:#FFFFFF;color:#1D1D1F;border:1px solid #D2D2D7;border-radius:10px;padding:7px 12px;font-size:12px;font-weight:500;text-decoration:none;white-space:nowrap">&#127759; <span id="oce_link_txt">Oceania</span></a>
+    <a id="dec_link" href="/decisions" title="Decisions under uncertainty" style="background:#1D1D1F;color:#FFFFFF;border:1px solid #1D1D1F;border-radius:10px;padding:7px 12px;font-size:12px;font-weight:500;text-decoration:none;white-space:nowrap">&#127919; <span id="dec_link_txt">Decisions</span></a>
     <div class="v-badge">V3 PRO</div>
   </div>
 </header>
@@ -1814,12 +1815,16 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
          es:"Am\u00e9rica Latina",fr:"Am\u00e9rique latine"};
   var OC={en:"Oceania",tr:"Okyanusya",el:"\u03a9\u03ba\u03b5\u03b1\u03bd\u03af\u03b1",zh:"\u5927\u6d0b\u6d32",
          ru:"\u041e\u043a\u0435\u0430\u043d\u0438\u044f",es:"Ocean\u00eda",fr:"Oc\u00e9anie"};
+  var DC={en:"Decisions",tr:"Kararlar",el:"\u0391\u03c0\u03bf\u03c6\u03ac\u03c3\u03b5\u03b9\u03c2",zh:"\u51b3\u7b56",
+         ru:"\u0420\u0435\u0448\u0435\u043d\u0438\u044f",es:"Decisiones",fr:"D\u00e9cisions"};
   function upd(l){ one("bul_link",N,"/bulletin",l); one("arr_link",A,"/arrivals",l); one("chl_link",C,"/chile",l);
     one("lat_link",LA,"/latam",l);
     one("oce_link",OC,"/oceania",l);
+    one("dec_link",DC,"/decisions",l);
     var c=document.getElementById("chl_link"); if(c) c.href="/chile?lang="+(l==="tr"||l==="es"?l:"en");
     var la=document.getElementById("lat_link"); if(la) la.href="/latam?lang="+(l==="tr"||l==="es"?l:"en");
-    var oc=document.getElementById("oce_link"); if(oc) oc.href="/oceania?lang="+(l==="tr"?"tr":"en"); }
+    var oc=document.getElementById("oce_link"); if(oc) oc.href="/oceania?lang="+(l==="tr"?"tr":"en");
+    var dc=document.getElementById("dec_link"); if(dc) dc.href="/decisions?lang="+(l==="tr"||l==="es"?l:"en"); }
   window.addEventListener("load",function(){
     var sel=document.getElementById("lang_sel");
     upd(sel?sel.value:"en");

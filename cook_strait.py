@@ -125,7 +125,7 @@ def main():
     if not fc:
         raise SystemExit("no forecast")
     o = port_outlook("Cook Strait", fc, cal["x_m"], now)
-    o.pop("steps", None)
+    # steps (3-hourly wave heights) stay: ensemble_decisions.py scales the ECMWF ensemble to them
     # days in New Zealand dates for the page
     nzdays = {}
     for tt, h in zip(fc["t"], fc["VHM0"]):

@@ -1,0 +1,81 @@
+# Probabilistic decisions: ECMWF wave ensemble (50 members, open data) scaled to the Chile and
+# Cook Strait forecasts, cost/loss decisions and their verification (ensemble_decisions.py).
+# Saves latest.json, archive/, truth.json and verification.json on the "decisions-data" branch,
+# which the site's /decisions page and /api/time-events read. Runs after the Chile (10:37/22:37)
+# and Oceania (09:13/21:13) forecasts.
+name: Ensemble decisions
+
+on:
+  schedule:
+    - cron: "7 11,23 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write      # heartbeat.py starts runs that GitHub's scheduler skipped
+
+concurrency:
+  group: decisions-data
+  cancel-in-progress: false
+
+jobs:
+  decisions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install "ecmwf-opendata>=0.3" eccodes "copernicusmarine>=2.5,<3" numpy pandas
+
+      - name: Open the decisions-data branch
+        run: |
+          if git ls-remote --exit-code --heads origin decisions-data >/dev/null 2>&1; then
+            git fetch --depth=1 origin decisions-data:decisions-data
+            git worktree add decisionsbranch decisions-data
+          else
+            git worktree add --detach decisionsbranch
+            cd decisionsbranch
+            git checkout -q --orphan decisions-data
+            git rm -rfq . || true
+          fi
+
+      - name: Ensemble probabilities, decisions, verification
+        env:
+          COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUS_USERNAME }}
+          COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUS_PASSWORD }}
+        run: python ensemble_decisions.py --out decisionsbranch
+
+      - name: Save it on the decisions-data branch
+        run: |
+          cd decisionsbranch
+          cat > README.md <<'MD'
+          # decisions-data
+          Written by .github/workflows/ensemble_decisions.yml (ensemble_decisions.py). Contains modified
+          ECMWF open data (CC BY 4.0) and E.U. Copernicus Marine Service Information. archive/ keeps each
+          run's probabilities as issued (point in time); verification.json scores them once the days are over.
+          Time-event schema (DCSA ERP pattern): time_events.py on main.
+          MD
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md latest.json verification.json archive
+          [ -f truth.json ] && git add truth.json
+          git commit -q -m "Ensemble decisions" || exit 0
+          for i in 1 2 3; do
+            git push -q origin decisions-data && exit 0
+            git pull -q --rebase origin decisions-data || true
+            sleep 5
+          done
+          exit 1
+
+      - name: Start missed scheduled runs (heartbeat)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+        run: python3 heartbeat.py

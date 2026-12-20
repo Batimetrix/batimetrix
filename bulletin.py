@@ -47,6 +47,8 @@ CHILE_CACHE_S = 1800
 LATAM_BASE = os.environ.get(
     "LATAM_BASE", "https://raw.githubusercontent.com/Batimetrix/batimetrix/latam-data")
 LATAM_CACHE_S = 1800
+DECISIONS_BASE = os.environ.get(
+    "DECISIONS_BASE", "https://raw.githubusercontent.com/Batimetrix/batimetrix/decisions-data")
 OCEANIA_BASE = os.environ.get(
     "OCEANIA_BASE", "https://raw.githubusercontent.com/Batimetrix/batimetrix/oceania-data")
 BALTIC_CACHE_S = 900          # re-read the Baltic feed at most every 15 min
@@ -85,7 +87,10 @@ _cache = {"black": (None, None), "baltic": {"t": 0.0, "data": None, "err": None}
           "latam_parana": {"t": 0.0, "data": None, "err": None},
           "oce_tides": {"t": 0.0, "data": None, "err": None},
           "oce_cook": {"t": 0.0, "data": None, "err": None},
-          "oce_coal": {"t": 0.0, "data": None, "err": None}}
+          "oce_coal": {"t": 0.0, "data": None, "err": None},
+          "dec_latest": {"t": 0.0, "data": None, "err": None},
+          "dec_verif": {"t": 0.0, "data": None, "err": None},
+          "dec_truth": {"t": 0.0, "data": None, "err": None}}
 
 
 def _ts(iso):
@@ -346,8 +351,25 @@ def oceania_data(now_wall=None):
     return out
 
 
+def decisions_data(now_wall=None, with_truth=False):
+    """Ensemble probabilities and their verification from the decisions-data branch."""
+    now_wall = time.time() if now_wall is None else now_wall
+    out = {"latest": None, "verification": None, "errors": {}}
+    names = [("latest", "dec_latest", "latest.json"), ("verification", "dec_verif", "verification.json")]
+    if with_truth:
+        names.append(("truth", "dec_truth", "truth.json"))
+    for k, ck, fn in names:
+        data, err = _fetch_json(ck, f"{DECISIONS_BASE}/{fn}", LATAM_CACHE_S, now_wall,
+                                lambda d: isinstance(d, dict))
+        if data:
+            out[k] = {kk: vv for kk, vv in data.items() if kk != "log"} if k == "latest" else data
+        if err:
+            out["errors"][k] = err
+    return out
+
+
 def register(app, limiter, routes_meta):
-    from flask import Response, jsonify
+    from flask import Response, jsonify, request
 
     def api_bulletin():
         resp = jsonify(bulletin(routes_meta))
@@ -389,6 +411,53 @@ def register(app, limiter, routes_meta):
     def page_oceania():
         return Response(OCEANIA_PAGE, mimetype="text/html")
 
+    def api_decisions():
+        resp = jsonify(decisions_data())
+        resp.headers["Cache-Control"] = "public, max-age=600"
+        return resp
+
+    def page_decisions():
+        return Response(DECISIONS_PAGE, mimetype="text/html")
+
+    def api_time_events():
+        import time_events as te
+        loc = (request.args.get("loc") or "").strip()
+        try:
+            cl = min(0.99, max(0.01, float(request.args.get("cl", "0.3"))))
+        except ValueError:
+            cl = 0.3
+        rule = (request.args.get("rule") or "").strip()
+        eta = None
+        if request.args.get("eta"):
+            try:
+                from datetime import datetime as _dt, timezone as _tz
+                eta = _dt.fromisoformat(request.args["eta"].strip().replace("Z", "+00:00"))
+                eta = eta if eta.tzinfo else eta.replace(tzinfo=_tz.utc)
+            except ValueError:
+                eta = None
+        try:
+            draft = float(request.args.get("draft", "16"))
+        except ValueError:
+            draft = 16.0
+        dd = decisions_data(with_truth=True)
+        dec = dd.get("latest") or {}
+        locs = sorted((dec.get("locations") or {}).keys())
+        tides = oceania_data().get("tides") or {}
+        rules = [r["id"] for r in tides.get("rules", [])]
+        body = {"schema": te.SCHEMA, "doc": "https://github.com/Batimetrix/batimetrix/blob/main/time_events.py",
+                "classifiers": {"EST": "estimated by our models", "REQ": "requested for your cost/loss ratio",
+                                "ACT": "shown by the later analysis", "PLN": "your own plan (not set here)"},
+                "locations": locs, "tide_rules": rules, "events": []}
+        if loc and loc in locs:
+            body["events"] = te.from_decisions(dec, loc, cl, dd.get("truth"), eta=eta)
+            body["query"] = {"loc": loc, "cl": cl, "eta": request.args.get("eta")}
+        elif rule and rule in rules:
+            body["events"] = te.from_tides(tides, rule, draft)
+            body["query"] = {"rule": rule, "draft": draft}
+        resp = jsonify(body)
+        resp.headers["Cache-Control"] = "public, max-age=600"
+        return resp
+
     app.add_url_rule("/api/bulletin", "api_bulletin", limiter.limit("30 per minute")(api_bulletin))
     app.add_url_rule("/bulletin", "page_bulletin", limiter.limit("60 per minute")(page_bulletin))
     app.add_url_rule("/api/arrivals", "api_arrivals", limiter.limit("30 per minute")(api_arrivals))
@@ -399,6 +468,9 @@ def register(app, limiter, routes_meta):
     app.add_url_rule("/latam", "page_latam", limiter.limit("60 per minute")(page_latam))
     app.add_url_rule("/api/oceania", "api_oceania", limiter.limit("30 per minute")(api_oceania))
     app.add_url_rule("/oceania", "page_oceania", limiter.limit("60 per minute")(page_oceania))
+    app.add_url_rule("/api/decisions", "api_decisions", limiter.limit("30 per minute")(api_decisions))
+    app.add_url_rule("/decisions", "page_decisions", limiter.limit("60 per minute")(page_decisions))
+    app.add_url_rule("/api/time-events", "api_time_events", limiter.limit("30 per minute")(api_time_events))
 
 
 PAGE = r"""<!DOCTYPE html>
@@ -1257,3 +1329,154 @@ render();load();setInterval(load,30*60*1000);
 </body>
 </html>
 """.replace("<!--STYLE-->", _STYLE).replace("<!--LCSS-->", _LCSS).replace("<!--HELPERS-->", _HELPERS)
+
+DECISIONS_PAGE = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Decisions under uncertainty | BATIMETRIX</title>
+<!--STYLE-->
+<!--LCSS-->
+<style>.sel{font:inherit;color:var(--ink);background:#FFFFFF;border:1px solid #D2D2D7;border-radius:8px;padding:5px 8px;width:auto;min-width:230px}
+.dstrip{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;margin-top:12px}
+.dbox{border-radius:12px;padding:8px;text-align:center;font-variant-numeric:tabular-nums}
+.dbox .p{font-size:20px;font-weight:700}.dbox .d{font-size:11px;color:var(--mute)}.dbox .a{font-size:11px;font-weight:600;margin-top:2px}
+.go{background:#E8F8EE;color:#14532D}.act{background:#FDE2E1;color:#8E1B1B}
+.code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;background:var(--panel);border-radius:12px;padding:12px;white-space:pre-wrap;word-break:break-all;margin-top:8px;max-height:320px;overflow:auto}
+.leg{display:flex;gap:16px;font-size:12px;color:var(--mute);margin-top:6px;flex-wrap:wrap}.leg i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px}</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <a class="logo" href="/">BATIMETRIX</a>
+  <div class="hdr-r">
+    <button class="btn" id="l_en" onclick="setLang('en')">EN</button>
+    <button class="btn" id="l_tr" onclick="setLang('tr')">TR</button>
+    <button class="btn" id="l_es" onclick="setLang('es')">ES</button>
+    <a class="btn" id="nav_chl" href="/chile" data-t="chile">Chile port risk</a>
+    <a class="btn" id="nav_oce" href="/oceania" data-t="oce">Oceania</a>
+    <a class="btn" href="/" data-t="back">Back to the platform</a>
+  </div>
+</header>
+<h1><span data-t="title">Decisions under uncertainty</span><span class="exp" data-t="exp">experimental</span></h1>
+<p class="sub" data-t="intro"></p>
+<div class="econ">
+  <label><span data-t="loc">Place</span> <select id="in_loc" class="sel"></select></label>
+  <label><span data-t="c">Cost of acting C (US$)</span> <input id="in_c" type="number" min="0" step="1000"></label>
+  <label><span data-t="l">Loss if caught L (US$)</span> <input id="in_l" type="number" min="1" step="1000"></label>
+  <span class="t" id="clr" style="align-self:center"></span>
+</div>
+<div id="out"><p class="sub" style="margin-top:20px" data-t="loading">Loading…</p></div>
+<div class="foot" id="foot"></div>
+</div>
+<script>
+const T={
+ en:{title:"Decisions under uncertainty",exp:"experimental",back:"Back to the platform",chile:"Chile port risk",oce:"Oceania",loading:"Loading…",
+  intro:"A single forecast says open or closed. ECMWF runs its wave forecast 50 times; the share of runs that reach a place's threshold is a probability. Act (wait, delay, avoid) when that probability is at least your cost/loss ratio C/L: that is the best rule for anyone who knows C and L.",
+  loc:"Place",c:"Cost of acting C (US$)",l:"Loss if caught L (US$)",clr:"your threshold C/L = {r}",
+  nyet:"Not published yet: the first run of the ensemble workflow makes it.",nreach:"Could not be read right now.",
+  req:"earliest time we would request (REQ)",none:"none in the next 10 days",avoid:"days to avoid at your C/L",run:"ensemble run",k:"scale to Copernicus",
+  days:"Next 10 days: chance of {e}",port_closed:"a port closure",sailings_cancelled:"cancelled sailings",
+  go:"go",act:"act",single:"single forecast: yes",
+  tbl_d:"Day",tbl_p:"Chance",tbl_hs:"Max wave height, median / 90 %",tbl_s:"Single forecast",tbl_a:"Your decision",yes:"reaches X",no:"below X",
+  ver:"Does it pay? Relative economic value",ver_n:"{n} forecast days checked, {e} with the event, from {r} archived runs.",
+  ver_wait:"Still warming up: each day's forecast is checked once the day is over, against the Copernicus analysis. Values appear after the first days and become meaningful after a few weeks.",
+  ver_note:"0 = no better than always or never acting on climatology, 1 = a perfect forecast. Truth here is the analysis reaching X (a model world), not a reported closure.",
+  ens:"Acting on the 50-run probability",sgl:"Acting on the single forecast",you:"your C/L",
+  erp:"The same decision in the port-call time language (DCSA ERP)",erp_t:"EST: our estimate with its probability. REQ: the time we would request for your C/L. ACT: what the analysis later showed.",
+  sheltered:"Sheltered port: its threshold is less certain."},
+ tr:{title:"Belirsizlik altında karar",exp:"deneysel",back:"Platforma dön",chile:"Şili liman riski",oce:"Okyanusya",loading:"Yükleniyor…",
+  intro:"Tek bir tahmin açık ya da kapalı der. ECMWF dalga tahminini 50 kez çalıştırır; bir yerin eşiğine ulaşan çalıştırmaların payı bir olasılıktır. Bu olasılık maliyet/kayıp oranınıza (C/L) eşit ya da büyükse harekete geçin (bekleyin, erteleyin, kaçının): C'yi ve L'yi bilen herkes için en iyi kural budur.",
+  loc:"Yer",c:"Harekete geçme maliyeti C (US$)",l:"Yakalanırsa kayıp L (US$)",clr:"eşiğiniz C/L = {r}",
+  nyet:"Henüz yayımlanmadı: topluluk iş akışının ilk çalışması üretecek.",nreach:"Şu an okunamadı.",
+  req:"talep edeceğimiz en erken zaman (REQ)",none:"önümüzdeki 10 günde yok",avoid:"C/L'nize göre kaçınılacak gün",run:"topluluk çalışması",k:"Copernicus ölçeğine çarpan",
+  days:"Önümüzdeki 10 gün: {e} olasılığı",port_closed:"liman kapanması",sailings_cancelled:"sefer iptali",
+  go:"git",act:"bekle",single:"tek tahmin: evet",
+  tbl_d:"Gün",tbl_p:"Olasılık",tbl_hs:"En yüksek dalga, medyan / %90",tbl_s:"Tek tahmin",tbl_a:"Kararınız",yes:"X'e ulaşıyor",no:"X'in altında",
+  ver:"Kazandırıyor mu? Göreli ekonomik değer",ver_n:"{r} arşivlenmiş çalışmadan {n} tahmin günü kontrol edildi, {e} günde olay var.",
+  ver_wait:"Henüz ısınıyor: her günün tahmini, gün bitince Copernicus analiziyle kontrol edilir. Değerler ilk günlerden sonra görünür, birkaç hafta sonra anlam kazanır.",
+  ver_note:"0 = iklim ortalamasına göre hep ya da hiç harekete geçmekten iyi değil, 1 = kusursuz tahmin. Buradaki gerçek, analizin X'e ulaşmasıdır (model dünyası), bildirilmiş bir kapanma değil.",
+  ens:"50 çalıştırmalık olasılığa göre davranmak",sgl:"Tek tahmine göre davranmak",you:"sizin C/L",
+  erp:"Aynı karar liman çağrısı zaman dilinde (DCSA ERP)",erp_t:"EST: olasılığıyla birlikte bizim tahminimiz. REQ: C/L'niz için talep edeceğimiz zaman. ACT: analizin sonradan gösterdiği.",
+  sheltered:"Korunaklı liman: eşiği daha belirsiz."},
+ es:{title:"Decisiones bajo incertidumbre",exp:"experimental",back:"Volver a la plataforma",chile:"Riesgo puertos Chile",oce:"Oceanía",loading:"Cargando…",
+  intro:"Un solo pronóstico dice abierto o cerrado. ECMWF corre su pronóstico de oleaje 50 veces; la fracción de corridas que alcanza el umbral de un lugar es una probabilidad. Actúe (espere, posponga, evite) cuando esa probabilidad sea al menos su razón costo/pérdida C/L: es la mejor regla para quien conoce C y L.",
+  loc:"Lugar",c:"Costo de actuar C (US$)",l:"Pérdida si le toca L (US$)",clr:"su umbral C/L = {r}",
+  nyet:"Aún no publicado: lo genera la primera corrida del flujo de ensamble.",nreach:"No se pudo leer ahora.",
+  req:"hora más temprana que pediríamos (REQ)",none:"ninguna en los próximos 10 días",avoid:"días a evitar con su C/L",run:"corrida del ensamble",k:"escala a Copernicus",
+  days:"Próximos 10 días: probabilidad de {e}",port_closed:"cierre de puerto",sailings_cancelled:"zarpes cancelados",
+  go:"ir",act:"esperar",single:"pronóstico único: sí",
+  tbl_d:"Día",tbl_p:"Probabilidad",tbl_hs:"Ola máxima, mediana / 90 %",tbl_s:"Pronóstico único",tbl_a:"Su decisión",yes:"alcanza X",no:"bajo X",
+  ver:"¿Rinde? Valor económico relativo",ver_n:"{n} días de pronóstico verificados, {e} con el evento, de {r} corridas archivadas.",
+  ver_wait:"Aún calentando: el pronóstico de cada día se verifica al terminar el día, contra el análisis de Copernicus. Los valores aparecen tras los primeros días y cobran sentido en unas semanas.",
+  ver_note:"0 = no mejor que actuar siempre o nunca según la climatología, 1 = pronóstico perfecto. La verdad aquí es el análisis alcanzando X (un mundo modelo), no un cierre informado.",
+  ens:"Actuar según la probabilidad de 50 corridas",sgl:"Actuar según el pronóstico único",you:"su C/L",
+  erp:"La misma decisión en el lenguaje de tiempos de escala (DCSA ERP)",erp_t:"EST: nuestra estimación con su probabilidad. REQ: la hora que pediríamos para su C/L. ACT: lo que mostró después el análisis.",
+  sheltered:"Puerto abrigado: su umbral es menos seguro."}};
+let L=(new URLSearchParams(location.search).get("lang"))||(((navigator.language||"").toLowerCase().slice(0,2)) in {tr:1,es:1}?(navigator.language||"").toLowerCase().slice(0,2):"en");
+if(!T[L])L="en";
+let DATA=null;
+const ST={loc:(new URLSearchParams(location.search).get("loc"))||null,c:15000,l:45000};
+try{const s=JSON.parse(localStorage.getItem("decisions_settings")||"{}");if(s.c!=null)ST.c=s.c;if(s.l!=null)ST.l=s.l;if(!ST.loc&&s.loc)ST.loc=s.loc;}catch(e){}
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const t=k=>(T[L]&&T[L][k])||T.en[k]||k;
+const loc=()=>L==="en"?"en-US":L==="tr"?"tr-TR":"es-CL";
+const num=(x,d)=>x==null||isNaN(x)?"–":Number(x).toLocaleString(loc(),{maximumFractionDigits:d==null?0:d});
+const fill=(s,o)=>s.replace(/\{(\w+)\}/g,(m,k)=>o[k]!=null?o[k]:m);
+function card(v,k,c){return `<div class="card ${c||""}"><div class="v">${v}</div><div class="k">${k}</div></div>`;}
+function cl(){return Math.min(0.99,Math.max(0.01,ST.c/Math.max(1,ST.l)));}
+function fmtT(iso){if(!iso)return"–";return iso.slice(5,10).replace("-",".")+" "+iso.slice(11,16)+" UTC";}
+function reqTime(Lc,p){const now=Date.now();for(const s of Lc.slots){const t0=new Date(s.t).getTime();if(t0+6*3600e3<=now)continue;if(s.p<p)return new Date(Math.max(t0,now)).toISOString().slice(0,16)+"Z";}return null;}
+function revChart(g,grid,p){
+  const W=640,H=220,pad=34,y0=-0.5,y1=1;const X=i=>pad+(W-2*pad)*(grid[i]-0.05)/0.9,Y=v=>H-pad-(H-2*pad)*(Math.max(y0,Math.min(y1,v))-y0)/(y1-y0);
+  const line=(arr,col)=>{let d="";arr.forEach((v,i)=>{if(v==null)return;d+=(d?"L":"M")+X(i).toFixed(1)+" "+Y(v).toFixed(1);});return `<path d="${d}" fill="none" stroke="${col}" stroke-width="2"/>`;};
+  let ax=`<line x1="${pad}" y1="${Y(0)}" x2="${W-pad}" y2="${Y(0)}" stroke="#D2D2D7"/><line x1="${pad}" y1="${Y(1)}" x2="${W-pad}" y2="${Y(1)}" stroke="#EFEFEF"/>`;
+  ax+=`<text x="4" y="${Y(1)+4}" font-size="11" fill="#6E6E73">1</text><text x="4" y="${Y(0)+4}" font-size="11" fill="#6E6E73">0</text>`;
+  [0.1,0.3,0.5,0.7,0.9].forEach(v=>{const x=pad+(W-2*pad)*(v-0.05)/0.9;ax+=`<text x="${x}" y="${H-10}" font-size="11" fill="#6E6E73" text-anchor="middle">${v}</text>`;});
+  const xp=pad+(W-2*pad)*(Math.min(0.95,Math.max(0.05,p))-0.05)/0.9;
+  ax+=`<line x1="${xp}" y1="${pad-10}" x2="${xp}" y2="${H-pad}" stroke="#9A5B00" stroke-dasharray="4 4"/><text x="${xp+4}" y="${pad-2}" font-size="11" fill="#9A5B00">${t("you")}</text>`;
+  return `<div class="tw" style="padding:8px"><svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">${ax}${line(g.rev_single,"#C7C7CC")}${line(g.rev_ensemble,"#1F5FA8")}</svg></div>
+   <div class="leg"><span><i style="background:#1F5FA8"></i>${t("ens")}</span><span><i style="background:#C7C7CC"></i>${t("sgl")}</span><span>x: C/L · y: REV</span></div>`;
+}
+function render(){
+  document.documentElement.lang=L;
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
+  ["en","tr","es"].forEach(x=>document.getElementById("l_"+x).classList.toggle("on",L===x));
+  document.getElementById("nav_chl").href="/chile?lang="+L;document.getElementById("nav_oce").href="/oceania?lang="+(L==="tr"?"tr":"en");
+  document.getElementById("in_c").value=ST.c;document.getElementById("in_l").value=ST.l;
+  const p=cl();document.getElementById("clr").textContent=fill(t("clr"),{r:num(p,2)});
+  const D=DATA&&DATA.latest;const out=document.getElementById("out");
+  if(!D||!D.locations){if(DATA)out.innerHTML=`<div class="warnbar" style="margin-top:20px">${DATA.errors&&DATA.errors.latest&&DATA.errors.latest!=="not_published_yet"?t("nreach"):t("nyet")}</div>`;return;}
+  const ids=Object.keys(D.locations);if(!ST.loc||!D.locations[ST.loc])ST.loc=ids[0];
+  const sel=document.getElementById("in_loc");sel.innerHTML=ids.map(i=>`<option value="${esc(i)}">${esc(D.locations[i].region)} · ${esc(D.locations[i].name)}</option>`).join("");sel.value=ST.loc;
+  const Lc=D.locations[ST.loc];const rq=reqTime(Lc,p);const avoid=Lc.days.filter(d=>d.lead>=0&&d.p>=p);
+  let h=`<div class="cards">`+card(rq?fmtT(rq):t("none"),t("req"),rq?"g":"a")+card(String(avoid.length),t("avoid"),avoid.length?"a":"g")+
+    card(esc((D.ens_run||"").replace("T"," ").replace(":00Z","z")),t("run"))+card(num(Lc.scale_k,2)+" · X "+num(Lc.x_m,2)+" m",t("k"))+`</div>`;
+  if(Lc.sheltered)h+=`<p class="note" style="margin-top:8px">${t("sheltered")}</p>`;
+  h+=`<h2>${fill(t("days"),{e:t(Lc.event)})}</h2><div class="dstrip">`+Lc.days.filter(d=>d.lead>=0).slice(0,11).map(d=>{const a=d.p>=p;return `<div class="dbox ${a?"act":"go"}"><div class="d">${esc(d.date.slice(5).replace("-","."))}</div><div class="p">${num(d.p*100)}%</div><div class="a">${a?t("act"):t("go")}${d.det?" ★":""}</div></div>`;}).join("")+`</div>`;
+  h+=`<p class="sub t" style="margin-top:6px">★ ${t("single")}</p>`;
+  h+=`<div class="tw"><table><thead><tr><th>${t("tbl_d")}</th><th>${t("tbl_p")}</th><th class="hide-s">${t("tbl_hs")}</th><th>${t("tbl_s")}</th><th>${t("tbl_a")}</th></tr></thead><tbody>`;
+  Lc.days.filter(d=>d.lead>=0).forEach(d=>{h+=`<tr><td class="route">${esc(d.date)}</td><td class="num">${num(d.p*100)}%</td><td class="num hide-s">${num(d.hs_max_p50,1)} / ${num(d.hs_max_p90,1)} m</td><td class="num">${d.det==null?"–":d.det?t("yes"):t("no")}</td><td class="num">${d.p>=p?t("act"):t("go")}</td></tr>`;});
+  h+=`</tbody></table></div>`;
+  const V=DATA.verification;h+=`<h2>${t("ver")}</h2>`;
+  if(!V||!V.cases){h+=`<p class="sub" style="white-space:normal">${t("ver_wait")}</p>`;}
+  else{h+=`<p class="sub t" style="white-space:normal">${fill(t("ver_n"),{n:V.cases,e:V.events,r:V.archive_runs})}</p>`;const g=V.groups&&(V.groups.all||Object.values(V.groups)[0]);if(g)h+=revChart(g,V.cl_grid,p);h+=`<p class="sub t" style="white-space:normal">${t("ver_note")}</p>`;}
+  const q=`/api/time-events?loc=${encodeURIComponent(ST.loc)}&cl=${p.toFixed(2)}`;
+  h+=`<h2>${t("erp")}</h2><p class="sub t" style="white-space:normal">${t("erp_t")}</p><p class="t"><a href="${q}" target="_blank" rel="noopener">${esc(q)}</a></p><div class="code" id="erp_s">…</div>`;
+  out.innerHTML=h;
+  fetch(q).then(r=>r.json()).then(j=>{const ev=(j.events||[]);const req=ev.find(e=>e.eventClassifierCode==="REQ");const est=ev.find(e=>e.eventClassifierCode==="EST");
+    document.getElementById("erp_s").textContent=JSON.stringify([req,est].filter(Boolean),null,1);}).catch(()=>{document.getElementById("erp_s").textContent="–";});
+  document.getElementById("foot").innerHTML=`<p>${esc(D.attribution||"")}. Method: ${esc(D.method&&D.method.probability)}; ${esc(D.method&&D.method.scale)}. Cost-loss model: Thompson (1952), Murphy (1977); relative economic value: Richardson (2000). Time language: DCSA Port Call Standard 2.0 and IMO FAL.5/Circ.52 (ERP pattern).</p>`;
+}
+function save(){try{localStorage.setItem("decisions_settings",JSON.stringify(ST));}catch(e){}}
+function setLang(l){L=l;render();}
+document.getElementById("in_loc").addEventListener("change",e=>{ST.loc=e.target.value;save();render();});
+document.getElementById("in_c").addEventListener("change",e=>{const v=parseFloat(e.target.value);if(v>=0){ST.c=v;save();render();}});
+document.getElementById("in_l").addEventListener("change",e=>{const v=parseFloat(e.target.value);if(v>0){ST.l=v;save();render();}});
+async function load(){try{const r=await fetch("/api/decisions");DATA=await r.json();}catch(e){DATA={errors:{latest:"x"}};}render();}
+render();load();setInterval(load,30*60*1000);
+</script>
+</body>
+</html>
+""".replace("<!--STYLE-->", _STYLE).replace("<!--LCSS-->", _LCSS)
