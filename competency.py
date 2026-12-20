@@ -1,0 +1,606 @@
+"""
+Tirion competency questions: the ontology checked, every day, against the questions it exists
+to answer, on the live site.
+
+Ontology engineering (Gruninger and Fox 1995, "Methodology for the design and evaluation of
+ontologies") defines an ontology's scope as the set of questions it must be able to answer,
+and validates it by answering them. Tirion's top question is "when, and at what cost?". This
+file writes it down as concrete questions for the two seas in focus (Black Sea, Baltic Sea)
+plus axioms every answer must obey, asks each one of the public API, and checks the answer.
+
+Status of a question:
+  pass   answered, and every check holds
+  weak   answered, but the evidence behind it is thin (stated in the answer)
+  fail   answered wrongly, inconsistently, or with fields missing
+  gap    the ontology has no object for it yet (planned); turns into a real test once built
+  error  the site could not be reached
+
+Axioms are rules any correct answer must obey, whatever the weather:
+  a bigger slack never gives a costlier departure; a request never comes before the ETA;
+  a higher cost/loss ratio never gives a later request; public outputs carry no ship identity;
+  every event is written in the DCSA time language (EST / REQ / PLN / ACT).
+
+Usage:
+    python competency.py --base https://batimetrix.onrender.com --out ontologybranch
+Writes <out>/competency/latest.json, history.jsonl and README.md.
+"""
+import argparse
+import json
+import os
+import time
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+SCHEMA = "tirion.time-event/1"
+CLASSIFIERS = {"EST", "REQ", "PLN", "ACT"}
+IDENTITY_KEYS = {"imo", "mmsi", "ship_name", "vessel_name", "callsign", "call_sign", "shipname"}
+WINDOW_H = 24
+MEANINGFUL = 1.0
+FAR_GAIN = 3.0
+ICE_LIMIT = 0.15
+FRESH_H, STALE_H = 30, 48
+ETS_CO2 = 3.151
+BS_ROUTE = "istanbul_trabzon"
+
+
+def now_utc():
+    return datetime.now(timezone.utc)
+
+
+def p(s):
+    return datetime.fromisoformat(str(s).replace("Z", "+00:00")) if s else None
+
+
+def iso(dt):
+    return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class Site:
+    """GET JSON from the live site, cached per URL, patient with a sleeping free-tier server."""
+
+    def __init__(self, base, log):
+        self.base, self.log, self.cache, self.first = base.rstrip("/"), log, {}, True
+
+    def get(self, path, **params):
+        q = urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})
+        url = f"{self.base}{path}" + (f"?{q}" if q else "")
+        if url in self.cache:
+            return self.cache[url]
+        last = None
+        for attempt in range(4):
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "tirion-competency"})
+                with urllib.request.urlopen(req, timeout=100 if self.first else 45) as r:
+                    data = json.loads(r.read().decode("utf-8"))
+                self.first = False
+                self.cache[url] = data
+                time.sleep(0.5)
+                return data
+            except Exception as e:  # noqa
+                last = e
+                self.log(f"  {path}: {type(e).__name__} {e} (try {attempt + 1})")
+                time.sleep(15 if getattr(e, "code", None) == 429 else 8)
+        raise RuntimeError(f"{path}: {type(last).__name__}")
+
+    def url(self, path, **params):
+        q = urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})
+        return path + (f"?{q}" if q else "")
+
+
+def check(name, ok, detail=""):
+    return {"name": name, "ok": bool(ok), "detail": detail}
+
+
+def status_of(checks, weak=False):
+    if not checks:
+        return "fail"
+    if not all(c["ok"] for c in checks):
+        return "fail"
+    return "weak" if weak else "pass"
+
+
+# ---------- shared pieces ----------
+def sea(bul, name):
+    return next((s for s in bul.get("seas", []) if s.get("sea") == name), None)
+
+
+def route_checks(r):
+    out = []
+    try:
+        tn, tb, to = p(r["now"]["t"]), p(r["best24"]["t"]), p(r["otd"]["t"])
+        xn, xb, xo = r["now"]["extra"], r["best24"]["extra"], r["otd"]["extra"]
+    except Exception as e:  # noqa
+        return [check("now / best24 / otd present", False, f"{type(e).__name__}")]
+    out.append(check("best24 within 24 h of now", timedelta(0) <= tb - tn <= timedelta(hours=WINDOW_H + 1),
+                     f"{iso(tn)} -> {iso(tb)}"))
+    out.append(check("otd <= best24 <= now (extra %)", xo <= xb + 0.01 and xb <= xn + 0.01, f"{xo} / {xb} / {xn}"))
+    out.append(check("gain24 = now - best24", abs(r["gain24"] - round(xn - xb, 1)) <= 0.051,
+                     f"{r['gain24']} vs {round(xn - xb, 2)}"))
+    adv = r.get("advice")
+    if r["gain24"] >= MEANINGFUL:
+        ok = adv == "wait"
+    else:
+        ok = adv == "now" or (adv == "later" and r.get("gain_otd", 0) >= FAR_GAIN)
+    out.append(check("advice follows the 1-point / 3-point rules", ok, f"advice={adv}, gain24={r['gain24']}"))
+    return out
+
+
+def event_checks(events):
+    bad = []
+    for e in events:
+        times = [e.get("eventDateTime")] if "eventDateTime" in e else [e.get("start"), e.get("end")]
+        try:
+            ok_t = all(t is None or p(t) for t in times) and (e.get("eventDateTime") is not None or
+                                                             e.get("eventClassifierCode") == "REQ" or
+                                                             (e.get("start") and e.get("end")))
+        except ValueError:
+            ok_t = False
+        if e.get("schema") != SCHEMA or e.get("eventClassifierCode") not in CLASSIFIERS or not ok_t \
+                or not e.get("id") or "location" not in e:
+            bad.append(e.get("id") or "?")
+    return bad
+
+
+def find_identity(obj, path=""):
+    hits = []
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if str(k).lower() in IDENTITY_KEYS:
+                hits.append(f"{path}.{k}")
+            hits += find_identity(v, f"{path}.{k}")
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj[:500]):
+            hits += find_identity(v, f"{path}[{i}]")
+    return hits
+
+
+ADVICE_TR = {"now": "şimdi çık", "wait": "bekle", "later": "daha sonraki bir gün"}
+
+
+def pct(x, lang):
+    """Signed percentage: +2.2 % / −2.8 % (en), +%2,2 / −%2,8 (tr)."""
+    sg = "+" if x >= 0 else "\u2212"
+    return f"{sg}{abs(x):.1f} %" if lang == "en" else f"{sg}%{abs(x):.1f}".replace(".", ",")
+
+
+def dec(x, d, lang):
+    return f"{x:.{d}f}" if lang == "en" else f"{x:.{d}f}".replace(".", ",")
+
+
+def departure_answer(r):
+    a, b = r.get("from_name"), r.get("to_name")
+    n, b24, g = r["now"]["extra"], r["best24"]["extra"], r["gain24"]
+    tb = r["best24"]["t"][5:16].replace("T", " ")
+    en = (f"{a} → {b}: leaving now changes the voyage time by {pct(n, 'en')} against calm water; best hour within "
+          f"24 h {tb} UTC ({pct(b24, 'en')}), {dec(g, 1, 'en')} points better → advice: {r['advice']}.")
+    tr = (f"{a} → {b}: şimdi çıkmak sefer süresini sakin denize göre {pct(n, 'tr')} değiştiriyor; 24 saat içindeki en "
+          f"iyi saat {tb} UTC ({pct(b24, 'tr')}), {dec(g, 1, 'tr')} puan daha iyi → tavsiye: "
+          f"{ADVICE_TR.get(r['advice'], r['advice'])}.")
+    return {"en": en, "tr": tr}
+
+
+def te_route(site, rid, slack=None):
+    return site.get("/api/time-events", route=rid, slack=slack)
+
+
+def req_of(events, etype=None):
+    return [e for e in events if e.get("eventClassifierCode") == "REQ" and (etype is None or e.get("eventType") == etype)]
+
+
+# ---------- the questions ----------
+def cq_departure(site, ctx, sea_name, rid_pref):
+    bul = ctx["bulletin"]
+    s = sea(bul, sea_name)
+    if not s or not s.get("routes"):
+        return "fail", None, [check("routes in the bulletin", False, (s or {}).get("error") or "no sea")], None
+    rs = [r for r in s["routes"] if r.get("key") == rid_pref and r.get("direction") == "out"] or s["routes"]
+    checks = []
+    for r in (rs if sea_name == "baltic" else rs[:1]):
+        for c in route_checks(r):
+            checks.append(dict(c, name=f"{r.get('key')}: {c['name']}"))
+    if sea_name == "baltic":
+        checks.insert(0, check("at least one Baltic route", len(rs) >= 1, f"{len(rs)} routes"))
+    return status_of(checks), departure_answer(rs[0]), checks, {"routes": len(rs)}
+
+
+def cq_req(site, ctx, sea_name, rid_pref):
+    bul = ctx["bulletin"]
+    s = sea(bul, sea_name)
+    rs = [r for r in (s or {}).get("routes", []) if r.get("key") == rid_pref and r.get("direction") == "out"] \
+        or (s or {}).get("routes", [])
+    if not rs:
+        return "fail", None, [check("a route to ask about", False)], None
+    r = rs[0]
+    rid = f"{sea_name}:{r['key']}:{r.get('direction', 'out')}"
+    body = te_route(site, rid)
+    ctx["te_bodies"].append(body)
+    ev = body.get("events") or []
+    reqs = req_of(ev, "DEPARTURE")
+    arr = [e for e in ev if e.get("eventClassifierCode") == "EST" and e.get("eventType") == "ARRIVAL"]
+    checks = [check("route listed by /api/time-events", rid in (body.get("routes") or []), rid),
+              check("events returned", len(ev) >= 3, f"{len(ev)} events"),
+              check("every event in the time language", not event_checks(ev), ", ".join(event_checks(ev)[:3])),
+              check("exactly one REQ DEPARTURE with a time", len(reqs) == 1 and bool(reqs[0].get("eventDateTime")),
+                    f"{len(reqs)} REQ")]
+    if len(reqs) == 1 and reqs[0].get("eventDateTime"):
+        t_req, t_now = p(reqs[0]["eventDateTime"]), p(r["now"]["t"])
+        checks.append(check("REQ inside [now, now + slack]",
+                            t_now <= t_req <= t_now + timedelta(hours=float(reqs[0]["basis"]["slack_h"])),
+                            f"{iso(t_now)} .. {iso(t_req)}"))
+        checks.append(check("an EST ARRIVAL after the REQ departure",
+                            len(arr) == 1 and p(arr[0]["eventDateTime"]) > t_req,
+                            arr[0]["eventDateTime"] if arr else "none"))
+    ans = None
+    if reqs and reqs[0].get("eventDateTime"):
+        b = reqs[0]["basis"]
+        a_t = arr[0]["eventDateTime"][5:16].replace("T", " ") if arr else "?"
+        d_t = reqs[0]["eventDateTime"][5:16].replace("T", " ")
+        ans = {"en": f"REQ departure {d_t} UTC (slack {b['slack_h']:g} h, voyage time {pct(b['extra_req_pct'], 'en')}), "
+                     f"EST arrival {a_t} UTC.",
+               "tr": f"REQ kalkış {d_t} UTC (bekleme payı {b['slack_h']:g} sa, sefer süresi {pct(b['extra_req_pct'], 'tr')}), "
+                     f"EST varış {a_t} UTC."}
+    ctx.setdefault("req_basis", {})[sea_name] = (reqs[0]["basis"] if reqs else None, rid)
+    return status_of(checks), ans, checks, {"call": site.url("/api/time-events", route=rid)}
+
+
+def cq_value(site, ctx, sea_name):
+    b, rid = ctx.get("req_basis", {}).get(sea_name, (None, None))
+    if not b:
+        return "fail", None, [check("a REQ departure to price", False, "see the previous question")], None
+    checks = [check("fuel saved >= 0 t", (b.get("fuel_saved_t") or 0) >= 0, str(b.get("fuel_saved_t"))),
+              check("value >= 0 EUR", (b.get("value_eur") or 0) >= 0, str(b.get("value_eur")))]
+    per_t = b["fuel_eur_per_t"] + ETS_CO2 * b["eua_eur"] * (b.get("ets_share") or 0)
+    if b.get("fuel_saved_t") is not None and b.get("value_eur") is not None:
+        exp = b["fuel_saved_t"] * per_t
+        checks.append(check("value = fuel saved x (fuel price + CO2 x EUA x ETS share)",
+                            abs(b["value_eur"] - exp) <= 1 + 0.01 * exp, f"{b['value_eur']} vs {exp:.0f}"))
+    if b["delay_h"] > 0 and (b.get("value_eur") or 0) > 0:
+        exp = b["value_eur"] / (b["delay_h"] / 24)
+        checks.append(check("break-even day cost = value / delay days",
+                            b.get("break_even_day_cost_eur") is not None and
+                            abs(b["break_even_day_cost_eur"] - exp) <= 1 + 0.01 * exp,
+                            f"{b.get('break_even_day_cost_eur')} vs {exp:.0f}"))
+    else:
+        checks.append(check("no break-even when there is nothing to wait for",
+                            b.get("break_even_day_cost_eur") is None, str(b.get("break_even_day_cost_eur"))))
+    if b["delay_h"] > 0:
+        ans = {"en": f"Waiting {b['delay_h']:.0f} h saves {b['fuel_saved_t']:.2f} t fuel ≈ €{b['value_eur']:,.0f}; "
+                     f"it pays while the ship's day costs less than €{b['break_even_day_cost_eur']:,.0f} "
+                     f"(or for free inside its slack).",
+               "tr": f"{b['delay_h']:.0f} saat beklemek {dec(b['fuel_saved_t'], 2, 'tr')} t yakıt ≈ "
+                     f"{b['value_eur']:,.0f}".replace(",", ".") + " € kazandırır; geminin günlük maliyeti "
+                     f"{b['break_even_day_cost_eur']:,.0f}".replace(",", ".") + " €'dan azsa (ya da bekleme payı içindeyse) kârlı."}
+    else:
+        ans = {"en": "Leave now: the best hour inside the slack gains less than the model's error, so waiting is worth nothing.",
+               "tr": "Şimdi çık: bekleme payı içindeki en iyi saatin kazancı model hatasından küçük, beklemenin değeri yok."}
+    return status_of(checks), ans, checks, {"call": site.url("/api/time-events", route=rid)}
+
+
+def cq_slack_axiom(site, ctx):
+    checks, parts = [], {"en": [], "tr": []}
+    for sea_name in ("black_sea", "baltic"):
+        _, rid = ctx.get("req_basis", {}).get(sea_name, (None, None))
+        if not rid:
+            checks.append(check(f"{sea_name}: a route", False))
+            continue
+        xs = []
+        for sl in (0, 6, 12, 24, 48):
+            body = te_route(site, rid, slack=sl)
+            ctx["te_bodies"].append(body)
+            r = req_of(body.get("events") or [], "DEPARTURE")
+            xs.append((sl, r[0]["basis"]["extra_req_pct"] if r else None))
+        vals = [x for _, x in xs]
+        ok = all(v is not None for v in vals) and all(vals[i + 1] <= vals[i] + 1e-9 for i in range(len(vals) - 1))
+        checks.append(check(f"{rid}: extra % of the requested departure never rises with a bigger slack", ok,
+                            ", ".join(f"{s} h: {x}" for s, x in xs)))
+        for lg in ("en", "tr"):
+            parts[lg].append(rid.split(":")[1] + " " + " / ".join(pct(x, lg) if x is not None else "?" for x in vals))
+    ans = {"en": "Slack 0/6/12/24/48 h → voyage time " + "; ".join(parts["en"]) + ".",
+           "tr": "Bekleme payı 0/6/12/24/48 sa → sefer süresi " + "; ".join(parts["tr"]) + "."}
+    return status_of(checks), ans, checks, {"call": "/api/time-events?route=…&slack=0|6|12|24|48"}
+
+
+def cq_warnings(site, ctx):
+    s = sea(ctx["bulletin"], "black_sea") or {}
+    rs = s.get("routes") or []
+    items = [w for r in rs for w in (r.get("warnings") or [])] + list(s.get("warnings_general") or [])
+    checks = [check("routes carry a warnings list", all(isinstance(r.get("warnings"), list) for r in rs) and bool(rs),
+                    f"{len(rs)} routes"),
+              check("each warning has an id and a category", all(w.get("id") and w.get("cat") for w in items),
+                    f"{len(items)} warnings"),
+              check("no warning text is republished (facts and a link only)",
+                    not any(k in w for w in items for k in ("text", "body", "message")), ""),
+              check("a link to the official warnings", bool(s.get("warnings_url")), str(s.get("warnings_url")))]
+    n_r = sum(1 for r in rs if r.get("warnings"))
+    ans = {"en": f"{n_r} of {len(rs)} route-directions have an active navigational warning in their best departure "
+                 f"window; {len(s.get('warnings_general') or [])} general warnings for the sea.",
+           "tr": f"{len(rs)} rota yönünden {n_r} tanesinde en iyi kalkış penceresinde aktif seyir uyarısı var; "
+                 f"deniz geneli için {len(s.get('warnings_general') or [])} uyarı."}
+    return status_of(checks), ans, checks, {"call": "/api/bulletin"}
+
+
+def cq_fresh(site, ctx, sea_name):
+    s = sea(ctx["bulletin"], sea_name) or {}
+    t = p(s.get("forecast_utc"))
+    if not t:
+        return "fail", None, [check("forecast time present", False, s.get("error") or "")], None
+    age = (now_utc() - t).total_seconds() / 3600
+    checks = [check(f"forecast younger than {STALE_H} h", age <= STALE_H, f"{age:.1f} h")]
+    st = status_of(checks, weak=age > FRESH_H)
+    ans = {"en": f"Forecast issued {iso(t)}, {age:.0f} h ago; every issue stays in the git history as issued.",
+           "tr": f"Tahmin {iso(t)} tarihinde üretildi, {age:.0f} saat önce; her sürüm git geçmişinde üretildiği hâliyle duruyor."}
+    return st, ans, checks, {"call": "/api/bulletin"}
+
+
+def cq_ice(site, ctx):
+    s = sea(ctx["bulletin"], "baltic") or {}
+    rs = [r for r in s.get("routes") or [] if r.get("ice_max") is not None]
+    bad = [r["key"] for r in rs if ("ice" in (r.get("notes") or [])) != (r["ice_max"] > ICE_LIMIT)]
+    checks = [check("routes with an ice value", bool(rs), f"{len(rs)}"),
+              check(f"'ice' flag exactly where ice cover > {ICE_LIMIT}", not bad, ", ".join(bad))]
+    n = sum(1 for r in rs if r["ice_max"] > ICE_LIMIT)
+    mx = max((r["ice_max"] for r in rs), default=0)
+    ans = {"en": f"{n} of {len(rs)} Baltic routes cross ice the model cannot handle (max cover {mx:.0%}).",
+           "tr": f"{len(rs)} Baltık rotasından {n} tanesi modelin taşıyamayacağı buzdan geçiyor (en yüksek örtü %{mx * 100:.0f})."}
+    return status_of(checks), ans, checks, {"call": "/api/bulletin"}
+
+
+def cq_arrivals(site, ctx):
+    body = site.get("/api/arrivals")
+    ctx["arrivals"] = body
+    rep = body.get("report")
+    if not rep:
+        return "fail", None, [check("an early-arrival report", False, body.get("error") or "")], None
+    t = p(rep.get("generated_utc"))
+    age_d = (now_utc() - t).total_seconds() / 86400 if t else 99
+    wh = rep.get("wait_h") or {}
+    ports = rep.get("ports") or []
+    fuel = sum(x.get("fuel_saved_t") or 0 for x in ports)
+    checks = [check("report younger than 8 days", age_d <= 8, f"{age_d:.1f} d"),
+              check("waiting hours (total, median)", "total" in wh and "median" in wh, json.dumps(wh)),
+              check("per-port fuel and ETS", all("fuel_saved_t" in x and "ets_eur" in x for x in ports), f"{len(ports)} ports")]
+    arr, tr_, waits = rep.get("arrivals") or 0, rep.get("tracked") or 0, rep.get("waits") or 0
+    thin = waits < 10 or (arr and tr_ / arr < 0.3)
+    ans = {"en": f"Last report: {arr} arrivals at Finnish ports, {tr_} tracked by AIS, {waits} waited: "
+                 f"{wh.get('total', 0):.0f} ship-hours; just-in-time arrival would have saved {fuel:.1f} t fuel."
+                 + (" Thin sample: AIS snapshots cover few arrivals." if thin else ""),
+           "tr": f"Son rapor: Fin limanlarına {arr} varış, {tr_} tanesi AIS ile izlendi, {waits} tanesi bekledi: "
+                 f"{wh.get('total', 0):.0f} gemi-saat; tam zamanında varışla {fuel:.1f} t yakıt kurtulurdu."
+                 + (" Örneklem ince: AIS anlık görüntüleri az varışı kapsıyor." if thin else "")}
+    return status_of(checks, weak=thin), ans, checks, {"call": "/api/arrivals"}
+
+
+def cq_privacy(site, ctx):
+    hits = find_identity(ctx.get("arrivals") or site.get("/api/arrivals"), "arrivals")
+    for i, b in enumerate(ctx["te_bodies"]):
+        hits += find_identity(b, f"time-events[{i}]")
+    checks = [check("no IMO, MMSI, ship name or call sign in public outputs", not hits, ", ".join(hits[:5]))]
+    ans = {"en": "No ship identities in the public outputs checked." if not hits else f"Identities found: {hits[:3]}",
+           "tr": "Kontrol edilen kamuya açık çıktılarda gemi kimliği yok." if not hits else f"Kimlik bulundu: {hits[:3]}"}
+    return status_of(checks), ans, checks, {"call": "/api/arrivals, /api/time-events"}
+
+
+def cq_schema(site, ctx):
+    evs = [e for b in ctx["te_bodies"] for e in (b.get("events") or [])]
+    bad = event_checks(evs)
+    checks = [check("events checked", len(evs) > 0, f"{len(evs)}"),
+              check("schema, classifier EST/REQ/PLN/ACT, ISO times, id and location on every event", not bad,
+                    ", ".join(bad[:3]))]
+    kinds = sorted({f"{e['eventClassifierCode']} {e['eventType']}" for e in evs})
+    ans = {"en": f"{len(evs)} events checked: " + ", ".join(kinds) + ".",
+           "tr": f"{len(evs)} olay kontrol edildi: " + ", ".join(kinds) + "."}
+    return status_of(checks), ans, checks, {"call": "/api/time-events"}
+
+
+def _decision_case(site, ctx):
+    """The location and 6-hour slot with the highest event probability ahead (where the axioms
+    can bite); the ETA is the start of that slot."""
+    dec_ = (site.get("/api/decisions").get("latest") or {}).get("locations") or {}
+    soon = now_utc() + timedelta(hours=6)
+    best = None
+    for lid, L in dec_.items():
+        for sl in L.get("slots") or []:
+            t = p(sl["t"])
+            if t >= soon and (best is None or sl["p"] > best[2]):
+                best = (lid, sl["t"], sl["p"])
+    if not best:
+        locs = site.get("/api/time-events").get("locations") or []
+        return (locs[0] if locs else None), iso((now_utc() + timedelta(hours=24)).replace(minute=0, second=0, microsecond=0)), None
+    return best[0], iso(p(best[1])), best
+
+
+def cq_eta_axiom(site, ctx):
+    loc, eta, _ = _decision_case(site, ctx)
+    if not loc:
+        return "fail", None, [check("a decision location", False)], None
+    body = site.get("/api/time-events", loc=loc, cl=0.3, eta=eta)
+    ctx["te_bodies"].append(body)
+    r = req_of(body.get("events") or [])
+    t = r[0].get("eventDateTime") if r else None
+    checks = [check("one REQ", len(r) == 1, f"{len(r)}"),
+              check("REQ not before the ETA", t is None or p(t) >= p(eta), f"ETA {eta}, REQ {t}")]
+    ans = {"en": f"{loc}: ETA {eta[5:16].replace('T', ' ')} → REQ {t[5:16].replace('T', ' ') if t else 'none in range'}.",
+           "tr": f"{loc}: ETA {eta[5:16].replace('T', ' ')} → REQ {t[5:16].replace('T', ' ') if t else 'aralıkta yok'}."}
+    return status_of(checks), ans, checks, {"call": site.url("/api/time-events", loc=loc, cl=0.3, eta=eta)}
+
+
+def cq_cl_axiom(site, ctx):
+    loc, eta, best = _decision_case(site, ctx)
+    if not loc:
+        return "fail", None, [check("a decision location", False)], None
+    out = []
+    for cl in (0.1, 0.3, 0.6, 0.9):
+        body = site.get("/api/time-events", loc=loc, cl=cl, eta=eta)
+        ctx["te_bodies"].append(body)
+        r = req_of(body.get("events") or [])
+        out.append((cl, r[0].get("eventDateTime") if r else None))
+    big = datetime.max.replace(tzinfo=timezone.utc)
+    ts = [p(t) if t else big for _, t in out]
+    ok = all(ts[i + 1] <= ts[i] for i in range(len(ts) - 1))
+    checks = [check("a higher C/L never gives a later request", ok, ", ".join(f"{c}: {t}" for c, t in out))]
+    pe = "" if not best else f" (event chance {best[2]:.0%} in that 6-hour slot)"
+    pt = "" if not best else f" (o 6 saatlik dilimde olay olasılığı %{best[2] * 100:.0f})"
+    ans = {"en": f"{loc}, ETA {eta[5:16].replace('T', ' ')}{pe}: C/L 0.1 / 0.3 / 0.6 / 0.9 → REQ "
+                 + " / ".join((t or "none")[5:16].replace("T", " ") for _, t in out) + ".",
+           "tr": f"{loc}, ETA {eta[5:16].replace('T', ' ')}{pt}: C/L 0,1 / 0,3 / 0,6 / 0,9 → REQ "
+                 + " / ".join((t or "yok")[5:16].replace("T", " ") for _, t in out) + "."}
+    return status_of(checks), ans, checks, {"call": site.url("/api/time-events", loc=loc, cl="0.1|0.3|0.6", eta=eta)}
+
+
+def gap(keywords, plan):
+    def run(site, ctx):
+        body = site.get("/api/time-events")
+        names = (body.get("locations") or []) + (body.get("routes") or []) + (body.get("tide_rules") or [])
+        hit = [n for n in names if any(k in n.lower() for k in keywords)]
+        if hit:
+            return "pass", {"en": f"Object exists: {hit[0]}.", "tr": f"Nesne var: {hit[0]}."}, \
+                [check("object listed by /api/time-events", True, hit[0])], {"call": "/api/time-events"}
+        return "gap", {"en": "No object yet. " + plan["en"], "tr": "Henüz nesne yok. " + plan["tr"]}, \
+            [check("object listed by /api/time-events", False, "planned")], {"call": "/api/time-events"}
+    return run
+
+
+QUESTIONS = [
+    # Black Sea
+    {"id": "K1", "sea": "black_sea", "branch": "departure", "kind": "question",
+     "q": {"tr": "İstanbul → Trabzon'a çıkacak referans gemi şimdi mi çıkmalı; 24 saat içinde daha iyi bir saat var mı, fark kaç puan?",
+           "en": "Should the reference ship leave Istanbul for Trabzon now, is there a better hour within 24 h, and by how many points?"},
+     "run": lambda s, c: cq_departure(s, c, "black_sea", BS_ROUTE)},
+    {"id": "K2", "sea": "black_sea", "branch": "time_language", "kind": "question",
+     "q": {"tr": "Aynı rota için talep edilecek kalkış (REQ) ve tahmini varış (EST), DCSA zaman dilinde ne?",
+           "en": "For the same route, what are the requested departure (REQ) and the estimated arrival (EST) in the DCSA time language?"},
+     "run": lambda s, c: cq_req(s, c, "black_sea", BS_ROUTE)},
+    {"id": "K3", "sea": "black_sea", "branch": "value_of_time", "kind": "question",
+     "q": {"tr": "Beklemek kaç avro kazandırır ve gemi günü kaça mal olursa beklemek zarar eder?",
+           "en": "What is waiting worth in euros, and above which day cost does waiting lose money?"},
+     "run": lambda s, c: cq_value(s, c, "black_sea")},
+    {"id": "K4", "sea": "black_sea", "branch": "windows", "kind": "question",
+     "q": {"tr": "Kalkış penceresinde rotada aktif seyir uyarısı var mı (metin değil, olgu ve bağlantı)?",
+           "en": "Is there an active navigational warning on the route in the departure window (facts and a link, not the text)?"},
+     "run": lambda s, c: cq_warnings(s, c)},
+    {"id": "K5", "sea": "black_sea", "branch": "evidence", "kind": "question",
+     "q": {"tr": "Karadeniz tahmini ne zaman üretildi ve taze mi?",
+           "en": "When was the Black Sea forecast issued, and is it fresh?"},
+     "run": lambda s, c: cq_fresh(s, c, "black_sea")},
+    {"id": "K6", "sea": "black_sea", "branch": "windows", "kind": "question",
+     "q": {"tr": "İstanbul Boğazı'nı güneye geçecek bir tanker bugün kaç gün bekler ve bunun bedeli ne?",
+           "en": "How many days will a southbound tanker wait for the Bosphorus today, and what does it cost?"},
+     "run": gap(("bosphorus", "istanbul_strait", "bogaz", "turkish_straits"),
+                {"tr": "Planlanan nesne: Boğaz geçiş penceresi (bekleme günleri + hava + gün ışığı + maliyet).",
+                 "en": "Planned object: Bosphorus transit window (waiting days + weather + daylight + cost)."})},
+    # Baltic
+    {"id": "B1", "sea": "baltic", "branch": "departure", "kind": "question",
+     "q": {"tr": "Baltık rotalarında şimdi mi çıkmalı; tavsiyeler kendi kurallarıyla tutarlı mı?",
+           "en": "On the Baltic routes, leave now or wait, and is every piece of advice consistent with its rules?"},
+     "run": lambda s, c: cq_departure(s, c, "baltic", None)},
+    {"id": "B2", "sea": "baltic", "branch": "time_language", "kind": "question",
+     "q": {"tr": "Bir Baltık rotası için REQ kalkış ve EST varış, DCSA zaman dilinde ne?",
+           "en": "For a Baltic route, what are the REQ departure and the EST arrival in the DCSA time language?"},
+     "run": lambda s, c: cq_req(s, c, "baltic", None)},
+    {"id": "B3", "sea": "baltic", "branch": "value_of_time", "kind": "question",
+     "q": {"tr": "Baltık'ta beklemenin değeri ve başa baş gün maliyeti ne?",
+           "en": "In the Baltic, what is waiting worth and what is the break-even day cost?"},
+     "run": lambda s, c: cq_value(s, c, "baltic")},
+    {"id": "B4", "sea": "baltic", "branch": "windows", "kind": "question",
+     "q": {"tr": "Hangi Baltık rotaları modelin taşıyamayacağı buzdan geçiyor?",
+           "en": "Which Baltic routes cross ice the model cannot handle?"},
+     "run": lambda s, c: cq_ice(s, c)},
+    {"id": "B5", "sea": "baltic", "branch": "arrival_queue", "kind": "question",
+     "q": {"tr": "Fin limanlarına erken varıp bekleyen gemiler toplam kaç saat bekledi; tam zamanında varışla ne kadar yakıt kurtulurdu?",
+           "en": "How long did ships that arrived early wait before Finnish ports, and how much fuel would just-in-time arrival have saved?"},
+     "run": lambda s, c: cq_arrivals(s, c)},
+    {"id": "B6", "sea": "baltic", "branch": "evidence", "kind": "question",
+     "q": {"tr": "Baltık tahmin kaydı ne zaman üretildi ve taze mi?",
+           "en": "When was the Baltic forecast log issued, and is it fresh?"},
+     "run": lambda s, c: cq_fresh(s, c, "baltic")},
+    {"id": "B7", "sea": "baltic", "branch": "windows", "kind": "question",
+     "q": {"tr": "Oulu'ya giden IA buz sınıfı 3.000 DWT bir gemi buzkıran yardımı alabilir mi; ne kadar bekler?",
+           "en": "Can a 3,000 DWT ice-class IA ship bound for Oulu get icebreaker assistance, and how long will it wait?"},
+     "run": gap(("ice_window", "icebreaker", "winter_nav", "buz"),
+                {"tr": "Planlanan nesne: buz penceresi (Fin yardım kısıtlamaları, Digitraffic kış seyri API'si).",
+                 "en": "Planned object: ice window (Finnish assistance restrictions, Digitraffic winter navigation API)."})},
+    # Core axioms (Tirion as a whole)
+    {"id": "T1", "sea": "core", "branch": "axiom", "kind": "axiom",
+     "q": {"tr": "Aksiyom: her olay DCSA zaman dilinde (EST / REQ / PLN / ACT) ve şemaya uygun yazılır.",
+           "en": "Axiom: every event is written in the DCSA time language (EST / REQ / PLN / ACT) and fits the schema."},
+     "run": lambda s, c: cq_schema(s, c), "last": True},
+    {"id": "T2", "sea": "core", "branch": "axiom", "kind": "axiom",
+     "q": {"tr": "Aksiyom: ETA verildiğinde talep edilen zaman ETA'dan önce olamaz.",
+           "en": "Axiom: given an ETA, the requested time is never before it."},
+     "run": lambda s, c: cq_eta_axiom(s, c)},
+    {"id": "T3", "sea": "core", "branch": "axiom", "kind": "axiom",
+     "q": {"tr": "Aksiyom: maliyet/kayıp oranı (C/L) büyüdükçe talep edilen zaman asla gecikmez.",
+           "en": "Axiom: a higher cost/loss ratio never gives a later requested time."},
+     "run": lambda s, c: cq_cl_axiom(s, c)},
+    {"id": "T4", "sea": "core", "branch": "axiom", "kind": "axiom",
+     "q": {"tr": "Aksiyom: bekleme payı büyüdükçe seçilen kalkışın hava maliyeti asla artmaz (Karadeniz ve Baltık).",
+           "en": "Axiom: a bigger slack never gives a departure with a higher weather cost (Black Sea and Baltic)."},
+     "run": lambda s, c: cq_slack_axiom(s, c)},
+    {"id": "T5", "sea": "core", "branch": "axiom", "kind": "axiom",
+     "q": {"tr": "Aksiyom: kamuya açık çıktılarda gemi kimliği (IMO, MMSI, ad, çağrı işareti) yoktur.",
+           "en": "Axiom: public outputs carry no ship identity (IMO, MMSI, name, call sign)."},
+     "run": lambda s, c: cq_privacy(s, c), "last": True},
+]
+
+
+def run_all(base, log):
+    site = Site(base, log)
+    ctx = {"te_bodies": []}
+    t0 = now_utc()
+    try:
+        ctx["bulletin"] = site.get("/api/bulletin")
+    except Exception as e:  # noqa
+        ctx["bulletin"] = {"seas": [], "error": str(e)}
+    results = []
+    order = [q for q in QUESTIONS if not q.get("last")] + [q for q in QUESTIONS if q.get("last")]
+    for q in order:
+        try:
+            st, ans, checks, ev = q["run"](site, ctx)
+        except Exception as e:  # noqa
+            st, ans, checks, ev = "error", None, [check("reached the site", False, f"{type(e).__name__}: {e}")], None
+        log(f"{q['id']:3s} {st:5s} {q['q']['en'][:70]}")
+        results.append({"id": q["id"], "sea": q["sea"], "branch": q["branch"], "kind": q["kind"], "q": q["q"],
+                        "status": st, "answer": ans, "checks": checks, "evidence": ev})
+    results.sort(key=lambda r: [x["id"] for x in QUESTIONS].index(r["id"]))
+    counts = {k: sum(1 for r in results if r["status"] == k) for k in ("pass", "weak", "fail", "gap", "error")}
+    built = len(results) - counts["gap"]
+    return {"made_utc": iso(t0), "base": base, "seconds": round((now_utc() - t0).total_seconds()),
+            "method": "Gruninger & Fox (1995): an ontology is scoped and validated by the questions it must answer. "
+                      "Each question is asked of the live public API and its answer checked.",
+            "counts": counts, "answered_of_built": f"{counts['pass'] + counts['weak']}/{built}",
+            "questions": results}
+
+
+def write(out, rep):
+    d = os.path.join(out, "competency")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "latest.json"), "w", encoding="utf-8") as f:
+        json.dump(rep, f, indent=1, ensure_ascii=False)
+    with open(os.path.join(d, "history.jsonl"), "a", encoding="utf-8") as f:
+        f.write(json.dumps({"made_utc": rep["made_utc"], "counts": rep["counts"],
+                            "status": {r["id"]: r["status"] for r in rep["questions"]}}) + "\n")
+    md = ["# Tirion competency questions", "", rep["method"], "",
+          f"Run {rep['made_utc']} against {rep['base']}: " + ", ".join(f"{k} {v}" for k, v in rep["counts"].items()), "",
+          "| id | sea | question | status | answer |", "|---|---|---|---|---|"]
+    for r in rep["questions"]:
+        a = (r["answer"] or {}).get("en", "") if r["answer"] else ""
+        md.append(f"| {r['id']} | {r['sea']} | {r['q']['en']} | {r['status']} | {a} |")
+    with open(os.path.join(d, "README.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(md) + "\n")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--base", default="https://batimetrix.onrender.com")
+    ap.add_argument("--out", default="ontologybranch")
+    a = ap.parse_args()
+    log = lambda s: print(s, flush=True)
+    rep = run_all(a.base, log)
+    write(a.out, rep)
+    log(f"Competency: {rep['counts']} ({rep['answered_of_built']} built questions answered) in {rep['seconds']} s")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -51,6 +51,8 @@ DECISIONS_BASE = os.environ.get(
     "DECISIONS_BASE", "https://raw.githubusercontent.com/Batimetrix/batimetrix/decisions-data")
 OCEANIA_BASE = os.environ.get(
     "OCEANIA_BASE", "https://raw.githubusercontent.com/Batimetrix/batimetrix/oceania-data")
+ONTOLOGY_BASE = os.environ.get(
+    "ONTOLOGY_BASE", "https://raw.githubusercontent.com/Batimetrix/batimetrix/ontology-data")
 BALTIC_CACHE_S = 900          # re-read the Baltic feed at most every 15 min
 BALTIC_TIMEOUT_S = 6
 BLACK_CACHE_S = 600           # Black Sea results are worked out again at most every 10 min
@@ -90,7 +92,8 @@ _cache = {"black": (None, None), "baltic": {"t": 0.0, "data": None, "err": None}
           "oce_coal": {"t": 0.0, "data": None, "err": None},
           "dec_latest": {"t": 0.0, "data": None, "err": None},
           "dec_verif": {"t": 0.0, "data": None, "err": None},
-          "dec_truth": {"t": 0.0, "data": None, "err": None}}
+          "dec_truth": {"t": 0.0, "data": None, "err": None},
+          "ontology": {"t": 0.0, "data": None, "err": None}}
 
 
 def _ts(iso):
@@ -368,6 +371,14 @@ def decisions_data(now_wall=None, with_truth=False):
     return out
 
 
+def ontology_data(now_wall=None):
+    """The latest competency-question run (competency.py, ontology-data branch)."""
+    data, err = _fetch_json("ontology", f"{ONTOLOGY_BASE}/competency/latest.json", LATAM_CACHE_S,
+                            time.time() if now_wall is None else now_wall,
+                            lambda d: isinstance(d, dict) and isinstance(d.get("questions"), list))
+    return {"report": data, "error": err}
+
+
 def register(app, limiter, routes_meta):
     from flask import Response, jsonify, request
 
@@ -439,16 +450,38 @@ def register(app, limiter, routes_meta):
             draft = float(request.args.get("draft", "16"))
         except ValueError:
             draft = 16.0
+        route_id = (request.args.get("route") or "").strip()
+        try:
+            slack = min(240.0, max(0.0, float(request.args.get("slack", "24"))))
+        except ValueError:
+            slack = 24.0
         dd = decisions_data(with_truth=True)
         dec = dd.get("latest") or {}
         locs = sorted((dec.get("locations") or {}).keys())
         tides = oceania_data().get("tides") or {}
         rules = [r["id"] for r in tides.get("rules", [])]
+        bul = bulletin(routes_meta)
+        routes = {}
+        for sea in bul.get("seas", []):
+            for r in sea.get("routes", []):
+                routes[f"{sea.get('sea')}:{r.get('key')}:{r.get('direction', 'out')}"] = (sea, r)
         body = {"schema": te.SCHEMA, "doc": "https://github.com/Batimetrix/batimetrix/blob/main/time_events.py",
-                "classifiers": {"EST": "estimated by our models", "REQ": "requested for your cost/loss ratio",
+                "classifiers": {"EST": "estimated by our models",
+                                "REQ": "requested for your decision (cost/loss ratio, draft or slack)",
                                 "ACT": "shown by the later analysis", "PLN": "your own plan (not set here)"},
-                "locations": locs, "tide_rules": rules, "events": []}
-        if loc and loc in locs:
+                "locations": locs, "tide_rules": rules, "routes": sorted(routes), "events": []}
+        if route_id and route_id in routes:
+            sea, r = routes[route_id]
+            sname = sea.get("sea")
+            speed = BS_SPEED if sname == "black_sea" else _f((sea.get("ref") or {}).get("speed_kn")) or 12.0
+            try:
+                fuel = min(5000.0, max(0.0, float(request.args.get("fuel", FUEL_EUR_DEFAULT.get(sname, 600)))))
+            except ValueError:
+                fuel = float(FUEL_EUR_DEFAULT.get(sname, 600))
+            body["events"] = te.from_departure(r, sname, speed, fuel, EUA_EUR, sea.get("forecast_utc"),
+                                               attribution=sea.get("source"), slack_h=slack)
+            body["query"] = {"route": route_id, "slack": slack, "fuel": fuel}
+        elif loc and loc in locs:
             body["events"] = te.from_decisions(dec, loc, cl, dd.get("truth"), eta=eta)
             body["query"] = {"loc": loc, "cl": cl, "eta": request.args.get("eta")}
         elif rule and rule in rules:
@@ -471,6 +504,17 @@ def register(app, limiter, routes_meta):
     app.add_url_rule("/api/decisions", "api_decisions", limiter.limit("30 per minute")(api_decisions))
     app.add_url_rule("/decisions", "page_decisions", limiter.limit("60 per minute")(page_decisions))
     app.add_url_rule("/api/time-events", "api_time_events", limiter.limit("30 per minute")(api_time_events))
+
+    def api_competency():
+        resp = jsonify(ontology_data())
+        resp.headers["Cache-Control"] = "public, max-age=600"
+        return resp
+
+    def page_ontology():
+        return Response(ONTOLOGY_PAGE, mimetype="text/html")
+
+    app.add_url_rule("/api/competency", "api_competency", limiter.limit("30 per minute")(api_competency))
+    app.add_url_rule("/ontology", "page_ontology", limiter.limit("60 per minute")(page_ontology))
 
 
 PAGE = r"""<!DOCTYPE html>
@@ -1530,6 +1574,102 @@ document.getElementById("in_c").addEventListener("change",e=>{const v=parseFloat
 document.getElementById("in_l").addEventListener("change",e=>{const v=parseFloat(e.target.value);if(v>0){ST.l=v;save();render();}});
 async function load(){try{const r=await fetch("/api/decisions");DATA=await r.json();}catch(e){DATA={errors:{latest:"x"}};}render();}
 render();load();setInterval(load,30*60*1000);
+</script>
+</body>
+</html>
+""".replace("<!--STYLE-->", _STYLE).replace("<!--LCSS-->", _LCSS)
+
+
+ONTOLOGY_PAGE = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Ontology tests | BATIMETRIX</title>
+<!--STYLE-->
+<!--LCSS-->
+<style>.cq{border-radius:16px;background:var(--panel);padding:14px 16px;margin-top:10px}
+.cq .top{display:flex;gap:10px;align-items:flex-start}
+.cq .id{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;font-weight:700;background:#FFFFFF;border-radius:8px;padding:3px 7px;flex:0 0 auto}
+.cq .qq{flex:1 1 auto;font-size:14px;font-weight:600;line-height:1.4}
+.pill{flex:0 0 auto;font-size:11px;font-weight:700;padding:3px 10px;border-radius:980px;text-transform:uppercase;letter-spacing:0.03em}
+.s-pass{background:#E8F8EE;color:#14532D}.s-weak{background:#FFF4E0;color:#9A5B00}.s-fail{background:#FDE2E1;color:#8E1B1B}
+.s-gap{background:#E8EEF7;color:#1F4F8A}.s-error{background:#EFEFEF;color:#6E6E73}
+.cq .ans{font-size:13px;margin-top:8px;line-height:1.5}
+.cq details{margin-top:6px;font-size:12px;color:var(--mute)}
+.cq details ul{list-style:none;padding:0}.cq details li{margin:3px 0 0 4px}.cq .ok{color:var(--green)}.cq .no{color:#8E1B1B}
+.cq .ax{font-size:11px;color:var(--mute);margin-left:4px}</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <a class="logo" href="/">BATIMETRIX</a>
+  <div class="hdr-r">
+    <button class="btn" id="l_en" onclick="setLang('en')">EN</button>
+    <button class="btn" id="l_tr" onclick="setLang('tr')">TR</button>
+    <a class="btn" id="nav_bul" href="/bulletin" data-t="bul">Departure bulletin</a>
+    <a class="btn" id="nav_dec" href="/decisions" data-t="dec">Decisions</a>
+    <a class="btn" href="/" data-t="back">Back to the platform</a>
+  </div>
+</header>
+<h1><span data-t="title">Ontology tests</span><span class="exp" data-t="exp">daily, live</span></h1>
+<p class="sub" data-t="intro" style="white-space:normal"></p>
+<div id="out"><p class="sub" style="margin-top:20px" data-t="loading">Loading…</p></div>
+<div class="foot" id="foot"></div>
+</div>
+<script>
+const T={
+ en:{title:"Ontology tests",exp:"daily, live",back:"Back to the platform",bul:"Departure bulletin",dec:"Decisions",loading:"Loading…",
+  intro:"Tirion exists to answer one question: when, and at what cost? Ontology engineering (Gruninger and Fox, 1995) scopes an ontology by the questions it must answer and validates it by answering them. Every day the site asks itself the questions below on its own live API and checks every answer, for the two seas in focus, plus axioms any correct answer must obey.",
+  pass:"pass",weak:"weak",fail:"fail",gap:"gap",error:"error",
+  k_pass:"answered, every check holds",k_weak:"answered, thin evidence",k_fail:"wrong or inconsistent",k_gap:"no object yet (planned)",
+  answered:"{a} of the {b} questions the ontology can already ask are answered",
+  black_sea:"Black Sea",baltic:"Baltic Sea",core:"Axioms for every answer",axiom:"axiom",checks:"Checks",
+  nyet:"Not published yet: the first run of the ontology workflow makes it.",nreach:"Could not be read right now.",
+  run:"Run {t} against the live site, {s} s."},
+ tr:{title:"Ontoloji testleri",exp:"her gün, canlı",back:"Platforma dön",bul:"Kalkış bülteni",dec:"Kararlar",loading:"Yükleniyor…",
+  intro:"Tirion tek bir soruyu cevaplamak için var: ne zaman, ve bedeli ne? Ontoloji mühendisliği (Gruninger ve Fox, 1995) bir ontolojinin kapsamını cevaplaması gereken sorularla belirler ve onu bu soruları cevaplayarak doğrular. Site her gün aşağıdaki soruları kendi canlı API'sine sorar ve her cevabı kontrol eder: odaktaki iki deniz için, artı her doğru cevabın uyması gereken aksiyomlar.",
+  pass:"geçti",weak:"zayıf",fail:"kaldı",gap:"boşluk",error:"hata",
+  k_pass:"cevaplandı, tüm kontroller tutuyor",k_weak:"cevaplandı, kanıt ince",k_fail:"yanlış ya da tutarsız",k_gap:"henüz nesne yok (planlandı)",
+  answered:"Ontolojinin şu an sorabildiği {b} sorudan {a} tanesi cevaplanıyor",
+  black_sea:"Karadeniz",baltic:"Baltık Denizi",core:"Her cevap için aksiyomlar",axiom:"aksiyom",checks:"Kontroller",
+  nyet:"Henüz yayımlanmadı: ontoloji iş akışının ilk çalışması üretecek.",nreach:"Şu an okunamadı.",
+  run:"{t} tarihinde canlı siteye karşı çalıştı, {s} sn."}};
+let L=(new URLSearchParams(location.search).get("lang"))||(((navigator.language||"").toLowerCase().slice(0,2))==="tr"?"tr":"en");
+if(!T[L])L="en";
+let DATA=null;
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const t=k=>(T[L]&&T[L][k])||T.en[k]||k;
+const fill=(s,o)=>s.replace(/\{(\w+)\}/g,(m,k)=>o[k]!=null?o[k]:m);
+function card(v,k,c){return `<div class="card ${c||""}"><div class="v">${v}</div><div class="k">${k}</div></div>`;}
+function render(){
+  document.documentElement.lang=L;
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
+  ["en","tr"].forEach(x=>document.getElementById("l_"+x).classList.toggle("on",L===x));
+  document.getElementById("nav_bul").href="/bulletin?lang="+L;document.getElementById("nav_dec").href="/decisions?lang="+L;
+  const out=document.getElementById("out");
+  const R=DATA&&DATA.report;
+  if(!R){if(DATA)out.innerHTML=`<div class="warnbar" style="margin-top:20px">${DATA.error&&DATA.error!=="not_published_yet"?t("nreach"):t("nyet")}</div>`;return;}
+  const c=R.counts||{};const built=R.questions.length-(c.gap||0);
+  let h=`<div class="cards">`+card(String(c.pass||0),t("k_pass"),"g")+card(String(c.weak||0),t("k_weak"),"a")+
+    card(String((c.fail||0)+(c.error||0)),t("k_fail"),(c.fail||c.error)?"a":"")+card(String(c.gap||0),t("k_gap"))+`</div>`;
+  h+=`<p class="sub" style="margin-top:10px">${fill(t("answered"),{a:(c.pass||0)+(c.weak||0),b:built})}</p>`;
+  ["black_sea","baltic","core"].forEach(sea=>{
+    const qs=R.questions.filter(q=>q.sea===sea);if(!qs.length)return;
+    h+=`<h2>${t(sea)}</h2>`;
+    qs.forEach(q=>{
+      const a=q.answer?(q.answer[L]||q.answer.en):"";
+      h+=`<div class="cq"><div class="top"><span class="id">${esc(q.id)}</span><span class="qq">${esc(q.q[L]||q.q.en)}${q.kind==="axiom"?`<span class="ax">· ${t("axiom")}</span>`:""}</span><span class="pill s-${esc(q.status)}">${t(q.status)}</span></div>`;
+      if(a)h+=`<div class="ans">${esc(a)}</div>`;
+      if(q.checks&&q.checks.length)h+=`<details><summary>${t("checks")} (${q.checks.filter(x=>x.ok).length}/${q.checks.length})</summary><ul>${q.checks.map(x=>`<li class="${x.ok?"ok":"no"}">${x.ok?"✓":"✗"} ${esc(x.name)}${x.detail?` <span style="color:var(--mute)">· ${esc(x.detail)}</span>`:""}</li>`).join("")}</ul>${q.evidence&&q.evidence.call?`<p style="margin-top:4px">${esc(q.evidence.call)}</p>`:""}</details>`;
+      h+=`</div>`;});
+  });
+  out.innerHTML=h;
+  document.getElementById("foot").innerHTML=`<p>${esc(fill(t("run"),{t:(R.made_utc||"").replace("T"," ").replace("Z"," UTC"),s:R.seconds}))} ${esc(R.method||"")} <a href="/api/competency">/api/competency</a> · <a href="https://github.com/Batimetrix/batimetrix/blob/main/competency.py" target="_blank" rel="noopener">competency.py</a></p>`;
+}
+function setLang(l){L=l;render();}
+async function load(){try{const r=await fetch("/api/competency");DATA=await r.json();}catch(e){DATA={error:"x"};}render();}
+render();load();
 </script>
 </body>
 </html>

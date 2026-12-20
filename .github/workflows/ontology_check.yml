@@ -1,0 +1,72 @@
+# Tirion competency questions (competency.py): every day the live site is asked the questions
+# its ontology exists to answer (Black Sea and Baltic Sea, plus axioms every answer must obey),
+# and every answer is checked. Saves competency/ on the "ontology-data" branch, which the
+# site's /ontology page reads. No secrets needed: it only reads the public API.
+name: Ontology check
+
+on:
+  schedule:
+    - cron: "47 13 * * *"   # after the morning data runs (Chile, decisions, Baltic, Black Sea)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write      # heartbeat.py starts runs that GitHub's scheduler skipped
+
+concurrency:
+  group: ontology-data
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Open the ontology-data branch
+        run: |
+          if git ls-remote --exit-code --heads origin ontology-data >/dev/null 2>&1; then
+            git fetch --depth=1 origin ontology-data:ontology-data
+            git worktree add ontologybranch ontology-data
+          else
+            git worktree add --detach ontologybranch
+            cd ontologybranch
+            git checkout -q --orphan ontology-data
+            git rm -rfq . || true
+          fi
+
+      - name: Ask the live site its competency questions
+        run: python competency.py --base https://batimetrix.onrender.com --out ontologybranch
+
+      - name: Save it on the ontology-data branch
+        run: |
+          cd ontologybranch
+          cat > README.md <<'MD'
+          # ontology-data
+          Written by .github/workflows/ontology_check.yml (competency.py): the daily run of Tirion's
+          competency questions against the live public API, with every answer and every check.
+          competency/latest.json is the newest run, competency/history.jsonl one line per run.
+          MD
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md competency
+          git commit -q -m "Ontology check" || exit 0
+          for i in 1 2 3; do
+            git push -q origin ontology-data && exit 0
+            git pull -q --rebase origin ontology-data || true
+            sleep 5
+          done
+          exit 1
+
+      - name: Start missed scheduled runs (heartbeat)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+        run: python3 heartbeat.py

@@ -32,6 +32,7 @@ SLOTS = {
     "latam_data.yml": [("daily", "15:23")],
     "oceania_data.yml": [("daily", "09:13"), ("daily", "21:13")],
     "ensemble_decisions.yml": [("daily", "11:07"), ("daily", "23:07")],
+    "ontology_check.yml": [("daily", "13:47")],
 }
 GRACE_MIN = 20          # give GitHub's own scheduler this long before starting a missed run
 MAX_TRIES = 2           # runs per slot, counting failed and cancelled ones

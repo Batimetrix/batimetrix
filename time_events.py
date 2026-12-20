@@ -13,6 +13,12 @@ Tirion writes its windows the same way, so a planning system can take them as th
        threshold), for checking
   PLN  left to the user's own planning system
 
+Departures (Black Sea and Baltic routes, the departure bulletin): every candidate departure
+hour is an EST "DEPARTURE_OPTION" with its weather cost (extra voyage time against calm water
+= extra fuel); the REQ "DEPARTURE" is the cheapest hour inside the user's slack (hours the ship
+would wait anyway), with its value in euros and the break-even day cost; an EST "ARRIVAL"
+follows it. A gain under one point is inside the model's error, so the REQ is then "now".
+
 This is aligned with the pattern, not a certified DCSA message: field names follow the
 standard's spirit (eventClassifierCode, eventDateTime) inside Tirion's own envelope.
 
@@ -26,6 +32,8 @@ from datetime import datetime, timedelta, timezone
 SCHEMA = "tirion.time-event/1"
 EVENT_TYPE = {"port_closed": "PORT_CLOSURE", "sailings_cancelled": "SAILING_CANCELLATION"}
 SLOT_H = 6
+MEANINGFUL_PTS = 1.0
+CLASSIFIERS = ("EST", "REQ", "PLN", "ACT")
 
 
 def _iso(dt):
@@ -102,4 +110,62 @@ def from_tides(tides, rule_id, draft):
                "eventDateTime": None if not d["next_open"] else d["next_open"].replace("Z", ":00Z"),
                "probability": None, "basis": dict(basis, rule_req="next tide window for this draft"),
                "issued": tides.get("issued_utc"), "attribution": tides.get("notice")})
+    return ev
+
+
+def from_departure(route, sea, speed_kn, fuel_eur, eua_eur, issued, attribution=None, slack_h=24.0, now=None):
+    """EST departure options, a REQ departure inside the user's slack (with its value and the
+    break-even day cost) and the EST arrival that follows it, for one bulletin route."""
+    now = now or datetime.now(timezone.utc)
+    lid = f"{sea}:{route['key']}:{route.get('direction', 'out')}"
+    loc = {"id": lid, "name": f"{route.get('from_name')} \u2192 {route.get('to_name')}",
+           "region": {"black_sea": "Black Sea", "baltic": "Baltic Sea"}.get(sea, sea), "lat": None, "lon": None}
+    nm = route.get("route_nm")
+    opts = [(_p(t), x) for t, x, partial in route.get("curve") or [] if not partial and x is not None]
+    if not opts:
+        return []
+    t_now, x_now = _p(route["now"]["t"]), route["now"]["extra"]
+
+    def hours(x):
+        return None if not nm or not speed_kn else nm / speed_kn * (1 + x / 100.0)
+
+    common = {"issued": issued, "attribution": attribution}
+    ev = [dict(common, schema=SCHEMA, id=f"{lid}:EST:DEPARTURE_OPTION:{_iso(t)}", location=loc,
+               eventType="DEPARTURE_OPTION", eventClassifierCode="EST", eventDateTime=_iso(t), probability=None,
+               basis={"extra_voyage_time_pct": round(x, 2), "voyage_h": None if hours(x) is None else round(hours(x), 1),
+                      "model": "site wave/wind/current model, reference ship"})
+          for t, x in opts]
+    inside = [(t, x) for t, x in opts if t_now <= t <= t_now + timedelta(hours=max(0.0, slack_h))] or [(t_now, x_now)]
+    t_best, x_best = min(inside, key=lambda o: (o[1], o[0]))
+    gain = x_now - x_best
+    if gain < MEANINGFUL_PTS:
+        t_req, x_req, note = t_now, x_now, "the best hour inside your slack gains less than one point: inside the model's error"
+    else:
+        t_req, x_req, note = t_best, x_best, None
+    gain = x_now - x_req
+    fuel = route.get("fuel_calm_t")
+    saved_t = None if fuel is None else max(0.0, fuel * gain / 100.0)
+    per_t = fuel_eur + (route.get("co2_per_fuel") or 3.151) * eua_eur * (route.get("ets_share") or 0.0)
+    value = None if saved_t is None else saved_t * per_t
+    delay_h = (t_req - t_now).total_seconds() / 3600.0
+    be = None if value is None or delay_h <= 0 else value / (delay_h / 24.0)
+    ev.append(dict(common, schema=SCHEMA, id=f"{lid}:REQ:DEPARTURE:{slack_h:g}", location=loc, eventType="DEPARTURE",
+                   eventClassifierCode="REQ", eventDateTime=_iso(t_req), probability=None,
+                   basis={"rule": "lowest extra voyage time within your slack (hours the ship would wait anyway); "
+                                  "a gain under one point counts as none",
+                          "slack_h": slack_h, "now": _iso(t_now), "extra_now_pct": round(x_now, 2),
+                          "extra_req_pct": round(x_req, 2), "gain_pts": round(gain, 2), "delay_h": round(delay_h, 1),
+                          "fuel_calm_t": fuel, "fuel_saved_t": None if saved_t is None else round(saved_t, 3),
+                          "fuel_eur_per_t": fuel_eur, "eua_eur": eua_eur, "ets_share": route.get("ets_share"),
+                          "value_eur": None if value is None else round(value, 0),
+                          "break_even_day_cost_eur": None if be is None else round(be, 0),
+                          "note": note, "ice": "ice" in (route.get("notes") or []),
+                          "warnings": [w.get("id") for w in route.get("warnings") or []]}))
+    h = hours(x_req)
+    if h is not None:
+        ev.append(dict(common, schema=SCHEMA, id=f"{lid}:EST:ARRIVAL:{slack_h:g}", location=loc, eventType="ARRIVAL",
+                       eventClassifierCode="EST", probability=None,
+                       eventDateTime=_iso((t_req + timedelta(hours=h) + timedelta(seconds=30)).replace(second=0, microsecond=0)),
+                       basis={"after_departure": _iso(t_req), "voyage_h": round(h, 1), "speed_kn": speed_kn,
+                              "route_nm": nm}))
     return ev
