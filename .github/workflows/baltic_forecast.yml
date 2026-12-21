@@ -3,6 +3,8 @@
 # currents, sea ice; ECMWF IFS 10 m wind). Copernicus erases old forecast cycles and ECMWF
 # open data keeps about 4 days, so this log is the only record of what Batimetrix would have
 # advised. Saved in forecasts/ on the "ais-baltic" branch; missed_departures.py scores it.
+# Also keeps the winter-port icebreaker assistance restrictions as issued (ice_window.py,
+# Digitraffic winter navigation API v2, CC BY 4.0) in winter/ on the same branch.
 # Needs the secrets COPERNICUS_USERNAME and COPERNICUS_PASSWORD.
 name: Baltic forecast log
 
@@ -48,12 +50,17 @@ jobs:
           COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUS_PASSWORD }}
         run: python baltic_forecast_log.py --portcalls aisbranch/portcalls --mrv reference/mrv_ships.csv.gz --out aisbranch/forecasts
 
+      - name: Winter navigation restrictions (ice window)
+        continue-on-error: true
+        run: python ice_window.py --snapshot aisbranch/winter
+
       - name: Save it on the ais-baltic branch
         run: |
           cd aisbranch
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if [ -d forecasts ]; then git add forecasts; fi
+          if [ -d winter ]; then git add winter; fi
           git commit -q -m "Baltic recommendation log" || exit 0
           for i in 1 2 3; do
             git push -q origin ais-baltic && exit 0

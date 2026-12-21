@@ -51,6 +51,10 @@ DECISIONS_BASE = os.environ.get(
     "DECISIONS_BASE", "https://raw.githubusercontent.com/Batimetrix/batimetrix/decisions-data")
 OCEANIA_BASE = os.environ.get(
     "OCEANIA_BASE", "https://raw.githubusercontent.com/Batimetrix/batimetrix/oceania-data")
+ICE_SNAPSHOT_URL = os.environ.get(
+    "ICE_SNAPSHOT_URL", "https://raw.githubusercontent.com/Batimetrix/batimetrix/ais-baltic/winter/latest.json")
+ICE_CACHE_S = 30 * 60
+_ICE = {"t": 0.0, "data": None}
 ONTOLOGY_BASE = os.environ.get(
     "ONTOLOGY_BASE", "https://raw.githubusercontent.com/Batimetrix/batimetrix/ontology-data")
 BALTIC_CACHE_S = 900          # re-read the Baltic feed at most every 15 min
@@ -93,7 +97,8 @@ _cache = {"black": (None, None), "baltic": {"t": 0.0, "data": None, "err": None}
           "dec_latest": {"t": 0.0, "data": None, "err": None},
           "dec_verif": {"t": 0.0, "data": None, "err": None},
           "dec_truth": {"t": 0.0, "data": None, "err": None},
-          "ontology": {"t": 0.0, "data": None, "err": None}}
+          "ontology": {"t": 0.0, "data": None, "err": None},
+          "ice_snapshot": {"t": 0.0, "data": None, "err": None}}
 
 
 def _ts(iso):
@@ -390,6 +395,53 @@ def bosphorus_data(now=None):
             "stale_days": bp.STALE_DAYS, "transit_h": bp.TRANSIT_H}
 
 
+def ice_data(now_wall=None):
+    """Winter-port assistance restrictions: read live from Digitraffic (30 min cache), else the
+    last snapshot kept on the ais-baltic branch."""
+    import ice_window as iw
+    now_wall = time.time() if now_wall is None else now_wall
+    if _ICE["data"] is not None and now_wall - _ICE["t"] < ICE_CACHE_S:
+        return _ICE["data"]
+    out = {"ports": [], "source": None, "fetched_utc": None, "error": None}
+    try:
+        out["ports"] = iw.parse(iw.get_json(timeout=12, tries=1))
+        out["source"] = "live"
+        out["fetched_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except Exception as e:  # noqa
+        out["error"] = f"live: {type(e).__name__}"
+        snap, err = _fetch_json("ice_snapshot", ICE_SNAPSHOT_URL, ICE_CACHE_S, now_wall,
+                                lambda d: isinstance(d, dict) and isinstance(d.get("ports"), list))
+        if snap:
+            out["ports"] = iw.from_json(snap["ports"])
+            out["source"] = "snapshot"
+            out["fetched_utc"] = snap.get("fetched_utc")
+        elif err:
+            out["error"] += f"; snapshot: {err}"
+    _ICE.update(t=now_wall, data=out)
+    return out
+
+
+def ice_summary(now=None):
+    import ice_window as iw
+    now = now or datetime.now(timezone.utc)
+    d = ice_data()
+    ports = []
+    for p in d["ports"]:
+        if not p["restrictions"]:
+            continue
+        cur = iw.active(p["restrictions"], now)
+        nxt = [r for r in p["restrictions"] if r["start"] and r["start"] > now]
+        ports.append({"locode": p["locode"], "name": p["name"], "country": p.get("country"),
+                      "now": cur["text"] if cur else None, "now_alts": cur["alts"] if cur else [],
+                      "since": cur["start"].strftime("%Y-%m-%dT%H:%M:%SZ") if cur and cur["start"] else None,
+                      "next": [{"start": r["start"].strftime("%Y-%m-%dT%H:%M:%SZ"), "text": r["text"], "alts": r["alts"]}
+                               for r in nxt]})
+    ports.sort(key=lambda x: (x["country"] or "", x["name"] or ""))
+    return {"made_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "source": d["source"], "fetched_utc": d["fetched_utc"],
+            "error": d["error"], "locations": len(d["ports"]), "ports": ports, "attribution": iw.ATTRIBUTION,
+            "classes": ["IA Super", "IA", "IB", "IC", "II", "III", "none"]}
+
+
 def ontology_data(now_wall=None):
     """The latest competency-question run (competency.py, ontology-data branch)."""
     data, err = _fetch_json("ontology", f"{ONTOLOGY_BASE}/competency/latest.json", LATAM_CACHE_S,
@@ -490,7 +542,28 @@ def register(app, limiter, routes_meta):
                                 "REQ": "requested for your decision (cost/loss ratio, draft or slack)",
                                 "ACT": "shown by the later analysis", "PLN": "your own plan (not set here)"},
                 "locations": locs, "tide_rules": rules, "routes": sorted(routes), "straits": [bp.LOC_ID], "events": []}
-        if loc == bp.LOC_ID:
+        ice = ice_data()
+        ice_ports = {p["locode"]: p for p in ice["ports"] if p.get("locode") and p["restrictions"]}
+        body["ice_ports"] = sorted(f"ice:{k}" for k in ice_ports)
+        body["ice_source"] = {"source": ice["source"], "fetched_utc": ice["fetched_utc"], "error": ice["error"],
+                              "locations": len(ice["ports"]), "with_restrictions": len(ice_ports)}
+        ice_q = (request.args.get("ice") or "").strip().upper().replace("ICE:", "")
+        if ice_q:
+            import ice_window as iw
+            port = ice_ports.get(ice_q) or next((p for p in ice["ports"] if p.get("locode") == ice_q), None)
+            rank = iw.norm_class((request.args.get("ice_class") or "IA").replace("_", " "))
+            rank = iw.RANK["IA"] if rank is None else rank
+            try:
+                dwt = int(min(1e6, max(0, float(request.args.get("dwt", "3000")))))
+            except ValueError:
+                dwt = 3000
+            if port:
+                from datetime import datetime as _dt3, timezone as _tz3
+                body["events"] = te.from_ice(iw, port, rank, dwt, eta or _dt3.now(_tz3.utc).replace(second=0, microsecond=0),
+                                             ice["fetched_utc"])
+            body["query"] = {"ice": ice_q, "ice_class": iw.LABEL.get(rank), "dwt": dwt, "eta": request.args.get("eta"),
+                             "found": bool(port)}
+        elif loc == bp.LOC_ID:
             ship = (request.args.get("ship") or "aframax").strip().lower()
             ship = ship if ship in ("aframax", "suezmax", "other") else "aframax"
             try:
@@ -564,6 +637,17 @@ def register(app, limiter, routes_meta):
         return Response(BOSPHORUS_PAGE, mimetype="text/html")
 
     app.add_url_rule("/api/bosphorus", "api_bosphorus", limiter.limit("30 per minute")(api_bosphorus))
+
+    def api_ice():
+        resp = jsonify(ice_summary())
+        resp.headers["Cache-Control"] = "public, max-age=600"
+        return resp
+
+    def page_ice():
+        return Response(ICE_PAGE, mimetype="text/html")
+
+    app.add_url_rule("/api/ice", "api_ice", limiter.limit("30 per minute")(api_ice))
+    app.add_url_rule("/ice", "page_ice", limiter.limit("60 per minute")(page_ice))
     app.add_url_rule("/bosphorus", "page_bosphorus", limiter.limit("60 per minute")(page_bosphorus))
     app.add_url_rule("/ontology", "page_ontology", limiter.limit("60 per minute")(page_ontology))
 
@@ -636,6 +720,7 @@ td.advcell .adv{white-space:nowrap}
     <button class="btn" id="l_tr" onclick="setLang('tr')">TR</button>
     <a class="btn" id="nav_other" href="/arrivals" data-t="arr">Early arrivals</a>
     <a class="btn" id="nav_bos" href="/bosphorus" data-t="bos">Bosphorus window</a>
+    <a class="btn" id="nav_ice" href="/ice" data-t="ice">Ice window</a>
     <a class="btn" href="/" data-t="back">Back to the platform</a>
   </div>
 </header>
@@ -660,7 +745,7 @@ td.advcell .adv{white-space:nowrap}
 </div>
 <script>
 const T={
- en:{title:"Departure bulletin",back:"Back to the platform",arr:"Early arrivals",bos:"Bosphorus window",loading:"Loading…",
+ en:{title:"Departure bulletin",back:"Back to the platform",arr:"Early arrivals",bos:"Bosphorus window",ice:"Ice window",loading:"Loading…",
   intro:"For each route: what leaving now costs, the best departure inside your slack, and what that is worth. The figures are extra voyage time against calm water at a constant engine setting, which is also extra fuel; a negative figure means currents or following weather help.",
   s_slack:"Slack: hours the ship can wait at no cost",s_day:"Ship time, EUR/day",s_fuel_bs:"Fuel, Black Sea, EUR/t",s_fuel_bal:"Fuel, Baltic (0.1 % S), EUR/t",
   key:"Waiting is only free inside the ship's slack: hours it would otherwise spend waiting at the destination (berth or cargo not ready, laycan later). Outside it, ship time usually costs far more than the fuel saved, so set the slack you really have. The prices are examples; enter your own.",
@@ -673,7 +758,7 @@ const T={
   ice:"sea ice",cut:"route partly outside model",warn:"NAVAREA",none:"No routes with forecast data right now.",
   src:"Sources",hs:"max wave",slot:"slot",nofeed:"Baltic forecast not available right now.",gw:"In force in the area:",
   noslack:(h,c,b)=>`Without slack: ${h} h of ship time ≈ ${c}; pays only below ${b}/day`,more:"More slack would help:"},
- tr:{title:"Kalkış bülteni",back:"Platforma dön",arr:"Erken varışlar",bos:"Boğaz penceresi",loading:"Yükleniyor…",
+ tr:{title:"Kalkış bülteni",back:"Platforma dön",arr:"Erken varışlar",bos:"Boğaz penceresi",ice:"Buz penceresi",loading:"Yükleniyor…",
   intro:"Her rota için: şimdi kalkmanın maliyeti, zaman payınız içindeki en iyi kalkış saati ve bunun parasal değeri. Rakamlar sakin denize göre ekstra sefer süresidir; sabit makine ayarında bu aynı zamanda ekstra yakıttır. Eksi değer, akıntının ya da arkadan gelen havanın yardım ettiği anlamına gelir.",
   s_slack:"Zaman payı: geminin bedelsiz bekleyebileceği saat",s_day:"Gemi zamanı, €/gün",s_fuel_bs:"Yakıt, Karadeniz, €/t",s_fuel_bal:"Yakıt, Baltık (%0,1 S), €/t",
   key:"Beklemek yalnızca geminin zaman payı içinde bedavadır: gemi varış limanında zaten bekleyecekse (rıhtım ya da yük hazır değilse, laycan daha geçse). Payın dışında gemi zamanı çoğu zaman kazanılan yakıttan çok daha pahalıdır; bu yüzden gerçek payınızı seçin. Fiyatlar örnektir; kendi rakamlarınızı girin.",
@@ -1790,7 +1875,7 @@ const T={
   sea:"Spent at sea instead of at anchor",seak:"{f} t fuel saved (reference tanker)",left:"Left at anchor",
   days:"Daylight windows, next 10 days (Istanbul time)",ledger:"Reported delays (ledger)",rules:"The rules behind the window",
   col_d:"Date",col_w:"What",col_v:"Value",col_s:"Source",m_round_trip_days:"round-trip excess delay (days)",m_southbound_days:"southbound delay (days)",
-  m_northbound_days:"northbound delay (days)",m_waiting_ships:"ships waiting",m_cost_usd_bbl:"waiting cost (USD per barrel)",
+  m_northbound_days:"northbound delay (days)",m_waiting_ships:"ships waiting",m_cost_usd_bbl:"waiting cost (USD per barrel)",m_transits_year:"transits in the year",
   aframax:"Aframax",suezmax:"Suezmax",other:"Other (own rate)",
   note:"Decision support only. The Turkish Straits Vessel Traffic Service decides every transit. Day rates: Riverlake (Dec 2026) or your own. Reference tanker: EU MRV 2025 median. Sunrise and sunset: NOAA equation at the strait, checked against published Istanbul times to the minute."},
  tr:{title:"Boğaz geçiş penceresi",exp:"deneysel",back:"Platforma dön",bul:"Kalkış bülteni",cq:"Ontoloji testleri",loading:"Yükleniyor…",
@@ -1804,7 +1889,7 @@ const T={
   sea:"Demir yerine denizde geçen",seak:"{f} t yakıt tasarrufu (referans tanker)",left:"Demirde kalan",
   days:"Gün ışığı pencereleri, önümüzdeki 10 gün (TSİ)",ledger:"Bildirilen gecikmeler (defter)",rules:"Pencerenin dayandığı kurallar",
   col_d:"Tarih",col_w:"Ne",col_v:"Değer",col_s:"Kaynak",m_round_trip_days:"gidiş-dönüş fazla gecikme (gün)",m_southbound_days:"güneye gecikme (gün)",
-  m_northbound_days:"kuzeye gecikme (gün)",m_waiting_ships:"bekleyen gemi",m_cost_usd_bbl:"bekleme maliyeti (USD/varil)",
+  m_northbound_days:"kuzeye gecikme (gün)",m_waiting_ships:"bekleyen gemi",m_cost_usd_bbl:"bekleme maliyeti (USD/varil)",m_transits_year:"yıllık geçiş",
   aframax:"Aframax",suezmax:"Suezmax",other:"Diğer (kendi ücretin)",
   note:"Yalnızca karar desteğidir. Her geçişe Türk Boğazları Gemi Trafik Hizmetleri karar verir. Günlük ücretler: Riverlake (Aralık 2026) ya da kendi rakamın. Referans tanker: AB MRV 2025 medyanı. Gün doğumu ve batımı: Boğaz için NOAA denklemi, yayımlanan İstanbul saatleriyle dakikasına kadar karşılaştırıldı."}};
 let L=(new URLSearchParams(location.search).get("lang"))||(((navigator.language||"").toLowerCase().slice(0,2))==="tr"?"tr":"en");
@@ -1880,6 +1965,118 @@ function showPlan(){
 }
 function setLang(l){L=l;render();}
 async function load(){try{const r=await fetch("/api/bosphorus");DATA=await r.json();}catch(e){}render();}
+render();load();
+</script>
+</body>
+</html>
+""".replace("<!--STYLE-->", _STYLE).replace("<!--LCSS-->", _LCSS)
+
+
+ICE_PAGE = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Ice window | BATIMETRIX</title>
+<!--STYLE-->
+<!--LCSS-->
+<style>h2{font-size:18px;margin-top:28px;letter-spacing:-0.01em}
+.plan{margin-top:14px;border-radius:16px;background:var(--panel);padding:16px}
+.plan .row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.plan label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:4px}
+.plan input,.plan select{font:inherit;font-size:14px;padding:8px 10px;border-radius:10px;border:1px solid #D2D2D7;background:#FFFFFF;color:var(--ink)}
+.verdict{margin-top:14px;background:#FFFFFF;border-radius:12px;padding:14px;font-size:14px;line-height:1.5}
+.verdict b.ok{color:var(--green)}.verdict b.no{color:#8E1B1B}
+td small{display:block;color:var(--mute);font-size:11px}</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <a class="logo" href="/">BATIMETRIX</a>
+  <div class="hdr-r">
+    <button class="btn" id="l_en" onclick="setLang('en')">EN</button>
+    <button class="btn" id="l_tr" onclick="setLang('tr')">TR</button>
+    <a class="btn" id="nav_bul" href="/bulletin" data-t="bul">Departure bulletin</a>
+    <a class="btn" id="nav_cq" href="/ontology" data-t="cq">Ontology tests</a>
+    <a class="btn" href="/" data-t="back">Back to the platform</a>
+  </div>
+</header>
+<h1><span data-t="title">Ice window</span><span class="exp" data-t="exp">experimental</span></h1>
+<p class="sub" data-t="intro" style="white-space:normal"></p>
+<div id="out"><p class="sub" style="margin-top:20px" data-t="loading">Loading…</p></div>
+<div class="foot" id="foot"></div>
+</div>
+<script>
+const T={
+ en:{title:"Ice window",exp:"experimental",back:"Back to the platform",bul:"Departure bulletin",cq:"Ontology tests",loading:"Loading…",
+  intro:"In winter, Finland and Sweden give icebreaker assistance only to ships that meet each port's restriction: a minimum ice class and deadweight. Restrictions are announced ahead with a start date, so they make a window: a ship that qualifies today may have to arrive before a stricter rule starts, and one that does not must wait for the spring easing.",
+  check:"Check a ship",port:"Port",cls:"Ice class",dwt:"Deadweight (t)",eta:"ETA (UTC)",go:"Check",
+  yes:"Qualifies for icebreaker assistance at its ETA.",until:"The window closes {t}: a stricter restriction ({r}) starts then; arrive before it.",open:"No stricter restriction is announced.",
+  no:"Does not qualify at its ETA (in force: {r}).",from:"It qualifies again from {t}.",never:"No easing is announced.",
+  ports:"Ports with restrictions",col_p:"Port",col_n:"In force now",col_x:"Announced",none:"none",since:"since {t}",
+  nodata:"No restrictions are in force or announced right now.",src_live:"read live from Digitraffic {t}",src_snap:"from the last snapshot ({t}): the live source did not answer",
+  err:"The restrictions could not be read right now.",
+  note:"Decision support only: icebreaker assistance is decided by the Finnish and Swedish winter navigation services. Ice classes, highest first: IA Super, IA, IB, IC, II, III; \"I\" in a restriction means IC or higher."},
+ tr:{title:"Buz penceresi",exp:"deneysel",back:"Platforma dön",bul:"Kalkış bülteni",cq:"Ontoloji testleri",loading:"Yükleniyor…",
+  intro:"Kışın Finlandiya ve İsveç buzkıran yardımını yalnızca her limanın kısıtlamasını karşılayan gemilere verir: en düşük buz sınıfı ve tonaj (DWT). Kısıtlamalar başlangıç tarihiyle önceden duyurulur, yani bir pencere oluşturur: bugün yardım alabilen bir gemi daha sıkı kural başlamadan varmak zorunda kalabilir; alamayan gemi baharda gevşemeyi bekler.",
+  check:"Bir gemiyi kontrol et",port:"Liman",cls:"Buz sınıfı",dwt:"Tonaj (t)",eta:"ETA (UTC)",go:"Kontrol et",
+  yes:"ETA'sında buzkıran yardımı alabilir.",until:"Pencere {t} tarihinde kapanıyor: o gün daha sıkı bir kısıtlama ({r}) başlıyor; ondan önce var.",open:"Daha sıkı bir kısıtlama duyurulmadı.",
+  no:"ETA'sında yardım alamaz (yürürlükte: {r}).",from:"{t} tarihinden itibaren yeniden alabilir.",never:"Duyurulmuş bir gevşeme yok.",
+  ports:"Kısıtlama olan limanlar",col_p:"Liman",col_n:"Şu an yürürlükte",col_x:"Duyurulan",none:"yok",since:"{t} tarihinden beri",
+  nodata:"Şu an yürürlükte ya da duyurulmuş bir kısıtlama yok.",src_live:"Digitraffic'ten canlı okundu {t}",src_snap:"son kayıttan ({t}): canlı kaynak cevap vermedi",
+  err:"Kısıtlamalar şu an okunamadı.",
+  note:"Yalnızca karar desteğidir: buzkıran yardımına Fin ve İsveç kış seyri servisleri karar verir. Buz sınıfları, en yüksekten: IA Super, IA, IB, IC, II, III; kısıtlamada \"I\", IC ya da üstü demektir."}};
+let L=(new URLSearchParams(location.search).get("lang"))||(((navigator.language||"").toLowerCase().slice(0,2))==="tr"?"tr":"en");
+if(!T[L])L="en";
+let DATA=null,CHK=null;
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const t=k=>(T[L]&&T[L][k])||T.en[k]||k;
+const fill=(s,o)=>s.replace(/\{(\w+)\}/g,(m,k)=>o[k]!=null?o[k]:m);
+const d16=s=>s?s.slice(0,16).replace("T"," "):"";
+function render(){
+  document.documentElement.lang=L;
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
+  ["en","tr"].forEach(x=>document.getElementById("l_"+x).classList.toggle("on",L===x));
+  document.getElementById("nav_bul").href="/bulletin?lang="+L;document.getElementById("nav_cq").href="/ontology?lang="+L;
+  if(!DATA)return;
+  let h="";
+  if(DATA.error&&!DATA.source)h+=`<div class="warnbar" style="margin-top:16px">${t("err")}</div>`;
+  else if(DATA.source==="snapshot")h+=`<div class="warnbar" style="margin-top:16px">${fill(t("src_snap"),{t:d16(DATA.fetched_utc)})}</div>`;
+  const ports=DATA.ports||[];
+  h+=`<h2>${t("check")}</h2><div class="plan"><div class="row">
+    <label>${t("port")}<select id="i_port">${ports.map(p=>`<option value="${esc(p.locode)}">${esc(p.name)} (${esc(p.locode)})</option>`).join("")}</select></label>
+    <label>${t("cls")}<select id="i_cls">${DATA.classes.map(c=>`<option${c==="IA"?" selected":""}>${esc(c)}</option>`).join("")}</select></label>
+    <label>${t("dwt")}<input type="number" id="i_dwt" value="3000" min="0" step="100" style="width:110px"></label>
+    <label>${t("eta")}<input type="datetime-local" id="i_eta"></label>
+    <button class="btn" onclick="runCheck()">${t("go")}</button></div><div id="chk"></div></div>`;
+  h+=`<h2>${t("ports")}</h2>`;
+  if(!ports.length)h+=`<p class="sub">${t("nodata")}</p>`;
+  else{h+=`<div class="tw"><table><thead><tr><th>${t("col_p")}</th><th>${t("col_n")}</th><th>${t("col_x")}</th></tr></thead><tbody>`;
+    ports.forEach(p=>{h+=`<tr><td>${esc(p.name)}<small>${esc(p.locode)}</small></td><td>${p.now?esc(p.now):t("none")}${p.since?`<small>${fill(t("since"),{t:d16(p.since)})}</small>`:""}</td><td>${p.next.length?p.next.map(n=>`${esc(n.start.slice(0,10))}: ${esc(n.text)}`).join("<br>"):"–"}</td></tr>`;});
+    h+=`</tbody></table></div>`;}
+  document.getElementById("out").innerHTML=h;
+  document.getElementById("foot").innerHTML=`<p>${esc(t("note"))}</p><p>${DATA.source==="live"?esc(fill(t("src_live"),{t:d16(DATA.fetched_utc)})):""} · ${esc(DATA.attribution)} · <a href="/api/ice">/api/ice</a> · <a href="https://github.com/Batimetrix/batimetrix/blob/main/ice_window.py" target="_blank" rel="noopener">ice_window.py</a></p>`;
+  const e=document.getElementById("i_eta");
+  if(CHK){document.getElementById("i_port").value=CHK.port;document.getElementById("i_cls").value=CHK.cls;document.getElementById("i_dwt").value=CHK.dwt;e.value=CHK.etaLocal;showCheck();}
+  else{e.value=new Date(Date.now()+48*3600000).toISOString().slice(0,13)+":00";if(ports.length)runCheck();}
+}
+async function runCheck(){
+  const port=document.getElementById("i_port").value,cls=document.getElementById("i_cls").value,dwt=document.getElementById("i_dwt").value,etaLocal=document.getElementById("i_eta").value;
+  if(!port)return;
+  const qs=new URLSearchParams({ice:port,ice_class:cls,dwt,eta:etaLocal+":00Z"});
+  try{const r=await fetch("/api/time-events?"+qs.toString());const b=await r.json();CHK={port,cls,dwt,etaLocal,ev:b.events||[]};}catch(err){CHK={port,cls,dwt,etaLocal,ev:[]};}
+  showCheck();
+}
+function showCheck(){
+  const o=document.getElementById("chk");if(!o||!CHK)return;
+  const r=CHK.ev.find(e=>e.eventClassifierCode==="REQ");if(!r){o.innerHTML="";return;}
+  const b=r.basis;let h;
+  if(b.eligible_at_eta)h=`<b class="ok">${t("yes")}</b> `+(b.eligible_until?fill(t("until"),{t:d16(b.eligible_until),r:esc((CHK.ev.find(e=>e.start===b.eligible_until)||{basis:{text:"?"}}).basis.text)}):t("open"));
+  else h=`<b class="no">${fill(t("no"),{r:esc(b.restriction_at_eta||"?")})}</b> `+(b.eligible_from?fill(t("from"),{t:d16(b.eligible_from)}):t("never"));
+  o.innerHTML=`<div class="verdict">${h}</div>`;
+}
+function setLang(l){L=l;render();}
+async function load(){try{const r=await fetch("/api/ice");DATA=await r.json();}catch(e){}render();}
 render();load();
 </script>
 </body>

@@ -61,6 +61,7 @@ class Site:
 
     def __init__(self, base, log):
         self.base, self.log, self.cache, self.first = base.rstrip("/"), log, {}, True
+        self.last_te = 0.0
 
     def get(self, path, **params):
         q = urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})
@@ -68,6 +69,11 @@ class Site:
         if url in self.cache:
             return self.cache[url]
         last = None
+        if path == "/api/time-events":           # the site allows 30 a minute
+            wait = 2.1 - (time.time() - self.last_te)
+            if wait > 0:
+                time.sleep(wait)
+            self.last_te = time.time()
         for attempt in range(4):
             try:
                 req = urllib.request.Request(url, headers={"User-Agent": "tirion-competency"})
@@ -80,7 +86,7 @@ class Site:
             except Exception as e:  # noqa
                 last = e
                 self.log(f"  {path}: {type(e).__name__} {e} (try {attempt + 1})")
-                time.sleep(15 if getattr(e, "code", None) == 429 else 8)
+                time.sleep(30 if getattr(e, "code", None) == 429 else 8)
         raise RuntimeError(f"{path}: {type(last).__name__}")
 
     def url(self, path, **params):
@@ -130,10 +136,10 @@ def event_checks(events):
     bad = []
     for e in events:
         times = [e.get("eventDateTime")] if "eventDateTime" in e else [e.get("start"), e.get("end")]
-        try:
+        try:                                  # an interval may be open-ended (no end yet)
             ok_t = all(t is None or p(t) for t in times) and (e.get("eventDateTime") is not None or
                                                              e.get("eventClassifierCode") == "REQ" or
-                                                             (e.get("start") and e.get("end")))
+                                                             bool(e.get("start")))
         except ValueError:
             ok_t = False
         if e.get("schema") != SCHEMA or e.get("eventClassifierCode") not in CLASSIFIERS or not ok_t \
@@ -506,6 +512,127 @@ def cq_bosphorus(site, ctx):
     return st, ans, checks, {"call": site.url("/api/time-events", loc="tr_bosphorus", eta=eta, ship="aframax")}
 
 
+ICE_LADDER = ("IA Super", "IA", "IC", "II")
+ICE_RANK = {"IA Super": 5, "IA": 4, "IB": 3, "IC": 2, "II": 1, "III": 0, "none": -1}
+
+
+def ice_recompute(rs_events, cls, dwt, eta):
+    """Eligibility at the ETA and the next change, worked out again from the published
+    restriction events alone (independent of the site's own window logic)."""
+    rs = [(p(e["start"]) if e.get("start") else None, p(e["end"]) if e.get("end") else None,
+           e["basis"]["alternatives"]) for e in rs_events]
+    floor = datetime.min.replace(tzinfo=timezone.utc)
+
+    def ok(t):
+        act = [r for r in rs if (r[0] is None or r[0] <= t) and (r[1] is None or t < r[1])]
+        if not act:
+            return True
+        cur = max(act, key=lambda r: r[0] or floor)
+        return any(ICE_RANK[cls] >= ICE_RANK[a["min_ice_class"]] and dwt >= a["min_dwt"] for a in cur[2])
+
+    t0 = p(eta)
+    e0 = ok(t0)
+    for t in sorted({r[0] for r in rs if r[0] and r[0] > t0} | {r[1] for r in rs if r[1] and r[1] > t0}):
+        if ok(t) != e0:
+            return e0, (iso(t) if e0 else None), (None if e0 else iso(t))
+    return e0, None, None
+
+
+def cq_ice_window(site, ctx):
+    body = site.get("/api/time-events")
+    if "ice_ports" not in body:
+        return "gap", {"en": "No object yet. Planned object: ice window.", "tr": "Henüz nesne yok. Planlanan nesne: buz penceresi."}, \
+            [check("object listed by /api/time-events", False, "planned")], {"call": "/api/time-events"}
+    src, ports = body.get("ice_source") or {}, body.get("ice_ports") or []
+    if not src.get("source"):
+        return "fail", None, [check("restrictions read (live or snapshot)", False, str(src.get("error")))], {"call": "/api/time-events"}
+    if not ports:
+        return "weak", {"en": f"No assistance restriction is in force or announced at the {src.get('locations')} winter locations read.",
+                        "tr": f"Okunan {src.get('locations')} kış lokasyonunun hiçbirinde yürürlükte ya da duyurulmuş kısıtlama yok."}, \
+            [check("restrictions read", True, src.get("source"))], {"call": "/api/ice"}
+    pick = "ice:FIOUL" if "ice:FIOUL" in ports else ports[0]
+    code = pick.split(":", 1)[1]
+    eta = iso((now_utc() + timedelta(hours=48)).replace(minute=0, second=0, microsecond=0))
+
+    asked = {}
+
+    def ask(cls, dwt):
+        b = site.get("/api/time-events", ice=code, ice_class=cls, dwt=dwt, eta=eta)
+        ctx["te_bodies"].append(b)
+        asked[(cls, dwt)] = b.get("events") or []
+        return asked[(cls, dwt)]
+
+    ev = ask("IA", 3000)
+    rs = [e for e in ev if e.get("eventType") == "ICE_RESTRICTION"]
+    rq = [e for e in ev if e.get("eventClassifierCode") == "REQ"]
+    ok_parse = bool(rs) and all(a["min_ice_class"] in ("IA Super", "IA", "IB", "IC", "II", "III") and a["min_dwt"] > 0
+                                for e in rs for a in e["basis"]["alternatives"])
+    checks = [check("restrictions parsed: known ice class and a deadweight", ok_parse, f"{len(rs)} restrictions"),
+              check("one REQ ARRIVAL", len(rq) == 1, f"{len(rq)}")]
+    if len(rq) == 1:
+        b = rq[0]["basis"]
+        t = rq[0].get("eventDateTime")
+        if b["eligible_at_eta"]:
+            checks.append(check("qualifies at ETA → REQ = ETA, window closes after it",
+                                t == eta and (b["eligible_until"] is None or p(b["eligible_until"]) > p(eta)),
+                                f"REQ {t}, until {b['eligible_until']}"))
+        else:
+            checks.append(check("does not qualify at ETA → REQ is the first time it qualifies, after the ETA",
+                                t is None or p(t) > p(eta), f"REQ {t}"))
+        edges = {e.get("start") for e in rs} | {e.get("end") for e in rs}
+        for k in ("eligible_until", "eligible_from"):
+            if b.get(k):
+                checks.append(check(f"{k} falls on a restriction's start or end", b[k] in edges, b[k]))
+    elig = []
+    for cls in ICE_LADDER:
+        r = req_of(ask(cls, 3000))
+        elig.append(bool(r and r[0]["basis"]["eligible_at_eta"]))
+    checks.append(check("axiom: a higher ice class never qualifies less (IA Super ≥ IA ≥ IC ≥ II)",
+                        all(elig[i] >= elig[i + 1] for i in range(len(elig) - 1)),
+                        ", ".join(f"{c}: {e}" for c, e in zip(ICE_LADDER, elig))))
+    small, big = (lambda r: bool(r and r[0]["basis"]["eligible_at_eta"]))(req_of(ask("IC", 1000))), \
+        (lambda r: bool(r and r[0]["basis"]["eligible_at_eta"]))(req_of(ask("IC", 10000)))
+    checks.append(check("axiom: a bigger ship never qualifies less (IC 10,000 t ≥ IC 1,000 t)", big >= small,
+                        f"1000 t: {small}, 10000 t: {big}"))
+    bad = []
+    for (cls, dwt), evs in asked.items():
+        r = req_of(evs)
+        if not r:
+            bad.append(f"{cls} {dwt}: no REQ")
+            continue
+        b = r[0]["basis"]
+        exp = ice_recompute([e for e in evs if e.get("eventType") == "ICE_RESTRICTION"], cls, dwt, eta)
+        got = (b["eligible_at_eta"], b.get("eligible_until"), b.get("eligible_from"))
+        if got != exp:
+            bad.append(f"{cls} {dwt}: site {got}, recomputed {exp}")
+    checks.append(check("every answer agrees with the published restrictions, worked out again independently",
+                        not bad, "; ".join(bad[:3]) or f"{len(asked)} ships"))
+    st = status_of(checks, weak=src.get("source") != "live")
+    ans = None
+    if len(rq) == 1:
+        b = rq[0]["basis"]
+        name = (rq[0].get("location") or {}).get("name") or code
+        cur = b.get("restriction_at_eta")
+        if b["eligible_at_eta"]:
+            en = f"{name}: an IA ship of 3,000 t qualifies for icebreaker assistance at ETA {eta[5:16].replace('T', ' ')} (in force: {cur or 'none'})"
+            tr = f"{name}: IA sınıfı 3.000 t'luk bir gemi {eta[5:16].replace('T', ' ')} ETA'sında buzkıran yardımı alabilir (yürürlükte: {cur or 'yok'})"
+            if b["eligible_until"]:
+                en += f"; the window closes {b['eligible_until'][:16].replace('T', ' ')}, arrive before it."
+                tr += f"; pencere {b['eligible_until'][:16].replace('T', ' ')} tarihinde kapanıyor, ondan önce var."
+            else:
+                en += "; no stricter restriction announced."
+                tr += "; daha sıkı bir kısıtlama duyurulmadı."
+        else:
+            en = f"{name}: an IA ship of 3,000 t does not qualify at its ETA (in force: {cur})" + (
+                f"; it qualifies again from {b['eligible_from'][:16].replace('T', ' ')}." if b["eligible_from"] else "; no easing announced.")
+            tr = f"{name}: IA sınıfı 3.000 t'luk bir gemi ETA'sında yardım alamaz (yürürlükte: {cur})" + (
+                f"; {b['eligible_from'][:16].replace('T', ' ')} tarihinden itibaren alabilir." if b["eligible_from"] else "; duyurulmuş gevşeme yok.")
+        n = len(ports)
+        ans = {"en": en + f" {n} winter ports have restrictions ({src.get('source')}).",
+               "tr": tr + f" {n} kış limanında kısıtlama var ({'canlı' if src.get('source') == 'live' else 'son kayıt'})."}
+    return st, ans, checks, {"call": site.url("/api/time-events", ice=code, ice_class="IA", dwt=3000, eta=eta)}
+
+
 def gap(keywords, plan):
     def run(site, ctx):
         body = site.get("/api/time-events")
@@ -572,11 +699,9 @@ QUESTIONS = [
            "en": "When was the Baltic forecast log issued, and is it fresh?"},
      "run": lambda s, c: cq_fresh(s, c, "baltic")},
     {"id": "B7", "sea": "baltic", "branch": "windows", "kind": "question",
-     "q": {"tr": "Oulu'ya giden IA buz sınıfı 3.000 DWT bir gemi buzkıran yardımı alabilir mi; ne kadar bekler?",
-           "en": "Can a 3,000 DWT ice-class IA ship bound for Oulu get icebreaker assistance, and how long will it wait?"},
-     "run": gap(("ice_window", "icebreaker", "winter_nav", "buz"),
-                {"tr": "Planlanan nesne: buz penceresi (Fin yardım kısıtlamaları, Digitraffic kış seyri API'si).",
-                 "en": "Planned object: ice window (Finnish assistance restrictions, Digitraffic winter navigation API)."})},
+     "q": {"tr": "Oulu'ya giden IA buz sınıfı 3.000 DWT bir gemi buzkıran yardımı alabilir mi; pencere ne zaman kapanıyor ya da açılıyor?",
+           "en": "Can a 3,000 DWT ice-class IA ship bound for Oulu get icebreaker assistance, and when does that window close or open?"},
+     "run": lambda s, c: cq_ice_window(s, c)},
     # Core axioms (Tirion as a whole)
     {"id": "T1", "sea": "core", "branch": "axiom", "kind": "axiom",
      "q": {"tr": "Aksiyom: her olay DCSA zaman dilinde (EST / REQ / PLN / ACT) ve şemaya uygun yazılır.",

@@ -24,6 +24,12 @@ the rule for large ships), EST "STRAIT_WAITING" from the latest reported delay (
 and source), and for a given ETA an EST "STRAIT_TRANSIT" (after the wait, moved into daylight)
 and the REQ "ARRIVAL": as late as a slower approach allows, so part of the wait is spent at sea.
 
+Ice (Baltic winter ports, ice_window.py): every assistance restriction is an EST
+"ICE_RESTRICTION" (minimum ice class and deadweight, from its start date); for a ship (ice
+class, deadweight) and ETA the REQ "ARRIVAL" is the ETA if the ship qualifies for icebreaker
+assistance then (with the time its window closes, if a stricter restriction is announced), or
+the first time it qualifies again.
+
 This is aligned with the pattern, not a certified DCSA message: field names follow the
 standard's spirit (eventClassifierCode, eventDateTime) inside Tirion's own envelope.
 
@@ -219,4 +225,38 @@ def from_strait(bp, issued, eta, ship="aframax", rate_usd=None, approach_nm=None
                               "delay_h": round(pl["delay_h"], 1), "ship": ship, "day_rate_usd": pl["day_rate_usd"],
                               "rate_source": pl["rate_source"], "delay_cost_usd": round(pl["delay_cost_usd"], 0),
                               "stale_queue": q["stale"]}))
+    return ev
+
+
+def from_ice(iw, port, rank, dwt, eta, issued, now=None):
+    """Icebreaker-assistance window at one winter port for one ship."""
+    now = now or datetime.now(timezone.utc)
+    lid = f"ice:{port['locode']}"
+    loc = {"id": lid, "name": port["name"], "region": "Baltic Sea", "country": port.get("country"), "lat": None, "lon": None}
+    common = {"schema": SCHEMA, "issued": issued, "location": loc, "attribution": iw.ATTRIBUTION}
+    ev = []
+    for r in port["restrictions"]:
+        ev.append(dict(common, id=f"{lid}:EST:ICE_RESTRICTION:{_iso(r['start']) if r['start'] else 'open'}",
+                       eventType="ICE_RESTRICTION", eventClassifierCode="EST", probability=None,
+                       start=_iso(r["start"]) if r["start"] else None, end=_iso(r["end"]) if r["end"] else None,
+                       basis={"text": r["text"], "alternatives": [{"min_ice_class": a["class"], "min_dwt": a["dwt"]}
+                                                                  for a in r["alts"]],
+                              "announced": bool(r["start"] and r["start"] > now)}))
+    w = iw.window(port, rank, dwt, eta)
+    cur = w["restriction"]
+    if w["eligible"]:
+        t_req = eta
+        rule = "you qualify for icebreaker assistance at your ETA" + (
+            "; arrive before the stricter restriction starts" if w["eligible_until"] else "")
+    else:
+        t_req = w["eligible_from"]
+        rule = "you do not qualify at your ETA; the request is the first time you qualify again" if t_req else \
+            "you do not qualify at your ETA and no easing is announced"
+    ev.append(dict(common, id=f"{lid}:REQ:ARRIVAL:{_iso(eta)}:{rank}:{dwt}", eventType="ARRIVAL", eventClassifierCode="REQ",
+                   eventDateTime=_iso(t_req) if t_req else None, probability=None,
+                   basis={"rule": rule, "eta": _iso(eta), "ice_class": iw.LABEL.get(rank, str(rank)), "dwt": dwt,
+                          "eligible_at_eta": w["eligible"],
+                          "eligible_until": _iso(w["eligible_until"]) if w["eligible_until"] else None,
+                          "eligible_from": _iso(w["eligible_from"]) if w["eligible_from"] else None,
+                          "restriction_at_eta": cur["text"] if cur else None}))
     return ev

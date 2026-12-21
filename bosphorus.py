@@ -64,13 +64,16 @@ RULES = [
 
 # Reported delays: facts with date and link. metric: round_trip_days (excess delay for a
 # Black Sea - Mediterranean round trip through both straits), southbound_days,
-# northbound_days, waiting_ships, cost_usd_bbl.
+# northbound_days, waiting_ships, cost_usd_bbl, transits_year. Checked again on 22 Dec 2026:
+# no newer published delay figure than 4 Dec 2026 was found.
 REPORTS = [
     {"date": "2026-12-04", "metric": "round_trip_days", "value": 12, "scope": "crude tankers, Bosphorus + Dardanelles, both ways",
      "source": "Riverlake via Reuters (Baird Maritime)",
      "url": "https://www.bairdmaritime.com/shipping/tankers/tanker-bottlenecks-in-the-turkish-straits-push-up-russian-oil-export-costs"},
     {"date": "2026-12-04", "metric": "cost_usd_bbl", "value": 5.22, "scope": "80,000 t tanker, waiting only (2026 average 0.95)",
      "source": "Riverlake via Dunya (Eastern Herald)", "url": RATE_SOURCE},
+    {"date": "2026-12-04", "metric": "cost_usd_bbl", "value": 3.84, "scope": "Suezmax, waiting only",
+     "source": "Finway (Riverlake data)", "url": "https://finway.com.ua/en/waiting-for-tankers-the-bosporus/"},
     {"date": "2026-12-02", "metric": "waiting_ships", "value": 39, "north": 7, "south": 32,
      "scope": "vessels waiting to pass the Bosphorus, as the Transport Minister put it (7 north, 32 south)",
      "source": "Transport Minister via Eastern Herald", "url": RATE_SOURCE},
@@ -79,6 +82,9 @@ REPORTS = [
      "url": "https://www.bairdmaritime.com/shipping/tankers/tanker-bottlenecks-in-the-turkish-straits-push-up-russian-oil-export-costs"},
     {"date": "2026-11-30", "metric": "round_trip_days", "value": 4, "period": "2026-01/2026-11", "scope": "2026 average to date",
      "source": "Riverlake via Dunya (Eastern Herald)", "url": RATE_SOURCE},
+    {"date": "2025-12-31", "metric": "transits_year", "value": 40172, "period": "2025",
+     "scope": "ships through the Istanbul Strait in 2025 (about 110 a day); 24,608 took a pilot",
+     "source": "Halk TV (Ministry figures)", "url": "https://halktv.com.tr/gundem/dunyanin-incisinden-40-bin-gemi-gecti-1007562h"},
     {"date": "2025-12-12", "metric": "round_trip_days", "value": 12, "scope": "up from about 7 a week earlier",
      "source": "Reuters via MarineLink", "url": "https://www.marinelink.com/news/oil-tankers-delayed-days-turkish-straits-533460"},
     {"date": "2022-12-07", "metric": "southbound_days", "value": 10, "scope": "insurance-proof dispute after the G7 price cap (3 days before)",
