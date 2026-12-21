@@ -1,5 +1,5 @@
 {
- "issued_utc": "2026-12-20T22:19:20Z",
+ "issued_utc": "2026-12-21T00:23:50Z",
  "point": [
   -41.42,
   174.55
@@ -145,7 +145,7 @@
  },
  "outlook": {
   "status_now": "open",
-  "hs_now": 1.25,
+  "hs_now": 1.23,
   "next_change": null,
   "windows": [],
   "days": [
@@ -211,12 +211,6 @@
    }
   ],
   "steps": [
-   [
-    "2026-12-20T18:00Z",
-    1.54,
-    6.6,
-    310.0
-   ],
    [
     "2026-12-20T21:00Z",
     1.25,
@@ -665,6 +659,6 @@
  },
  "attribution": "E.U. Copernicus Marine Service Information",
  "log": [
-  "    cmems_mod_glo_wav_anfc_0.083deg_PT3H-i: 77 times, cell (-41.41666666666667, 174.58333333333331)"
+  "    cmems_mod_glo_wav_anfc_0.083deg_PT3H-i: 76 times, cell (-41.41666666666667, 174.58333333333331)"
  ]
 }
