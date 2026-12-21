@@ -5,7 +5,7 @@
   "data_start": "2026-12-02T00:00:00",
   "data_end": "2026-12-12T00:00:00",
   "grid_resolution_deg": 0.5,
-  "generated_utc": "2026-12-15T00:56:46Z",
+  "generated_utc": "2026-12-21T14:34:19Z",
   "current_note": "Anomaly geostrophic current derived from SSHA gradients (not total current).",
   "currents_source": "OSCAR_L4_OC_NRT_V2.0 (NASA PO.DAAC / ESR), total surface current, 0.25 deg, daily",
   "currents_date": "2026-11-30T00:00:00"
@@ -131,21 +131,77 @@
    "v": null,
    "speed": null
   },
-  "44.00,31.00": {
-   "ssha": 0.0777,
-   "counts": 284,
+  "46.33,30.80": {
+   "ssha": 0.1467,
+   "counts": 253,
    "nearest_cell": false,
-   "u": -0.0235,
-   "v": 0.0197,
-   "speed": 0.0307
+   "u": null,
+   "v": null,
+   "speed": null
   },
-  "42.50,32.00": {
-   "ssha": 0.0717,
-   "counts": 324,
+  "46.18,30.68": {
+   "ssha": 0.1467,
+   "counts": 253,
    "nearest_cell": false,
-   "u": -0.01,
-   "v": 0.028,
-   "speed": 0.0297
+   "u": null,
+   "v": null,
+   "speed": null
+  },
+  "46.06,30.54": {
+   "ssha": 0.1467,
+   "counts": 253,
+   "nearest_cell": false,
+   "u": null,
+   "v": null,
+   "speed": null
+  },
+  "45.98,30.51": {
+   "ssha": 0.1352,
+   "counts": 257,
+   "nearest_cell": false,
+   "u": -0.0209,
+   "v": 0.0026,
+   "speed": 0.0211
+  },
+  "45.80,30.38": {
+   "ssha": 0.1336,
+   "counts": 251,
+   "nearest_cell": false,
+   "u": -0.0228,
+   "v": 0.0047,
+   "speed": 0.0232
+  },
+  "45.65,30.09": {
+   "ssha": 0.1336,
+   "counts": 251,
+   "nearest_cell": false,
+   "u": -0.0228,
+   "v": 0.0047,
+   "speed": 0.0233
+  },
+  "45.23,30.02": {
+   "ssha": 0.119,
+   "counts": 253,
+   "nearest_cell": false,
+   "u": -0.0264,
+   "v": 0.008,
+   "speed": 0.0276
+  },
+  "45.08,30.05": {
+   "ssha": 0.119,
+   "counts": 253,
+   "nearest_cell": false,
+   "u": -0.0265,
+   "v": 0.008,
+   "speed": 0.0277
+  },
+  "41.25,29.13": {
+   "ssha": 0.0187,
+   "counts": 234,
+   "nearest_cell": false,
+   "u": null,
+   "v": null,
+   "speed": null
   },
   "41.70,41.50": {
    "ssha": 0.0702,
@@ -178,6 +234,14 @@
    "u": -0.0024,
    "v": -0.0012,
    "speed": 0.0027
+  },
+  "43.45,31.75": {
+   "ssha": 0.0838,
+   "counts": 322,
+   "nearest_cell": false,
+   "u": -0.0124,
+   "v": 0.017,
+   "speed": 0.0211
   },
   "44.10,28.80": {
    "ssha": 0.0629,
@@ -4107,17 +4171,59 @@
    "speed": 0.0752,
    "nearest_cell": false
   },
-  "44.00,31.00": {
-   "u": -0.1565,
-   "v": -0.0722,
-   "speed": 0.1724,
+  "46.33,30.80": {
+   "u": 0.0033,
+   "v": -0.1328,
+   "speed": 0.1328,
    "nearest_cell": false
   },
-  "42.50,32.00": {
-   "u": -0.0377,
-   "v": 0.0615,
-   "speed": 0.0721,
+  "46.18,30.68": {
+   "u": 0.0033,
+   "v": -0.1328,
+   "speed": 0.1328,
    "nearest_cell": false
+  },
+  "46.06,30.54": {
+   "u": -0.1046,
+   "v": 0.0587,
+   "speed": 0.12,
+   "nearest_cell": false
+  },
+  "45.98,30.51": {
+   "u": -0.1046,
+   "v": 0.0587,
+   "speed": 0.12,
+   "nearest_cell": false
+  },
+  "45.80,30.38": {
+   "u": -0.0874,
+   "v": 0.1262,
+   "speed": 0.1535,
+   "nearest_cell": false
+  },
+  "45.65,30.09": {
+   "u": -0.0885,
+   "v": 0.0148,
+   "speed": 0.0897,
+   "nearest_cell": false
+  },
+  "45.23,30.02": {
+   "u": 0.0022,
+   "v": -0.009,
+   "speed": 0.0093,
+   "nearest_cell": false
+  },
+  "45.08,30.05": {
+   "u": -0.0576,
+   "v": -0.0326,
+   "speed": 0.0661,
+   "nearest_cell": false
+  },
+  "41.25,29.13": {
+   "u": -0.1259,
+   "v": 0.1263,
+   "speed": 0.1784,
+   "nearest_cell": true
   },
   "41.70,41.50": {
    "u": 0.0642,
@@ -4141,6 +4247,12 @@
    "u": -0.0146,
    "v": 0.058,
    "speed": 0.0598,
+   "nearest_cell": false
+  },
+  "43.45,31.75": {
+   "u": -0.1833,
+   "v": 0.0118,
+   "speed": 0.1837,
    "nearest_cell": false
   },
   "44.10,28.80": {
