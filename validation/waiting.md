@@ -1,17 +1,18 @@
 # Waiting at anchor before Finnish ports
 
-Generated: 2026-12-19T19:38:54Z
+Generated: 2026-12-21T06:39:57Z
 
-- period: ['2026-12-18T12:56Z', '2026-12-19T17:07Z']
-- episodes: 377
-- linked_to_finnish_port: 1
-- not_linked: 376
-- wait_h: {'median': 6.1, 'p90': 6.1, 'total_ship_hours': 6.1}
-- ship_days_waiting_per_week: 1.5
-- ata_minus_first_eta_h: {'median': 4.0, 'n': 1}
+- period: ['2026-12-18T12:56Z', '2026-12-21T06:34Z']
+- episodes: 577
+- linked_to_finnish_port: 4
+- not_linked: 573
+- wait_h: {'median': 6.2, 'p90': 17.7, 'total_ship_hours': 40.2}
+- ship_days_waiting_per_week: 4.3
+- ata_minus_first_eta_h: {'median': 4.1, 'n': 4}
 
 | port | events | median wait (h) | ship-hours |
 |---|---|---|---|
-| FIKTK | 1 | 6.1 | 6.1 |
+| FIKTK | 3 | 6.4 | 35.0 |
+| FISKV | 1 | 5.2 | 5.2 |
 
 Source: Fintraffic / digitraffic.fi, license CC 4.0 BY

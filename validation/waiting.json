@@ -1,29 +1,35 @@
 {
- "generated_utc": "2026-12-19T19:38:54Z",
+ "generated_utc": "2026-12-21T06:39:57Z",
  "period": [
   "2026-12-18T12:56Z",
-  "2026-12-19T17:07Z"
+  "2026-12-21T06:34Z"
  ],
  "port_positions": 171,
- "episodes": 377,
- "linked_to_finnish_port": 1,
- "not_linked": 376,
+ "episodes": 577,
+ "linked_to_finnish_port": 4,
+ "not_linked": 573,
  "wait_h": {
-  "median": 6.1,
-  "p90": 6.1,
-  "total_ship_hours": 6.1
+  "median": 6.2,
+  "p90": 17.7,
+  "total_ship_hours": 40.2
  },
- "ship_days_waiting_per_week": 1.5,
+ "ship_days_waiting_per_week": 4.3,
  "ata_minus_first_eta_h": {
-  "median": 4.0,
-  "n": 1
+  "median": 4.1,
+  "n": 4
  },
  "ports": [
   {
    "port": "FIKTK",
+   "events": 3,
+   "median_wait_h": 6.4,
+   "total_ship_hours": 35.0
+  },
+  {
+   "port": "FISKV",
    "events": 1,
-   "median_wait_h": 6.1,
-   "total_ship_hours": 6.1
+   "median_wait_h": 5.2,
+   "total_ship_hours": 5.2
   }
  ]
 }
