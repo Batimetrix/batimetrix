@@ -1,16 +1,16 @@
 {
- "made_utc": "2026-12-21T16:43:58Z",
+ "made_utc": "2026-12-21T17:09:49Z",
  "base": "https://batimetrix.onrender.com",
- "seconds": 46,
+ "seconds": 17,
  "method": "Gruninger & Fox (1995): an ontology is scoped and validated by the questions it must answer. Each question is asked of the live public API and its answer checked.",
  "counts": {
   "pass": 15,
-  "weak": 1,
+  "weak": 2,
   "fail": 0,
-  "gap": 2,
+  "gap": 1,
   "error": 0
  },
- "answered_of_built": "16/16",
+ "answered_of_built": "17/17",
  "questions": [
   {
    "id": "K1",
@@ -200,7 +200,7 @@
     {
      "name": "forecast younger than 48 h",
      "ok": true,
-     "detail": "4.7 h"
+     "detail": "5.2 h"
     }
    ],
    "evidence": {
@@ -213,23 +213,58 @@
    "branch": "windows",
    "kind": "question",
    "q": {
-    "tr": "İstanbul Boğazı'nı güneye geçecek bir tanker bugün kaç gün bekler ve bunun bedeli ne?",
-    "en": "How many days will a southbound tanker wait for the Bosphorus today, and what does it cost?"
+    "tr": "İstanbul Boğazı'nı geçecek bir tanker bugün kaç gün bekler, ne zaman varmalı ve bunun bedeli ne?",
+    "en": "How long will a tanker wait for the Bosphorus today, when should it arrive, and what does the wait cost?"
    },
-   "status": "gap",
+   "status": "weak",
    "answer": {
-    "en": "No object yet. Planned object: Bosphorus transit window (waiting days + weather + daylight + cost).",
-    "tr": "Henüz nesne yok. Planlanan nesne: Boğaz geçiş penceresi (bekleme günleri + hava + gün ışığı + maliyet)."
+    "en": "Last report (2026-12-04, Riverlake via Reuters (Baird Maritime)): 12 days round trip → about 6 days per passage. An Aframax with ETA 12-23 17:00 UTC: REQ arrival 12-24 11:01, transit 12-30 05:28 (daylight), delay 6.5 days ≈ $1,629,962; a slower approach spends 18 h at sea and saves 22.5 t fuel. Daylight today 9.21 h. The report is 17 days old: the figure may be out of date.",
+    "tr": "Son rapor (2026-12-04, Riverlake via Reuters (Baird Maritime)): gidiş-dönüş 12 gün → geçiş başına yaklaşık 6,0 gün. 12-23 17:00 UTC ETA'lı bir Aframax: REQ varış 12-24 11:01, geçiş 12-30 05:28 (gündüz), gecikme 6,5 gün ≈ 1.629.962 $; yavaş yaklaşma 18 saati denizde geçirir, 22,5 t yakıt kurtarır. Bugün gün ışığı 9,21 sa. Rapor 17 gün önceye ait: rakam eski olabilir."
    },
    "checks": [
     {
      "name": "object listed by /api/time-events",
-     "ok": false,
-     "detail": "planned"
+     "ok": true,
+     "detail": "tr_bosphorus"
+    },
+    {
+     "name": "at least 7 daylight windows, sunrise before sunset, 8.8-15.5 h (Istanbul's year)",
+     "ok": true,
+     "detail": "10 windows, 9.21-9.24 h"
+    },
+    {
+     "name": "one reported queue with value, date and source",
+     "ok": true,
+     "detail": "2026-12-04"
+    },
+    {
+     "name": "one REQ ARRIVAL and one EST STRAIT_TRANSIT",
+     "ok": true,
+     "detail": "1 / 1"
+    },
+    {
+     "name": "ETA <= REQ arrival <= transit start",
+     "ok": true,
+     "detail": "2026-12-23T17:00:00Z / 2026-12-24T11:01:26Z / 2026-12-30T05:28:35Z"
+    },
+    {
+     "name": "a large ship's transit starts in daylight, 2 h before sunset",
+     "ok": true,
+     "detail": "2026-12-30T05:28:35Z"
+    },
+    {
+     "name": "delay cost = delay days x day rate",
+     "ok": true,
+     "detail": "1629962.0 vs 1630208"
+    },
+    {
+     "name": "hours at sea + hours at anchor = delay",
+     "ok": true,
+     "detail": "18.0 + 138.5 vs 156.5"
     }
    ],
    "evidence": {
-    "call": "/api/time-events"
+    "call": "/api/time-events?loc=tr_bosphorus&eta=2026-12-23T17%3A00%3A00Z&ship=aframax"
    }
   },
   {
@@ -735,7 +770,7 @@
     {
      "name": "report younger than 8 days",
      "ok": true,
-     "detail": "0.0 d"
+     "detail": "0.1 d"
     },
     {
      "name": "waiting hours (total, median)",
@@ -763,14 +798,14 @@
    },
    "status": "pass",
    "answer": {
-    "en": "Forecast issued 2026-12-21T13:29:17Z, 3 h ago; every issue stays in the git history as issued.",
-    "tr": "Tahmin 2026-12-21T13:29:17Z tarihinde üretildi, 3 saat önce; her sürüm git geçmişinde üretildiği hâliyle duruyor."
+    "en": "Forecast issued 2026-12-21T13:29:17Z, 4 h ago; every issue stays in the git history as issued.",
+    "tr": "Tahmin 2026-12-21T13:29:17Z tarihinde üretildi, 4 saat önce; her sürüm git geçmişinde üretildiği hâliyle duruyor."
    },
    "checks": [
     {
      "name": "forecast younger than 48 h",
      "ok": true,
-     "detail": "3.3 h"
+     "detail": "3.7 h"
     }
    ],
    "evidence": {
@@ -813,14 +848,14 @@
    },
    "status": "pass",
    "answer": {
-    "en": "754 events checked: EST ARRIVAL, EST DEPARTURE_OPTION, EST PORT_CLOSURE, REQ ARRIVAL, REQ DEPARTURE.",
-    "tr": "754 olay kontrol edildi: EST ARRIVAL, EST DEPARTURE_OPTION, EST PORT_CLOSURE, REQ ARRIVAL, REQ DEPARTURE."
+    "en": "767 events checked: EST ARRIVAL, EST DAYLIGHT_WINDOW, EST DEPARTURE_OPTION, EST PORT_CLOSURE, EST STRAIT_TRANSIT, EST STRAIT_WAITING, REQ ARRIVAL, REQ DEPARTURE.",
+    "tr": "767 olay kontrol edildi: EST ARRIVAL, EST DAYLIGHT_WINDOW, EST DEPARTURE_OPTION, EST PORT_CLOSURE, EST STRAIT_TRANSIT, EST STRAIT_WAITING, REQ ARRIVAL, REQ DEPARTURE."
    },
    "checks": [
     {
      "name": "events checked",
      "ok": true,
-     "detail": "754"
+     "detail": "767"
     },
     {
      "name": "schema, classifier EST/REQ/PLN/ACT, ISO times, id and location on every event",
