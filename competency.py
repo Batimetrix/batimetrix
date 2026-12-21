@@ -448,10 +448,69 @@ def cq_cl_axiom(site, ctx):
     return status_of(checks), ans, checks, {"call": site.url("/api/time-events", loc=loc, cl="0.1|0.3|0.6", eta=eta)}
 
 
+def cq_bosphorus(site, ctx):
+    eta = iso((now_utc() + timedelta(hours=48)).replace(minute=0, second=0, microsecond=0))
+    body = site.get("/api/time-events", loc="tr_bosphorus", eta=eta, ship="aframax")
+    ctx["te_bodies"].append(body)
+    ev = body.get("events") or []
+    listed = "tr_bosphorus" in (body.get("straits") or []) + (body.get("locations") or [])
+    if not listed:
+        return "gap", {"en": "No object yet. Planned object: Bosphorus transit window.",
+                       "tr": "Henüz nesne yok. Planlanan nesne: Boğaz geçiş penceresi."}, \
+            [check("object listed by /api/time-events", False, "planned")], {"call": "/api/time-events"}
+    dl = [e for e in ev if e.get("eventType") == "DAYLIGHT_WINDOW"]
+    wt = [e for e in ev if e.get("eventType") == "STRAIT_WAITING"]
+    rq = [e for e in ev if e.get("eventClassifierCode") == "REQ" and e.get("eventType") == "ARRIVAL"]
+    tr = [e for e in ev if e.get("eventType") == "STRAIT_TRANSIT"]
+    wins = [(p(e["start"]), p(e["end"])) for e in dl]
+    hrs = [(b - a).total_seconds() / 3600 for a, b in wins]
+    checks = [check("object listed by /api/time-events", True, "tr_bosphorus"),
+              check("at least 7 daylight windows, sunrise before sunset, 8.8-15.5 h (Istanbul's year)",
+                    len(wins) >= 7 and all(8.8 <= h <= 15.5 for h in hrs),
+                    f"{len(wins)} windows, {min(hrs, default=0):.2f}-{max(hrs, default=0):.2f} h"),
+              check("one reported queue with value, date and source",
+                    len(wt) == 1 and (wt[0]["basis"].get("reported_round_trip_days") or 0) > 0 and bool(wt[0]["basis"].get("url")),
+                    wt[0]["basis"].get("reported") if wt else "none"),
+              check("one REQ ARRIVAL and one EST STRAIT_TRANSIT", len(rq) == 1 and len(tr) == 1, f"{len(rq)} / {len(tr)}")]
+    if len(rq) == 1 and len(tr) == 1:
+        t_req, t_tr, a, b = p(rq[0]["eventDateTime"]), p(tr[0]["eventDateTime"]), rq[0]["basis"], tr[0]["basis"]
+        checks.append(check("ETA <= REQ arrival <= transit start", p(eta) <= t_req <= t_tr,
+                            f"{eta} / {rq[0]['eventDateTime']} / {tr[0]['eventDateTime']}"))
+        if b.get("large_ship_daylight"):
+            ok = any(w0 <= t_tr <= w1 - timedelta(hours=2) for w0, w1 in wins)
+            checks.append(check("a large ship's transit starts in daylight, 2 h before sunset", ok, tr[0]["eventDateTime"]))
+        exp = b["delay_h"] / 24 * b["day_rate_usd"]
+        checks.append(check("delay cost = delay days x day rate", abs(b["delay_cost_usd"] - exp) <= 1 + 0.01 * exp,
+                            f"{b['delay_cost_usd']} vs {exp:.0f}"))
+        checks.append(check("hours at sea + hours at anchor = delay",
+                            abs(a["absorbed_at_sea_h"] + a["left_at_anchor_h"] - b["delay_h"]) <= 0.2,
+                            f"{a['absorbed_at_sea_h']} + {a['left_at_anchor_h']} vs {b['delay_h']}"))
+    st = status_of(checks, weak=bool(wt and wt[0]["basis"].get("stale")))
+    ans = None
+    if wt and rq and tr:
+        w, a, b = wt[0]["basis"], rq[0]["basis"], tr[0]["basis"]
+        old_en = f" The report is {w['age_days']} days old: the figure may be out of date." if w.get("stale") else ""
+        old_tr = f" Rapor {w['age_days']} gün önceye ait: rakam eski olabilir." if w.get("stale") else ""
+        ans = {"en": f"Last report ({w['reported']}, {w['source']}): {w['reported_round_trip_days']} days round trip → about "
+                     f"{w['per_passage_days']:g} days per passage. An Aframax with ETA {eta[5:16].replace('T', ' ')} UTC: REQ arrival "
+                     f"{rq[0]['eventDateTime'][5:16].replace('T', ' ')}, transit {tr[0]['eventDateTime'][5:16].replace('T', ' ')} (daylight), "
+                     f"delay {b['delay_h'] / 24:.1f} days ≈ ${b['delay_cost_usd']:,.0f}; a slower approach spends "
+                     f"{a['absorbed_at_sea_h']:.0f} h at sea and saves {a['jit_fuel_saved_t']:.1f} t fuel. Daylight today "
+                     f"{hrs[0]:.2f} h." + old_en,
+               "tr": f"Son rapor ({w['reported']}, {w['source']}): gidiş-dönüş {w['reported_round_trip_days']} gün → geçiş başına "
+                     f"yaklaşık {dec(w['per_passage_days'], 1, 'tr')} gün. {eta[5:16].replace('T', ' ')} UTC ETA'lı bir Aframax: REQ varış "
+                     f"{rq[0]['eventDateTime'][5:16].replace('T', ' ')}, geçiş {tr[0]['eventDateTime'][5:16].replace('T', ' ')} (gündüz), "
+                     f"gecikme {dec(b['delay_h'] / 24, 1, 'tr')} gün ≈ " + f"{b['delay_cost_usd']:,.0f}".replace(",", ".") +
+                     f" $; yavaş yaklaşma {a['absorbed_at_sea_h']:.0f} saati denizde geçirir, {dec(a['jit_fuel_saved_t'], 1, 'tr')} t "
+                     f"yakıt kurtarır. Bugün gün ışığı {dec(hrs[0], 2, 'tr')} sa." + old_tr}
+    return st, ans, checks, {"call": site.url("/api/time-events", loc="tr_bosphorus", eta=eta, ship="aframax")}
+
+
 def gap(keywords, plan):
     def run(site, ctx):
         body = site.get("/api/time-events")
-        names = (body.get("locations") or []) + (body.get("routes") or []) + (body.get("tide_rules") or [])
+        names = (body.get("locations") or []) + (body.get("routes") or []) + (body.get("tide_rules") or []) + \
+            (body.get("straits") or [])
         hit = [n for n in names if any(k in n.lower() for k in keywords)]
         if hit:
             return "pass", {"en": f"Object exists: {hit[0]}.", "tr": f"Nesne var: {hit[0]}."}, \
@@ -484,11 +543,9 @@ QUESTIONS = [
            "en": "When was the Black Sea forecast issued, and is it fresh?"},
      "run": lambda s, c: cq_fresh(s, c, "black_sea")},
     {"id": "K6", "sea": "black_sea", "branch": "windows", "kind": "question",
-     "q": {"tr": "İstanbul Boğazı'nı güneye geçecek bir tanker bugün kaç gün bekler ve bunun bedeli ne?",
-           "en": "How many days will a southbound tanker wait for the Bosphorus today, and what does it cost?"},
-     "run": gap(("bosphorus", "istanbul_strait", "bogaz", "turkish_straits"),
-                {"tr": "Planlanan nesne: Boğaz geçiş penceresi (bekleme günleri + hava + gün ışığı + maliyet).",
-                 "en": "Planned object: Bosphorus transit window (waiting days + weather + daylight + cost)."})},
+     "q": {"tr": "İstanbul Boğazı'nı geçecek bir tanker bugün kaç gün bekler, ne zaman varmalı ve bunun bedeli ne?",
+           "en": "How long will a tanker wait for the Bosphorus today, when should it arrive, and what does the wait cost?"},
+     "run": lambda s, c: cq_bosphorus(s, c)},
     # Baltic
     {"id": "B1", "sea": "baltic", "branch": "departure", "kind": "question",
      "q": {"tr": "Baltık rotalarında şimdi mi çıkmalı; tavsiyeler kendi kurallarıyla tutarlı mı?",

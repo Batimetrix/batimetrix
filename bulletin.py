@@ -371,6 +371,25 @@ def decisions_data(now_wall=None, with_truth=False):
     return out
 
 
+def _iso_now():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def bosphorus_data(now=None):
+    """The Bosphorus page: the reported queue (ledger), the rules and ten daylight windows."""
+    import bosphorus as bp
+    now = now or datetime.now(timezone.utc)
+    q = bp.queue_now(now)
+    days = [{"rise": r.strftime("%Y-%m-%dT%H:%M:%SZ"), "set": s_.strftime("%Y-%m-%dT%H:%M:%SZ"),
+             "hours": round((s_ - r).total_seconds() / 3600.0, 2)} for r, s_ in bp.daylight_windows(now, days=10)]
+    jr, js = bp.sun_times(datetime(now.year, 6, 21).date())
+    return {"made_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "loc": bp.LOC_ID, "point": list(bp.POINT),
+            "queue": q, "reports": sorted(bp.REPORTS, key=lambda r: r["date"], reverse=True), "rules": bp.RULES,
+            "daylight": days, "summer_hours": round((js - jr).total_seconds() / 3600.0, 2),
+            "day_rates": bp.DAY_RATE_USD, "rate_source": bp.RATE_SOURCE, "approach_nm": bp.APPROACH_NM,
+            "stale_days": bp.STALE_DAYS, "transit_h": bp.TRANSIT_H}
+
+
 def ontology_data(now_wall=None):
     """The latest competency-question run (competency.py, ontology-data branch)."""
     data, err = _fetch_json("ontology", f"{ONTOLOGY_BASE}/competency/latest.json", LATAM_CACHE_S,
@@ -432,6 +451,7 @@ def register(app, limiter, routes_meta):
 
     def api_time_events():
         import time_events as te
+        import bosphorus as bp
         loc = (request.args.get("loc") or "").strip()
         try:
             cl = min(0.99, max(0.01, float(request.args.get("cl", "0.3"))))
@@ -469,8 +489,28 @@ def register(app, limiter, routes_meta):
                 "classifiers": {"EST": "estimated by our models",
                                 "REQ": "requested for your decision (cost/loss ratio, draft or slack)",
                                 "ACT": "shown by the later analysis", "PLN": "your own plan (not set here)"},
-                "locations": locs, "tide_rules": rules, "routes": sorted(routes), "events": []}
-        if route_id and route_id in routes:
+                "locations": locs, "tide_rules": rules, "routes": sorted(routes), "straits": [bp.LOC_ID], "events": []}
+        if loc == bp.LOC_ID:
+            ship = (request.args.get("ship") or "aframax").strip().lower()
+            ship = ship if ship in ("aframax", "suezmax", "other") else "aframax"
+            try:
+                rate = float(request.args["rate"]) if request.args.get("rate") else None
+                rate = None if rate is None else min(2e6, max(0.0, rate))
+            except ValueError:
+                rate = None
+            if ship == "other" and rate is None:
+                rate = 50000.0
+            try:
+                appr = min(2000.0, max(0.0, float(request.args.get("approach", bp.APPROACH_NM))))
+            except ValueError:
+                appr = float(bp.APPROACH_NM)
+            large = (request.args.get("large", "1") or "1").strip() not in ("0", "false", "no")
+            from datetime import datetime as _dt2, timezone as _tz2
+            body["events"] = te.from_strait(bp, _iso_now(), eta or _dt2.now(_tz2.utc).replace(second=0, microsecond=0),
+                                            ship=ship, rate_usd=rate, approach_nm=appr, large=large)
+            body["query"] = {"loc": loc, "eta": request.args.get("eta"), "ship": ship, "rate": rate,
+                             "approach": appr, "large": large}
+        elif route_id and route_id in routes:
             sea, r = routes[route_id]
             sname = sea.get("sea")
             speed = BS_SPEED if sname == "black_sea" else _f((sea.get("ref") or {}).get("speed_kn")) or 12.0
@@ -514,6 +554,17 @@ def register(app, limiter, routes_meta):
         return Response(ONTOLOGY_PAGE, mimetype="text/html")
 
     app.add_url_rule("/api/competency", "api_competency", limiter.limit("30 per minute")(api_competency))
+
+    def api_bosphorus():
+        resp = jsonify(bosphorus_data())
+        resp.headers["Cache-Control"] = "public, max-age=600"
+        return resp
+
+    def page_bosphorus():
+        return Response(BOSPHORUS_PAGE, mimetype="text/html")
+
+    app.add_url_rule("/api/bosphorus", "api_bosphorus", limiter.limit("30 per minute")(api_bosphorus))
+    app.add_url_rule("/bosphorus", "page_bosphorus", limiter.limit("60 per minute")(page_bosphorus))
     app.add_url_rule("/ontology", "page_ontology", limiter.limit("60 per minute")(page_ontology))
 
 
@@ -584,6 +635,7 @@ td.advcell .adv{white-space:nowrap}
     <button class="btn" id="l_en" onclick="setLang('en')">EN</button>
     <button class="btn" id="l_tr" onclick="setLang('tr')">TR</button>
     <a class="btn" id="nav_other" href="/arrivals" data-t="arr">Early arrivals</a>
+    <a class="btn" id="nav_bos" href="/bosphorus" data-t="bos">Bosphorus window</a>
     <a class="btn" href="/" data-t="back">Back to the platform</a>
   </div>
 </header>
@@ -608,7 +660,7 @@ td.advcell .adv{white-space:nowrap}
 </div>
 <script>
 const T={
- en:{title:"Departure bulletin",back:"Back to the platform",arr:"Early arrivals",loading:"Loading…",
+ en:{title:"Departure bulletin",back:"Back to the platform",arr:"Early arrivals",bos:"Bosphorus window",loading:"Loading…",
   intro:"For each route: what leaving now costs, the best departure inside your slack, and what that is worth. The figures are extra voyage time against calm water at a constant engine setting, which is also extra fuel; a negative figure means currents or following weather help.",
   s_slack:"Slack: hours the ship can wait at no cost",s_day:"Ship time, EUR/day",s_fuel_bs:"Fuel, Black Sea, EUR/t",s_fuel_bal:"Fuel, Baltic (0.1 % S), EUR/t",
   key:"Waiting is only free inside the ship's slack: hours it would otherwise spend waiting at the destination (berth or cargo not ready, laycan later). Outside it, ship time usually costs far more than the fuel saved, so set the slack you really have. The prices are examples; enter your own.",
@@ -621,7 +673,7 @@ const T={
   ice:"sea ice",cut:"route partly outside model",warn:"NAVAREA",none:"No routes with forecast data right now.",
   src:"Sources",hs:"max wave",slot:"slot",nofeed:"Baltic forecast not available right now.",gw:"In force in the area:",
   noslack:(h,c,b)=>`Without slack: ${h} h of ship time ≈ ${c}; pays only below ${b}/day`,more:"More slack would help:"},
- tr:{title:"Kalkış bülteni",back:"Platforma dön",arr:"Erken varışlar",loading:"Yükleniyor…",
+ tr:{title:"Kalkış bülteni",back:"Platforma dön",arr:"Erken varışlar",bos:"Boğaz penceresi",loading:"Yükleniyor…",
   intro:"Her rota için: şimdi kalkmanın maliyeti, zaman payınız içindeki en iyi kalkış saati ve bunun parasal değeri. Rakamlar sakin denize göre ekstra sefer süresidir; sabit makine ayarında bu aynı zamanda ekstra yakıttır. Eksi değer, akıntının ya da arkadan gelen havanın yardım ettiği anlamına gelir.",
   s_slack:"Zaman payı: geminin bedelsiz bekleyebileceği saat",s_day:"Gemi zamanı, €/gün",s_fuel_bs:"Yakıt, Karadeniz, €/t",s_fuel_bal:"Yakıt, Baltık (%0,1 S), €/t",
   key:"Beklemek yalnızca geminin zaman payı içinde bedavadır: gemi varış limanında zaten bekleyecekse (rıhtım ya da yük hazır değilse, laycan daha geçse). Payın dışında gemi zamanı çoğu zaman kazanılan yakıttan çok daha pahalıdır; bu yüzden gerçek payınızı seçin. Fiyatlar örnektir; kendi rakamlarınızı girin.",
@@ -1626,7 +1678,8 @@ const T={
   answered:"{a} of the {b} questions the ontology can already ask are answered",
   black_sea:"Black Sea",baltic:"Baltic Sea",core:"Axioms for every answer",axiom:"axiom",checks:"Checks",
   nyet:"Not published yet: the first run of the ontology workflow makes it.",nreach:"Could not be read right now.",
-  run:"Run {t} against the live site, {s} s."},
+  run:"Run {t} against the live site, {s} s.",
+  stale:"The last check ran {h} hours ago: the daily run is late, so these answers may be out of date.",late:"daily check late"},
  tr:{title:"Ontoloji testleri",exp:"her gün, canlı",back:"Platforma dön",bul:"Kalkış bülteni",dec:"Kararlar",loading:"Yükleniyor…",
   intro:"Tirion tek bir soruyu cevaplamak için var: ne zaman, ve bedeli ne? Ontoloji mühendisliği (Gruninger ve Fox, 1995) bir ontolojinin kapsamını cevaplaması gereken sorularla belirler ve onu bu soruları cevaplayarak doğrular. Site her gün aşağıdaki soruları kendi canlı API'sine sorar ve her cevabı kontrol eder: odaktaki iki deniz için, artı her doğru cevabın uyması gereken aksiyomlar.",
   pass:"geçti",weak:"zayıf",fail:"kaldı",gap:"boşluk",error:"hata",
@@ -1634,7 +1687,8 @@ const T={
   answered:"Ontolojinin şu an sorabildiği {b} sorudan {a} tanesi cevaplanıyor",
   black_sea:"Karadeniz",baltic:"Baltık Denizi",core:"Her cevap için aksiyomlar",axiom:"aksiyom",checks:"Kontroller",
   nyet:"Henüz yayımlanmadı: ontoloji iş akışının ilk çalışması üretecek.",nreach:"Şu an okunamadı.",
-  run:"{t} tarihinde canlı siteye karşı çalıştı, {s} sn."}};
+  run:"{t} tarihinde canlı siteye karşı çalıştı, {s} sn.",
+  stale:"Son kontrol {h} saat önce çalıştı: günlük koşu gecikti, bu cevaplar güncel olmayabilir.",late:"günlük kontrol gecikti"}};
 let L=(new URLSearchParams(location.search).get("lang"))||(((navigator.language||"").toLowerCase().slice(0,2))==="tr"?"tr":"en");
 if(!T[L])L="en";
 let DATA=null;
@@ -1653,6 +1707,9 @@ function render(){
   const c=R.counts||{};const built=R.questions.length-(c.gap||0);
   let h=`<div class="cards">`+card(String(c.pass||0),t("k_pass"),"g")+card(String(c.weak||0),t("k_weak"),"a")+
     card(String((c.fail||0)+(c.error||0)),t("k_fail"),(c.fail||c.error)?"a":"")+card(String(c.gap||0),t("k_gap"))+`</div>`;
+  const ageH=R.made_utc?(Date.now()-Date.parse(R.made_utc))/3600000:999;
+  if(ageH>30)h=`<div class="warnbar" style="margin-top:16px">${fill(t("stale"),{h:Math.round(ageH)})}</div>`+h;
+  document.querySelector("h1 .exp").textContent=ageH>30?t("late"):t("exp");
   h+=`<p class="sub" style="margin-top:10px">${fill(t("answered"),{a:(c.pass||0)+(c.weak||0),b:built})}</p>`;
   ["black_sea","baltic","core"].forEach(sea=>{
     const qs=R.questions.filter(q=>q.sea===sea);if(!qs.length)return;
@@ -1669,6 +1726,160 @@ function render(){
 }
 function setLang(l){L=l;render();}
 async function load(){try{const r=await fetch("/api/competency");DATA=await r.json();}catch(e){DATA={error:"x"};}render();}
+render();load();
+</script>
+</body>
+</html>
+""".replace("<!--STYLE-->", _STYLE).replace("<!--LCSS-->", _LCSS)
+
+
+BOSPHORUS_PAGE = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Bosphorus transit window | BATIMETRIX</title>
+<!--STYLE-->
+<!--LCSS-->
+<style>h2{font-size:18px;margin-top:28px;letter-spacing:-0.01em}
+.plan{margin-top:14px;border-radius:16px;background:var(--panel);padding:16px}
+.plan .row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.plan label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:4px}
+.plan input,.plan select{font:inherit;font-size:14px;padding:8px 10px;border-radius:10px;border:1px solid #D2D2D7;background:#FFFFFF;color:var(--ink)}
+.plan .chk{flex-direction:row;align-items:center;gap:6px;padding-bottom:8px}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:14px}
+.res div{background:#FFFFFF;border-radius:12px;padding:12px}
+.res b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.res span{font-size:12px;color:var(--mute)}
+.days{margin-top:10px}
+.day{display:flex;align-items:center;gap:10px;font-size:12px;margin-top:6px}
+.day .lbl{width:92px;flex:0 0 auto;color:var(--mute)}
+.day .bar{position:relative;flex:1 1 auto;height:14px;border-radius:7px;background:#E8E8ED}
+.day .bar i{position:absolute;top:0;bottom:0;border-radius:7px;background:#F5C842}
+.day .hrs{width:170px;flex:0 0 auto;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:600px){.day .lbl{width:40px}.day .hrs{width:auto;font-size:11px}}
+ul.rules{margin:8px 0 0 18px;font-size:13px}ul.rules li{margin-top:6px;line-height:1.45}</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <a class="logo" href="/">BATIMETRIX</a>
+  <div class="hdr-r">
+    <button class="btn" id="l_en" onclick="setLang('en')">EN</button>
+    <button class="btn" id="l_tr" onclick="setLang('tr')">TR</button>
+    <a class="btn" id="nav_bul" href="/bulletin" data-t="bul">Departure bulletin</a>
+    <a class="btn" id="nav_cq" href="/ontology" data-t="cq">Ontology tests</a>
+    <a class="btn" href="/" data-t="back">Back to the platform</a>
+  </div>
+</header>
+<h1><span data-t="title">Bosphorus transit window</span><span class="exp" data-t="exp">experimental</span></h1>
+<p class="sub" data-t="intro" style="white-space:normal"></p>
+<div id="out"><p class="sub" style="margin-top:20px" data-t="loading">Loading…</p></div>
+<div class="foot" id="foot"></div>
+</div>
+<script>
+const T={
+ en:{title:"Bosphorus transit window",exp:"experimental",back:"Back to the platform",bul:"Departure bulletin",cq:"Ontology tests",loading:"Loading…",
+  intro:"When should a tanker arrive at the Istanbul Strait, and what does the wait cost? Large ships transit Istanbul in daylight, so winter's short days shrink the strait's capacity; on top of that come the reported queues. Daylight is computed exactly; the queue is what shipping agencies and the press report, with date and source; the cost is the delay times a day rate. Weather (currents, fog) is not forecast here yet.",
+  rt:"Reported round-trip delay",rtk:"{d}, {src}",pp:"One passage (estimate)",ppk:"half of the round trip: an assumption",
+  dl:"Daylight today",dlk:"{s} in June: the strait's daytime capacity",cost:"Delay cost, one passage",costk:"{ship} at ${r}/day ({src})",
+  stale:"The latest reported delay is {d} days old ({date}). The ledger is kept by hand from published reports; the figures may be out of date.",
+  plan:"Plan an arrival",eta:"ETA at the northern entrance (Istanbul time)",ship:"Ship",rate:"Day rate (USD)",appr:"Approach (nm)",large:"Daylight-only ship (200 m+)",go:"Calculate",
+  req:"Requested arrival (REQ)",reqk:"as late as a slower approach allows",tr_:"Expected transit start (EST)",trk:"after the wait, moved into daylight",
+  delay:"Delay",delayk:"{w} h queue + {s} h to daylight",dcost:"Cost of the delay",dcostk:"{d} days × ${r}",
+  sea:"Spent at sea instead of at anchor",seak:"{f} t fuel saved (reference tanker)",left:"Left at anchor",
+  days:"Daylight windows, next 10 days (Istanbul time)",ledger:"Reported delays (ledger)",rules:"The rules behind the window",
+  col_d:"Date",col_w:"What",col_v:"Value",col_s:"Source",m_round_trip_days:"round-trip excess delay (days)",m_southbound_days:"southbound delay (days)",
+  m_northbound_days:"northbound delay (days)",m_waiting_ships:"ships waiting",m_cost_usd_bbl:"waiting cost (USD per barrel)",
+  aframax:"Aframax",suezmax:"Suezmax",other:"Other (own rate)",
+  note:"Decision support only. The Turkish Straits Vessel Traffic Service decides every transit. Day rates: Riverlake (Dec 2026) or your own. Reference tanker: EU MRV 2025 median. Sunrise and sunset: NOAA equation at the strait, checked against published Istanbul times to the minute."},
+ tr:{title:"Boğaz geçiş penceresi",exp:"deneysel",back:"Platforma dön",bul:"Kalkış bülteni",cq:"Ontoloji testleri",loading:"Yükleniyor…",
+  intro:"Bir tanker İstanbul Boğazı'na ne zaman varmalı ve bekleme kaça mal olur? Büyük gemiler İstanbul'u gündüz geçer; kışın kısa günleri Boğaz'ın kapasitesini daraltır, üstüne bildirilen kuyruklar gelir. Gün ışığı kesin hesaplanıyor; kuyruk, acentelerin ve basının bildirdiği rakamlar (tarih ve kaynakla); maliyet, gecikme çarpı günlük ücret. Hava (akıntı, sis) burada henüz tahmin edilmiyor.",
+  rt:"Bildirilen gidiş-dönüş gecikmesi",rtk:"{d}, {src}",pp:"Tek geçiş (tahmin)",ppk:"gidiş-dönüşün yarısı: bir varsayım",
+  dl:"Bugün gün ışığı",dlk:"Haziran'da {s}: Boğaz'ın gündüz kapasitesi",cost:"Gecikme maliyeti, tek geçiş",costk:"{ship}, günlük ${r} ({src})",
+  stale:"Bildirilen son gecikme {d} gün önceye ait ({date}). Defter yayımlanan raporlardan elle tutuluyor; rakamlar eski olabilir.",
+  plan:"Varış planla",eta:"Kuzey girişine ETA (TSİ)",ship:"Gemi",rate:"Günlük ücret (USD)",appr:"Yaklaşma (nm)",large:"Yalnızca gündüz geçen gemi (200 m+)",go:"Hesapla",
+  req:"Talep edilen varış (REQ)",reqk:"yavaş yaklaşmanın izin verdiği en geç an",tr_:"Beklenen geçiş başlangıcı (EST)",trk:"beklemeden sonra, gün ışığına kaydırılmış",
+  delay:"Gecikme",delayk:"{w} sa kuyruk + {s} sa gün ışığı",dcost:"Gecikmenin maliyeti",dcostk:"{d} gün × ${r}",
+  sea:"Demir yerine denizde geçen",seak:"{f} t yakıt tasarrufu (referans tanker)",left:"Demirde kalan",
+  days:"Gün ışığı pencereleri, önümüzdeki 10 gün (TSİ)",ledger:"Bildirilen gecikmeler (defter)",rules:"Pencerenin dayandığı kurallar",
+  col_d:"Tarih",col_w:"Ne",col_v:"Değer",col_s:"Kaynak",m_round_trip_days:"gidiş-dönüş fazla gecikme (gün)",m_southbound_days:"güneye gecikme (gün)",
+  m_northbound_days:"kuzeye gecikme (gün)",m_waiting_ships:"bekleyen gemi",m_cost_usd_bbl:"bekleme maliyeti (USD/varil)",
+  aframax:"Aframax",suezmax:"Suezmax",other:"Diğer (kendi ücretin)",
+  note:"Yalnızca karar desteğidir. Her geçişe Türk Boğazları Gemi Trafik Hizmetleri karar verir. Günlük ücretler: Riverlake (Aralık 2026) ya da kendi rakamın. Referans tanker: AB MRV 2025 medyanı. Gün doğumu ve batımı: Boğaz için NOAA denklemi, yayımlanan İstanbul saatleriyle dakikasına kadar karşılaştırıldı."}};
+let L=(new URLSearchParams(location.search).get("lang"))||(((navigator.language||"").toLowerCase().slice(0,2))==="tr"?"tr":"en");
+if(!T[L])L="en";
+let DATA=null,PLAN=null;
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const t=k=>(T[L]&&T[L][k])||T.en[k]||k;
+const fill=(s,o)=>s.replace(/\{(\w+)\}/g,(m,k)=>o[k]!=null?o[k]:m);
+const nf=(x,d)=>x==null?"–":Number(x).toLocaleString(L==="tr"?"tr-TR":"en-GB",{minimumFractionDigits:d||0,maximumFractionDigits:d||0});
+const ist=iso=>{const d=new Date(Date.parse(iso)+3*3600000);return d.toISOString().slice(0,16).replace("T"," ");};
+const hm=h=>{const m=Math.round(h*60);return `${Math.floor(m/60)} ${L==="tr"?"sa":"h"} ${String(m%60).padStart(2,"0")} ${L==="tr"?"dk":"min"}`;};
+function card(v,k,c){return `<div class="card ${c||""}"><div class="v">${v}</div><div class="k">${k}</div></div>`;}
+function money(x){return x>=1e6?`$${nf(x/1e6,2)} M`:`$${nf(x,0)}`;}
+function render(){
+  document.documentElement.lang=L;
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
+  ["en","tr"].forEach(x=>document.getElementById("l_"+x).classList.toggle("on",L===x));
+  document.getElementById("nav_bul").href="/bulletin?lang="+L;document.getElementById("nav_cq").href="/ontology?lang="+L;
+  if(!DATA)return;
+  const q=DATA.queue,rt=q.round_trip,d0=DATA.daylight[0];
+  const rate=DATA.day_rates.aframax;
+  let h="";
+  if(q.stale&&rt)h+=`<div class="warnbar" style="margin-top:16px">${fill(t("stale"),{d:q.age_days,date:rt.date})}</div>`;
+  h+=`<div class="cards">`+
+    card(rt?`${nf(rt.value)} ${L==="tr"?"gün":"days"}`:"–",rt?fill(t("rtk"),{d:rt.date,src:`<a href="${esc(rt.url)}" target="_blank" rel="noopener">${esc(rt.source)}</a>`}):"")+
+    card(`${nf(q.per_passage_days,1)} ${L==="tr"?"gün":"days"}`,t("ppk"))+
+    card(hm(d0.hours),fill(t("dlk"),{s:hm(DATA.summer_hours)}))+
+    card(money((q.per_passage_days||0)*rate),fill(t("costk"),{ship:"Aframax",r:nf(rate),src:"Riverlake"}),"a")+`</div>`;
+  h+=`<h2>${t("plan")}</h2><div class="plan"><div class="row">
+    <label>${t("eta")}<input type="datetime-local" id="i_eta"></label>
+    <label>${t("ship")}<select id="i_ship"><option value="aframax">${t("aframax")} ($${nf(DATA.day_rates.aframax)})</option><option value="suezmax">${t("suezmax")} ($${nf(DATA.day_rates.suezmax)})</option><option value="other">${t("other")}</option></select></label>
+    <label>${t("rate")}<input type="number" id="i_rate" min="0" step="1000" style="width:120px"></label>
+    <label>${t("appr")}<input type="number" id="i_appr" min="0" step="10" value="${DATA.approach_nm}" style="width:90px"></label>
+    <label class="chk"><input type="checkbox" id="i_large" checked>${t("large")}</label>
+    <button class="btn" onclick="runPlan()">${t("go")}</button></div><div id="planout"></div></div>`;
+  h+=`<h2>${t("days")}</h2><div class="days">`;
+  DATA.daylight.forEach(d=>{
+    const r=(Date.parse(d.rise)+3*3600000)%86400000/3600000,s=(Date.parse(d.set)+3*3600000)%86400000/3600000;
+    h+=`<div class="day"><span class="lbl">${ist(d.rise).slice(5,10)}</span><span class="bar"><i style="left:${r/24*100}%;width:${(s-r)/24*100}%"></i></span><span class="hrs">${ist(d.rise).slice(11)}–${ist(d.set).slice(11)} · ${hm(d.hours)}</span></div>`;});
+  h+=`</div>`;
+  h+=`<h2>${t("ledger")}</h2><div class="tw"><table><thead><tr><th>${t("col_d")}</th><th>${t("col_w")}</th><th class="num">${t("col_v")}</th><th class="hide-s">${t("col_s")}</th></tr></thead><tbody>`;
+  DATA.reports.forEach(r=>{h+=`<tr><td style="white-space:nowrap">${esc(r.period||r.date)}</td><td>${esc(t("m_"+r.metric))}<small style="display:block;color:var(--mute)">${esc(r.scope||"")}</small></td><td class="num">${nf(r.value,r.value%1?2:0)}${r.metric==="waiting_ships"&&r.north!=null?` <small>(${r.north} N / ${r.south} S)</small>`:""}</td><td class="hide-s"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.source)}</a></td></tr>`;});
+  h+=`</tbody></table></div>`;
+  h+=`<h2>${t("rules")}</h2><ul class="rules">${DATA.rules.map(r=>`<li>${esc(r.text[L]||r.text.en)} <a href="${esc(r.url)}" target="_blank" rel="noopener">↗</a></li>`).join("")}</ul>`;
+  document.getElementById("out").innerHTML=h;
+  document.getElementById("foot").innerHTML=`<p>${esc(t("note"))}</p><p><a href="/api/bosphorus">/api/bosphorus</a> · <a href="/api/time-events?loc=tr_bosphorus">/api/time-events?loc=tr_bosphorus</a> · <a href="https://github.com/Batimetrix/batimetrix/blob/main/bosphorus.py" target="_blank" rel="noopener">bosphorus.py</a></p>`;
+  const e=document.getElementById("i_eta");
+  if(!PLAN){const now=new Date(Date.now()+3*3600000+48*3600000);e.value=now.toISOString().slice(0,13)+":00";}
+  else e.value=PLAN.etaLocal;
+  if(PLAN){document.getElementById("i_ship").value=PLAN.ship;document.getElementById("i_rate").value=PLAN.rate||"";document.getElementById("i_appr").value=PLAN.appr;document.getElementById("i_large").checked=PLAN.large;showPlan();}
+  else runPlan();
+}
+async function runPlan(){
+  const etaLocal=document.getElementById("i_eta").value,ship=document.getElementById("i_ship").value,rate=document.getElementById("i_rate").value,
+        appr=document.getElementById("i_appr").value,large=document.getElementById("i_large").checked;
+  const eta=new Date(Date.parse(etaLocal+":00Z")-3*3600000).toISOString().slice(0,16)+":00Z";
+  const qs=new URLSearchParams({loc:"tr_bosphorus",eta,ship,approach:appr,large:large?"1":"0"});if(rate)qs.set("rate",rate);
+  try{const r=await fetch("/api/time-events?"+qs.toString());const b=await r.json();PLAN={etaLocal,ship,rate,appr,large,ev:b.events||[]};}catch(err){PLAN={etaLocal,ship,rate,appr,large,ev:[]};}
+  showPlan();
+}
+function showPlan(){
+  const ev=PLAN.ev,req=ev.find(e=>e.eventClassifierCode==="REQ"),tr=ev.find(e=>e.eventType==="STRAIT_TRANSIT");
+  const o=document.getElementById("planout");if(!o)return;
+  if(!req||!tr){o.innerHTML="";return;}
+  const b=tr.basis,a=req.basis;
+  o.innerHTML=`<div class="res">
+    <div><span>${t("req")}</span><b>${ist(req.eventDateTime)}</b><span>${t("reqk")}</span></div>
+    <div><span>${t("tr_")}</span><b>${ist(tr.eventDateTime)}</b><span>${t("trk")}</span></div>
+    <div><span>${t("delay")}</span><b>${nf(b.delay_h/24,1)} ${L==="tr"?"gün":"days"}</b><span>${fill(t("delayk"),{w:nf(b.expected_wait_h),s:nf(b.daylight_shift_h,1)})}</span></div>
+    <div><span>${t("dcost")}</span><b>${money(b.delay_cost_usd)}</b><span>${fill(t("dcostk"),{d:nf(b.delay_h/24,1),r:nf(b.day_rate_usd)})}</span></div>
+    <div><span>${t("sea")}</span><b>${nf(a.absorbed_at_sea_h)} ${L==="tr"?"sa":"h"}</b><span>${fill(t("seak"),{f:nf(a.jit_fuel_saved_t,1)})}</span></div>
+    <div><span>${t("left")}</span><b>${nf(a.left_at_anchor_h)} ${L==="tr"?"sa":"h"}</b><span>${esc(a.approach_nm)} nm</span></div></div>`;
+}
+function setLang(l){L=l;render();}
+async function load(){try{const r=await fetch("/api/bosphorus");DATA=await r.json();}catch(e){}render();}
 render();load();
 </script>
 </body>

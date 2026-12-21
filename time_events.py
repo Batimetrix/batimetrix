@@ -19,6 +19,11 @@ hour is an EST "DEPARTURE_OPTION" with its weather cost (extra voyage time again
 would wait anyway), with its value in euros and the break-even day cost; an EST "ARRIVAL"
 follows it. A gain under one point is inside the model's error, so the REQ is then "now".
 
+Straits (the Bosphorus, bosphorus.py): EST "DAYLIGHT_WINDOW" for every day (sunrise to sunset,
+the rule for large ships), EST "STRAIT_WAITING" from the latest reported delay (with its date
+and source), and for a given ETA an EST "STRAIT_TRANSIT" (after the wait, moved into daylight)
+and the REQ "ARRIVAL": as late as a slower approach allows, so part of the wait is spent at sea.
+
 This is aligned with the pattern, not a certified DCSA message: field names follow the
 standard's spirit (eventClassifierCode, eventDateTime) inside Tirion's own envelope.
 
@@ -168,4 +173,50 @@ def from_departure(route, sea, speed_kn, fuel_eur, eua_eur, issued, attribution=
                        eventDateTime=_iso((t_req + timedelta(hours=h) + timedelta(seconds=30)).replace(second=0, microsecond=0)),
                        basis={"after_departure": _iso(t_req), "voyage_h": round(h, 1), "speed_kn": speed_kn,
                               "route_nm": nm}))
+    return ev
+
+
+def from_strait(bp, issued, eta, ship="aframax", rate_usd=None, approach_nm=None, large=True, days=10, now=None):
+    """Bosphorus transit window: daylight windows, the reported queue, the expected transit
+    and the just-in-time arrival for an ETA, with the delay's cost."""
+    now = now or datetime.now(timezone.utc)
+    loc = {"id": bp.LOC_ID, "name": "Istanbul Strait (Bosphorus)", "region": "Black Sea",
+           "lat": bp.POINT[0], "lon": bp.POINT[1]}
+    common = {"schema": SCHEMA, "issued": issued, "location": loc,
+              "attribution": "Turkish Straits rules (UAB); delays as reported by shipping agencies and the press"}
+    ev = []
+    for rise, set_ in bp.daylight_windows(now - timedelta(hours=12), days=days):
+        ev.append(dict(common, id=f"{bp.LOC_ID}:EST:DAYLIGHT_WINDOW:{rise.date().isoformat()}", eventType="DAYLIGHT_WINDOW",
+                       eventClassifierCode="EST", start=_iso(rise), end=_iso(set_), probability=None,
+                       basis={"hours": round((set_ - rise).total_seconds() / 3600.0, 2),
+                              "rule": "large ships: daylight Istanbul transit (Directive Art. 15(1), Art. 6(1)); "
+                                      "day = sunrise to sunset (Regulation Art. 3)",
+                              "method": "NOAA sunrise equation at the strait, about one minute"}))
+    q = bp.queue_now(now)
+    rt = q["round_trip"]
+    if rt:
+        ev.append(dict(common, id=f"{bp.LOC_ID}:EST:STRAIT_WAITING:{rt['date']}", eventType="STRAIT_WAITING",
+                       eventClassifierCode="EST", eventDateTime=_iso(datetime.fromisoformat(rt["date"]).replace(tzinfo=timezone.utc)),
+                       probability=None,
+                       basis={"reported_round_trip_days": rt["value"], "reported": rt["date"], "age_days": q["age_days"],
+                              "stale": q["stale"], "per_passage_days": q["per_passage_days"], "assumption": q["assumption"],
+                              "source": rt["source"], "url": rt["url"], "scope": rt.get("scope")}))
+    if eta is not None:
+        kw = {} if approach_nm is None else {"approach_nm": approach_nm}
+        pl = bp.plan(eta, ship=ship, rate_usd=rate_usd, large=large, now=now, **kw)
+        ev.append(dict(common, id=f"{bp.LOC_ID}:REQ:ARRIVAL:{_iso(eta)}", eventType="ARRIVAL", eventClassifierCode="REQ",
+                       eventDateTime=_iso(pl["req_arrival"].replace(microsecond=0)), probability=None,
+                       basis={"rule": "arrive as late as a slower approach allows (not below 0.7 x speed), so part of the "
+                                      "expected wait is spent at sea instead of at anchor",
+                              "eta": _iso(eta), "expected_wait_h": round(pl["wait_h"], 1),
+                              "absorbed_at_sea_h": round(pl["absorbed_h"], 1), "left_at_anchor_h": round(pl["wait_left_h"], 1),
+                              "approach_nm": pl["approach_nm"], "ref_ship": pl["ref_ship"],
+                              "jit_fuel_saved_t": round(pl["jit_fuel_t"], 2)}))
+        ev.append(dict(common, id=f"{bp.LOC_ID}:EST:STRAIT_TRANSIT:{_iso(eta)}", eventType="STRAIT_TRANSIT",
+                       eventClassifierCode="EST", eventDateTime=_iso(pl["transit_start"].replace(microsecond=0)), probability=None,
+                       basis={"eta": _iso(eta), "expected_wait_h": round(pl["wait_h"], 1),
+                              "daylight_shift_h": round(pl["daylight_shift_h"], 1), "large_ship_daylight": large,
+                              "delay_h": round(pl["delay_h"], 1), "ship": ship, "day_rate_usd": pl["day_rate_usd"],
+                              "rate_source": pl["rate_source"], "delay_cost_usd": round(pl["delay_cost_usd"], 0),
+                              "stale_queue": q["stale"]}))
     return ev
