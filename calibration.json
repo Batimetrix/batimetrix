@@ -1,0 +1,39 @@
+{
+ "schema": "tirion.calibration/1",
+ "made_utc": "2026-12-22T20:51:59Z",
+ "tr_bosphorus": {
+  "passage_share": {
+   "value": 0.5,
+   "median": null,
+   "default": 0.5,
+   "active": false,
+   "n": 0,
+   "min_n": 5,
+   "window_days": 120,
+   "bounds": [
+    0.25,
+    1.0
+   ],
+   "since": null,
+   "made_utc": "2026-12-22T20:51:59Z",
+   "reason": "not enough reported transits: 0 of 5 in 120 days",
+   "blocked": null,
+   "samples": [],
+   "dropped_outliers": [],
+   "method": "queue part of the actual wait (minus the daylight shift) / round-trip delay reported at most 21 days before the arrival; median after dropping >3 MAD outliers"
+  }
+ },
+ "history": [
+  {
+   "made_utc": "2026-12-22T20:51:59Z",
+   "gate": "tr_bosphorus",
+   "parameter": "passage_share",
+   "value": 0.5,
+   "median": null,
+   "n": 0,
+   "active": false,
+   "reason": "not enough reported transits: 0 of 5 in 120 days"
+  }
+ ],
+ "note": "Written by calibrate.py from reported actual times (act/events.jsonl). The site uses a value only while active; otherwise the default in gates.json."
+}
