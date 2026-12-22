@@ -16,6 +16,7 @@ permissions:
 concurrency:
   group: act-data
   cancel-in-progress: false
+  queue: max          # runs wait their turn (up to 100); the default keeps only one pending run and cancels the rest
 
 jobs:
   discover:
@@ -50,7 +51,7 @@ jobs:
           cd actbranch
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add discovery
+          git add -A   # the act-data worktree holds only this branch's files
           git commit -q -m "Discovery" || exit 0
           for i in 1 2 3; do
             git push -q origin act-data && exit 0

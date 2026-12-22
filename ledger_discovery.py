@@ -9,6 +9,8 @@ fetched or copied. For each new article whose title is about the straits it open
 any). A maintainer reads the article, corrects the row to what it states and adds the label
 "ledger-approved"; ledger_apply.py then adds the row. Nothing reaches the ledger unapproved.
 Links already in the ledger or already proposed are skipped (discovery/seen.json on act-data).
+Every try is written there too (checked_utc, last_ok_utc, last_error): GDELT often answers 429 to
+shared runner IPs, so it is tried four times, and alarm.py speaks up after 7 days without an answer.
 
 Usage:  python ledger_discovery.py --state actbranch [--fixture gdelt.json] [--dry-run]
 Standard library only (gh CLI with GH_TOKEN to open issues).
@@ -19,6 +21,8 @@ import os
 import re
 import subprocess
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
@@ -33,16 +37,40 @@ SHIPS = re.compile(r"(\d+)\s+(?:oil\s+|crude\s+)?(?:tankers|ships|vessels)\b", r
 MAX_NEW = 3
 
 
-def fetch(timespan="14d", maxrecords=75):
+RETRY_WAITS = (10, 30, 60)   # seconds; GDELT asks for one request every 5 s and often answers 429 at first
+
+
+def fetch(timespan="14d", maxrecords=75, sleep=time.sleep, opener=urllib.request.urlopen):
+    """GDELT's article list. GDELT limits requests per IP (429, "one every 5 seconds"), and runners share
+    IPs, so a 429, a 5xx, a network error or a non-JSON answer is tried again after 10, 30 and 60 s
+    (or after Retry-After, at most 120 s). Returns (articles, tries)."""
     q = urllib.parse.urlencode({"query": QUERY, "mode": "ArtList", "format": "json", "maxrecords": maxrecords,
                                 "timespan": timespan, "sort": "DateDesc"})
     req = urllib.request.Request(f"{API}?{q}", headers={"User-Agent": "Batimetrix/tirion-ledger-discovery"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        txt = r.read().decode("utf-8", "replace")
-    try:
-        return json.loads(txt).get("articles") or []
-    except ValueError:
-        raise RuntimeError(f"GDELT did not answer with JSON: {txt[:160]!r}")
+    last, extra = None, 0
+    for i, wait in enumerate((0,) + RETRY_WAITS):
+        if wait:
+            wait = max(wait, extra)
+            print(f"  GDELT: {last}; trying again in {wait} s", flush=True)
+            sleep(wait)
+        try:
+            with opener(req, timeout=60) as r:
+                txt = r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            last = f"HTTP {e.code}"
+            if e.code != 429 and e.code < 500:
+                raise RuntimeError(f"GDELT answered {last}")
+            ra = str((e.headers or {}).get("Retry-After") or "")
+            extra = min(int(ra), 120) if ra.isdigit() else 0
+            continue
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            last, extra = f"{type(e).__name__}: {e}"[:120], 0
+            continue
+        try:
+            return json.loads(txt).get("articles") or [], i + 1
+        except ValueError:
+            last, extra = f"not JSON: {txt[:80]!r}", 0
+    raise RuntimeError(f"GDELT did not answer after {len(RETRY_WAITS) + 1} tries ({last})")
 
 
 def seen_date(s):
@@ -105,6 +133,17 @@ def gh(*args):
     return r.stdout
 
 
+def save(path, seen, checked, last_ok, error, tries=None, first=None):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    keep = dict(sorted(seen.items(), key=lambda kv: kv[1])[-2000:])
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"note": "links already looked at by ledger_discovery.py (GDELT list only)",
+                   "first_checked_utc": first or checked, "checked_utc": checked, "last_ok_utc": last_ok,
+                   "last_error": error, "tries": tries,
+                   "seen": keep}, f, indent=0)
+    return keep
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--state", default="actbranch")
@@ -113,14 +152,22 @@ def main():
     a = ap.parse_args()
     now = datetime.now(timezone.utc)
     path = os.path.join(a.state, "discovery", "seen.json")
-    seen = {}
+    seen, state = {}, {}
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
-            seen = json.load(f).get("seen") or {}
+            state = json.load(f)
+            seen = state.get("seen") or {}
+    stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
     try:
-        arts = json.load(open(a.fixture, encoding="utf-8"))["articles"] if a.fixture else fetch()
+        if a.fixture:
+            arts, tries = json.load(open(a.fixture, encoding="utf-8"))["articles"], 1
+        else:
+            arts, tries = fetch()
     except Exception as e:  # noqa
+        # The attempt is still written down: alarm.py raises the alarm when GDELT has not answered for 7 days.
         print(f"::warning::discovery: {type(e).__name__}: {e}", flush=True)
+        save(path, seen, checked=stamp, last_ok=state.get("last_ok_utc"), error=f"{type(e).__name__}: {e}"[:200],
+             first=state.get("first_checked_utc"))
         return 0
     known = ledger_urls() | set(seen)
     fresh = [x for x in arts if x.get("url") and x["url"] not in known]
@@ -147,10 +194,7 @@ def main():
     for x in fresh:                       # the rest is remembered too, so it is not looked at again
         if x["url"] not in seen and (opened < MAX_NEW or not TOPIC.search(x.get("title") or "")):
             seen[x["url"]] = now.strftime("%Y-%m-%d")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    keep = dict(sorted(seen.items(), key=lambda kv: kv[1])[-2000:])
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump({"note": "links already looked at by ledger_discovery.py (GDELT list only)", "seen": keep}, f, indent=0)
+    keep = save(path, seen, checked=stamp, last_ok=stamp, error=None, tries=tries, first=state.get("first_checked_utc"))
     print(f"Opened {opened} candidate issue(s); {len(keep)} links remembered", flush=True)
     return 0
 

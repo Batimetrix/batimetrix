@@ -14,6 +14,7 @@ permissions:
 concurrency:
   group: ledger-main
   cancel-in-progress: false
+  queue: max          # runs wait their turn (up to 100); the default keeps only one pending run and cancels the rest
 
 jobs:
   apply:

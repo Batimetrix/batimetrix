@@ -13,7 +13,11 @@ A problem is
     and listed only as notes;
   - a run that did not finish (the newest result is more than 3 hours old);
   - an ACT report that held something like an IMO or MMSI number ("act-identity"): GitHub keeps the
-    issue's earlier version visible until a maintainer deletes it.
+    issue's earlier version visible until a maintainer deletes it;
+  - a self-running loop that stopped: the newest finished run of an ACT, calibration, discovery or
+    approval workflow failed; an ACT report that the intake never answered (neither "act-recorded"
+    nor "act-invalid" an hour after it was opened); calibration.json older than 2 days;
+    discovery that has not had an answer from GDELT for 7 days.
 
 Usage:  python alarm.py --run ontologybranch/competency/latest.json [--dry-run]
 Standard library only (gh CLI with GH_TOKEN; the workflow needs issues: write).
@@ -32,6 +36,12 @@ LABEL = "tirion-alarm"
 ALARM_WEAK = {"T6", "K5", "B6"}
 SITE = "https://batimetrix.onrender.com/ontology"
 MARK = re.compile(r"<!-- alarm-ids: (.*?) -->")
+ACT_BASE = os.environ.get("ACT_BASE", "https://raw.githubusercontent.com/Batimetrix/batimetrix/act-data")
+LOOPS = ("act_intake.yml", "calibrate.yml", "ledger_discovery.yml", "ledger_approve.yml")
+BAD_END = {"failure", "timed_out", "startup_failure"}
+UNANSWERED_H = 1
+CALIBRATION_MAX_H = 50      # calibrate.yml runs daily at 14:23, heartbeat.py retries a missed slot
+DISCOVERY_MAX_D = 7
 
 
 def p(s):
@@ -52,6 +62,63 @@ def problems(run, now):
         elif q["status"] == "weak":
             (probs if q["id"] in ALARM_WEAK else notes).append((q["id"], f"weak: {why}"))
     return probs, notes
+
+
+def loop_problems(now, gh_json, fetch_json):
+    """The loops that run by themselves: did one stop? gh_json(*args) -> parsed gh output,
+    fetch_json(url) -> (data, error)."""
+    probs, notes = [], []
+    for wf in LOOPS:
+        try:
+            runs = gh_json("run", "list", "--repo", REPO, "--workflow", wf, "--limit", "10",
+                           "--json", "databaseId,status,conclusion,createdAt,url")
+        except Exception as e:  # noqa
+            notes.append((f"loop:{wf[:-4]}", f"runs could not be listed: {e}"[:160]))
+            continue
+        done = [r for r in runs or [] if r.get("status") == "completed"
+                and r.get("conclusion") not in ("cancelled", "skipped", "neutral")]
+        if done and done[0].get("conclusion") in BAD_END:
+            probs.append((f"loop:{wf[:-4]}", f"its newest run ended '{done[0]['conclusion']}' ({done[0].get('url')}): "
+                                             "read the log, fix it, run it again"))
+    try:
+        reps = gh_json("issue", "list", "--repo", REPO, "--label", "act-report", "--state", "all", "--limit", "100",
+                       "--json", "number,createdAt,labels")
+    except Exception as e:  # noqa
+        reps = []
+        notes.append(("ACT", f"reports could not be listed: {e}"[:160]))
+    for r in reps or []:
+        names = {x.get("name") for x in r.get("labels") or []}
+        made = p(r.get("createdAt"))
+        if not names & {"act-recorded", "act-invalid"} and made and now - made > timedelta(hours=UNANSWERED_H):
+            probs.append((f"ACT #{r['number']} unanswered", "act_intake.yml never answered this report: close and "
+                                                           "reopen the issue to run it again"))
+    cal, err = fetch_json(f"{ACT_BASE}/calibration.json")
+    made = p((cal or {}).get("made_utc"))
+    if err or not made:
+        notes.append(("calibration", f"calibration.json not read: {err or 'no made_utc'}"))
+    elif now - made > timedelta(hours=CALIBRATION_MAX_H):
+        probs.append(("calibration", f"calibration.json is from {cal['made_utc']}: calibrate.yml has stopped"))
+    disc, err = fetch_json(f"{ACT_BASE}/discovery/seen.json")
+    if err or not disc:
+        notes.append(("discovery", f"discovery/seen.json not read: {err or 'empty'}"))
+    else:
+        ok = p(disc.get("last_ok_utc")) or p(disc.get("first_checked_utc"))
+        if ok and now - ok > timedelta(days=DISCOVERY_MAX_D):
+            probs.append(("discovery", f"GDELT has not answered since {disc.get('last_ok_utc') or 'the start'} "
+                                       f"(last error: {disc.get('last_error')})"))
+        elif disc.get("last_error"):
+            notes.append(("discovery", f"last GDELT try failed ({disc['last_error'][:80]}), answered {disc.get('last_ok_utc')}"))
+    return probs, notes
+
+
+def fetch_json(url):
+    import urllib.request
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "tirion-alarm", "Cache-Control": "no-cache"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.loads(r.read().decode("utf-8")), None
+    except Exception as e:  # noqa
+        return None, f"{type(e).__name__}: {e}"[:120]
 
 
 def gh(*args, ok_fail=False):
@@ -90,6 +157,9 @@ def main():
                                "--json", "number", ok_fail=True) or "[]"):
             probs.append((f"ACT #{n['number']}", "a report held something like an IMO or MMSI number: delete the issue's "
                                                  "earlier version (or the issue), then remove the act-identity label"))
+        lp, ln = loop_problems(now, lambda *x: json.loads(gh(*x) or "[]"), fetch_json)
+        probs += lp
+        notes += ln
     ids = ",".join(sorted(i for i, _ in probs))
     print(f"Alarm: {len(probs)} problem(s) [{ids}], {len(notes)} note(s)", flush=True)
     if a.dry_run:
