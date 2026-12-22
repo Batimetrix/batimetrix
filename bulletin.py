@@ -474,13 +474,19 @@ def sources_data(now=None):
     dataset or a method the file that uses it. Checked daily by the competency question T6."""
     now = now or datetime.now(timezone.utc)
 
-    def part(what, read, max_h, data_to=None):
-        try:
-            age = round((now.timestamp() - _ts(read)) / 3600.0, 1) if read else None
-        except (TypeError, ValueError):
-            age = None
+    def part(what, read, max_h, data_to=None, max_data_d=None, **extra):
+        """max_h: how long ago it may have been read; max_data_d: how old the newest data in it may be
+        (a product can be read on time and still hold old data when its producer pauses)."""
+        def hours(t):
+            try:
+                return round((now.timestamp() - _ts(t if "+" in str(t) or str(t).endswith("Z") else str(t) + "Z")) / 3600.0, 1)
+            except (TypeError, ValueError):
+                return None
+        age = hours(read) if read else None
+        dage = round(hours(data_to) / 24.0, 1) if data_to and max_data_d and hours(data_to) is not None else None
+        fresh = age is not None and age <= max_h and (max_data_d is None or (dage is not None and dage <= max_data_d))
         return {"what": what, "read_utc": read, "data_to": data_to, "max_age_h": max_h, "age_h": age,
-                "fresh": age is not None and age <= max_h}
+                "max_data_age_d": max_data_d, "data_age_d": dage, "fresh": fresh, **extra}
 
     def present(rel):
         return {"file": rel, "present": os.path.exists(os.path.join(HERE, rel))}
@@ -507,12 +513,13 @@ def sources_data(now=None):
         {"id": "nasa_ssh", "short": "NASA-SSH", "name": "NASA-SSH simple grid v1.1 (NASA PO.DAAC)", "aliases": ["NASA", "NASA-SSH", "PO.DAAC"],
          "satellite": True, "kind": "live", "provides": "sea surface height anomaly, gridded from satellite altimetry",
          "read_by": "update_ssh.yml (weekly) -> ssh_live.json", "used_by": ["/analyze", "/api/route_check", "SSH tab"],
-         "parts": [part("sea surface height", ssh.get("generated_utc"), week, ssh.get("data_end"))]},
+         "parts": [part("sea surface height", ssh.get("generated_utc"), week, ssh.get("data_end"), 21)]},
         {"id": "nasa_oscar", "short": "OSCAR", "name": "OSCAR v2.0 surface currents (NASA PO.DAAC / ESR)", "aliases": ["OSCAR"],
          "satellite": True, "kind": "live", "provides": "total surface current, 0.25 degree, daily",
          "read_by": "update_ssh.yml (weekly) -> ssh_live.json", "used_by": ["/analyze", "/api/route_check"],
          "parts": [part("surface currents", ssh.get("generated_utc") if ssh.get("currents_date") else None, week,
-                        ssh.get("currents_date"))]},
+                        ssh.get("currents_date"), 35, product=(ssh.get("currents_source") or "").split(" ")[0],
+                        carried_over=bool(ssh.get("currents_carried_over")))]},
         {"id": "copernicus", "short": "Copernicus", "name": "Copernicus Marine Service", "aliases": ["Copernicus", "CMEMS"],
          "satellite": False, "kind": "live", "provides": "wave, current and sea-ice analyses and forecasts",
          "read_by": "refresh_forecast.yml, baltic_forecast.yml, chile_forecast.yml, oceania_data.yml",

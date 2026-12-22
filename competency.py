@@ -712,8 +712,9 @@ def cq_sources(site, ctx):
         over += [f"{c} on {path}" for c in claims if c > n_sat]
     unread = [f"{n} ({', '.join(pp)})" for n, pp in sorted(named.items()) if n not in alias]
     fixed_bad = [s["id"] for s in srcs if s.get("kind") == "fixed" and not (s.get("evidence") or {}).get("present")]
-    stale = [f"{s['id']}: {x['what']} {x.get('age_h')} h > {x['max_age_h']} h" for s in srcs if s.get("kind") == "live"
-             for x in s.get("parts") or [] if not x.get("fresh")]
+    stale = [f"{s['id']}: {x['what']} read {x.get('age_h')} h ago (max {x['max_age_h']} h)"
+             + (f", data {x.get('data_age_d')} d old (max {x['max_data_age_d']} d)" if x.get("max_data_age_d") else "")
+             for s in srcs if s.get("kind") == "live" for x in s.get("parts") or [] if not x.get("fresh")]
     # the times the list states, against the APIs that serve the same data
     disagree = []
     by = {s["id"]: s for s in srcs}
@@ -739,7 +740,8 @@ def cq_sources(site, ctx):
               check("fixed datasets and methods are in the deployed code", not fixed_bad, ", ".join(fixed_bad)),
               check("the list's read times agree with the APIs that serve the same data", not disagree,
                     "; ".join(disagree[:3])),
-              check("every live source was read within its interval", not stale, "; ".join(stale[:4]))]
+              check("every live source was read within its interval, and its newest data is not too old", not stale,
+                    "; ".join(stale[:4]))]
     st = "fail" if not all(c["ok"] for c in checks[:5]) else ("weak" if stale else "pass")
     used = sorted({alias[n] for n in named if n in alias})
     names = ", ".join(by[i].get("short") or by[i]["name"] for i in used)

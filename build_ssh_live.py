@@ -1,4 +1,4 @@
-﻿import ast, json, glob, datetime
+﻿import ast, json, glob, datetime, os
 import numpy as np
 import xarray as xr
 
@@ -13,6 +13,13 @@ for node in tree.body:
 if ROUTES is None:
     raise SystemExit('ROUTES not found')
 print('Routes found:', len(ROUTES))
+
+# The last build, read before it is replaced: if no OSCAR file can be opened this time, its
+# currents are kept with their own date instead of being dropped.
+try:
+    PREV = json.load(open('ssh_live.json', encoding='utf-8'))
+except (OSError, ValueError):
+    PREV = {}
 
 # 2) En son NASA-SSH dosyasini ac
 f = sorted(glob.glob('ssh_data/*.nc'))[-1]
@@ -98,7 +105,10 @@ for m in re.finditer(r'\{name:"([^"]+)",\s*lat:([-\d.]+),\s*lon:([-\d.]+),\s*dev
 print('Zones with SSH  :', len(zones))
 currents = {}
 try:
-    of = sorted(glob.glob('oscar_data/*.nc'))[-1]
+    # newest day by the date in the name (oscar_currents_nrt_YYYYMMDD / _interim_YYYYMMDD):
+    # sorting the names would put any NRT file after any interim one
+    of = max(glob.glob('oscar_data/*.nc'), key=lambda p: re.search(r'(\d{8})', os.path.basename(p)).group(1))
+    product = 'OSCAR_L4_OC_INTERIM_V2.0' if 'interim' in os.path.basename(of) else 'OSCAR_L4_OC_NRT_V2.0'
     od = xr.open_dataset(open(of, 'rb'), engine='h5netcdf', decode_times=False)
     olat = od['lat'].values
     olon = od['lon'].values
@@ -132,11 +142,18 @@ try:
         la, lo = map(float, key.split(','))
         if key not in currents:
             currents[key] = osample(la, lo)
-    meta['currents_source'] = 'OSCAR_L4_OC_NRT_V2.0 (NASA PO.DAAC / ESR), total surface current, 0.25 deg, daily'
+    meta['currents_source'] = product + ' (NASA PO.DAAC / ESR), total surface current, 0.25 deg, daily'
     meta['currents_date'] = od.attrs.get('time_coverage_start')
     print('Currents with data:', sum(1 for c in currents.values() if c), '/', len(currents))
 except Exception as e:
     print('::warning::OSCAR not added: ' + str(e))
+    pm = PREV.get('meta') or {}
+    if PREV.get('currents') and pm.get('currents_date'):
+        currents = PREV['currents']
+        meta['currents_source'] = pm.get('currents_source')
+        meta['currents_date'] = pm.get('currents_date')
+        meta['currents_carried_over'] = True
+        print('Kept the last currents, dated', pm.get('currents_date'))
 json.dump({'meta': meta, 'points': points, 'zones': zones, 'currents': currents}, open('ssh_live.json', 'w', encoding='utf-8'), indent=1)
 
 print('Unique waypoints:', total)
