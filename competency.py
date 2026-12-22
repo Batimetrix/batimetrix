@@ -18,7 +18,8 @@ Status of a question:
 Axioms are rules any correct answer must obey, whatever the weather:
   a bigger slack never gives a costlier departure; a request never comes before the ETA;
   a higher cost/loss ratio never gives a later request; public outputs carry no ship identity;
-  every event is written in the DCSA time language (EST / REQ / PLN / ACT).
+  every event is written in the DCSA time language (EST / REQ / PLN / ACT); every data source
+  the public pages name is shown to be read, and recently (no claim without evidence).
 
 Usage:
     python competency.py --base https://batimetrix.onrender.com --out ontologybranch
@@ -27,6 +28,7 @@ Writes <out>/competency/latest.json, history.jsonl and README.md.
 import argparse
 import json
 import os
+import re
 import time
 import urllib.parse
 import urllib.request
@@ -49,7 +51,10 @@ def now_utc():
 
 
 def p(s):
-    return datetime.fromisoformat(str(s).replace("Z", "+00:00")) if s else None
+    if not s:
+        return None
+    d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)   # data dates without a zone are UTC
 
 
 def iso(dt):
@@ -83,6 +88,28 @@ class Site:
                 self.cache[url] = data
                 time.sleep(0.5)
                 return data
+            except Exception as e:  # noqa
+                last = e
+                self.log(f"  {path}: {type(e).__name__} {e} (try {attempt + 1})")
+                time.sleep(30 if getattr(e, "code", None) == 429 else 8)
+        raise RuntimeError(f"{path}: {type(last).__name__}")
+
+    def get_text(self, path):
+        """GET a public page as text (for the claims it makes), cached like get()."""
+        url = f"{self.base}{path}"
+        key = "text:" + url
+        if key in self.cache:
+            return self.cache[key]
+        last = None
+        for attempt in range(3):
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "tirion-competency"})
+                with urllib.request.urlopen(req, timeout=100 if self.first else 45) as r:
+                    txt = r.read().decode("utf-8", "replace")
+                self.first = False
+                self.cache[key] = txt
+                time.sleep(0.5)
+                return txt
             except Exception as e:  # noqa
                 last = e
                 self.log(f"  {path}: {type(e).__name__} {e} (try {attempt + 1})")
@@ -607,6 +634,18 @@ def cq_ice_window(site, ctx):
             bad.append(f"{cls} {dwt}: site {got}, recomputed {exp}")
     checks.append(check("every answer agrees with the published restrictions, worked out again independently",
                         not bad, "; ".join(bad[:3]) or f"{len(asked)} ships"))
+    # How many ports have a restriction in force, only announced, or only last winter's: the counts
+    # /api/time-events states, worked out again from the per-port table of /api/ice.
+    ice = site.get("/api/ice")
+    made, pl = p(ice.get("made_utc")), ice.get("ports") or []
+    n_now = sum(1 for x in pl if x.get("now") and x.get("since") and p(x["since"]) <= made)
+    n_ann = sum(1 for x in pl if not x.get("now") and any(p(n["start"]) > made for n in x.get("next") or []))
+    n_old = len(pl) - n_now - n_ann
+    got_c = (src.get("in_force"), src.get("announced"), src.get("last_season"))
+    checks.append(check("counts: in force = ports whose restriction has started and not ended; "
+                        "in force + announced + last winter's only = ports listed (/api/ice)",
+                        got_c == (n_now, n_ann, n_old) and sum(x or 0 for x in got_c) == len(pl),
+                        f"stated {got_c}, worked out {(n_now, n_ann, n_old)} of {len(pl)}"))
     st = status_of(checks, weak=src.get("source") != "live")
     ans = None
     if len(rq) == 1:
@@ -627,10 +666,101 @@ def cq_ice_window(site, ctx):
                 f"; it qualifies again from {b['eligible_from'][:16].replace('T', ' ')}." if b["eligible_from"] else "; no easing announced.")
             tr = f"{name}: IA sınıfı 3.000 t'luk bir gemi ETA'sında yardım alamaz (yürürlükte: {cur})" + (
                 f"; {b['eligible_from'][:16].replace('T', ' ')} tarihinden itibaren alabilir." if b["eligible_from"] else "; duyurulmuş gevşeme yok.")
-        n = len(ports)
-        ans = {"en": en + f" {n} winter ports have restrictions ({src.get('source')}).",
-               "tr": tr + f" {n} kış limanında kısıtlama var ({'canlı' if src.get('source') == 'live' else 'son kayıt'})."}
+        live = src.get("source") == "live"
+        ans = {"en": en + f" Now {n_now} winter ports have a restriction in force, {n_ann} only an announced one, and "
+                          f"{n_old} list only last winter's, all ended ({'live' if live else 'last snapshot'}).",
+               "tr": tr + f" Şu an {n_now} kış limanında yürürlükte kısıtlama var, {n_ann} limanda yalnızca duyurulmuş bir "
+                          f"kısıtlama var, {n_old} liman ise yalnızca geçen kışın bitmiş kısıtlamalarını listeliyor "
+                          f"({'canlı' if live else 'son kayıt'})."}
     return st, ans, checks, {"call": site.url("/api/time-events", ice=code, ice_class="IA", dwt=3000, eta=eta)}
+
+
+# Names of data providers, satellite missions and products a page could claim to use. The test
+# looks for each on the public pages; every one it finds must be in the site's own list of the
+# sources it reads (/api/sources), with evidence. Case-sensitive, whole words.
+SOURCE_VOCAB = ["NASA", "NOAA", "PO.DAAC", "SWOT", "GPM", "MODIS", "VIIRS", "Sentinel", "Jason", "CYGNSS", "PACE",
+                "SMAP", "ICESat", "NISAR", "Landsat", "GRACE", "GHRSST", "ESA", "EUMETSAT", "Copernicus", "CMEMS",
+                "ECMWF", "ERA5", "GFS", "HYCOM", "Fintraffic", "Digitraffic", "EMSA", "MRV", "THETIS", "GEBCO", "OSCAR",
+                "Open-Meteo", "AISHub", "aisstream", "MarineTraffic", "Spire"]
+PUBLIC_PAGES = ["/", "/bulletin", "/decisions", "/arrivals", "/chile", "/latam", "/oceania", "/bosphorus", "/ice"]
+SAT_CLAIMS = [re.compile(r"(\d+)\s+(?:NASA\s+)?(?:satellites?|satellite sources|NASA sources|uydu\w*)\b", re.I),
+              re.compile(r"\+(\d+)\s*SATS?\b")]
+
+
+def page_names(txt):
+    """Source names and satellite-count claims on a page; comments (/* */, <!-- -->) are not claims."""
+    txt = re.sub(r"<!--.*?-->", " ", txt, flags=re.S)
+    txt = re.sub(r"/\*.*?\*/", " ", txt, flags=re.S)
+    names = {v for v in SOURCE_VOCAB if re.search(r"(?<![A-Za-z0-9_])" + re.escape(v) + r"(?![A-Za-z0-9_])", txt)}
+    claims = [int(m.group(1)) for pat in SAT_CLAIMS for m in pat.finditer(txt)]
+    return names, claims
+
+
+def cq_sources(site, ctx):
+    reg = site.get("/api/sources")
+    srcs = reg.get("sources") or []
+    alias = {a: s["id"] for s in srcs for a in s.get("aliases") or []}
+    n_sat = sum(1 for s in srcs if s.get("satellite"))
+    ok_list = bool(srcs) and all(
+        (s.get("kind") == "live" and s.get("parts") and s.get("read_by")) or
+        (s.get("kind") == "fixed" and isinstance(s.get("evidence"), dict)) for s in srcs)
+    named, unread, over = {}, [], []
+    for path in PUBLIC_PAGES:
+        names, claims = page_names(site.get_text(path))
+        for n in names:
+            named.setdefault(n, []).append(path)
+        over += [f"{c} on {path}" for c in claims if c > n_sat]
+    unread = [f"{n} ({', '.join(pp)})" for n, pp in sorted(named.items()) if n not in alias]
+    fixed_bad = [s["id"] for s in srcs if s.get("kind") == "fixed" and not (s.get("evidence") or {}).get("present")]
+    stale = [f"{s['id']}: {x['what']} {x.get('age_h')} h > {x['max_age_h']} h" for s in srcs if s.get("kind") == "live"
+             for x in s.get("parts") or [] if not x.get("fresh")]
+    # the times the list states, against the APIs that serve the same data
+    disagree = []
+    by = {s["id"]: s for s in srcs}
+
+    def part_t(sid, what):
+        return next((x.get("read_utc") for x in (by.get(sid) or {}).get("parts") or [] if x["what"] == what), None)
+    ds = site.get("/data_status")
+    if part_t("nasa_ssh", "sea surface height") != ds.get("generated_utc"):
+        disagree.append(f"NASA-SSH {part_t('nasa_ssh', 'sea surface height')} vs /data_status {ds.get('generated_utc')}")
+    for sea_name, what in (("black_sea", "Black Sea waves and currents"), ("baltic", "Baltic waves, currents and sea ice")):
+        b = p((sea(ctx["bulletin"], sea_name) or {}).get("forecast_utc"))
+        a = p(part_t("copernicus", what))
+        if b and (not a or abs((a - b).total_seconds()) > 60):
+            disagree.append(f"{what} {a} vs /api/bulletin {b}")
+    ice_t, ice_api = p(part_t("fintraffic", "winter navigation restrictions")), p(site.get("/api/ice").get("fetched_utc"))
+    if ice_api and (not ice_t or abs((ice_t - ice_api).total_seconds()) > 31 * 60):
+        disagree.append(f"winter navigation {ice_t} vs /api/ice {ice_api}")
+    checks = [check("the site lists its sources, each with how it is read", ok_list, f"{len(srcs)} sources"),
+              check("every source named on the public pages is in that list", not unread,
+                    "; ".join(unread[:6]) or f"{len(named)} names on {len(PUBLIC_PAGES)} pages"),
+              check("no page claims more satellite sources than the list shows", not over,
+                    "; ".join(over[:4]) or f"list: {n_sat}"),
+              check("fixed datasets and methods are in the deployed code", not fixed_bad, ", ".join(fixed_bad)),
+              check("the list's read times agree with the APIs that serve the same data", not disagree,
+                    "; ".join(disagree[:3])),
+              check("every live source was read within its interval", not stale, "; ".join(stale[:4]))]
+    st = "fail" if not all(c["ok"] for c in checks[:5]) else ("weak" if stale else "pass")
+    used = sorted({alias[n] for n in named if n in alias})
+    names = ", ".join(by[i].get("short") or by[i]["name"] for i in used)
+    # the oldest data behind a live source (its data date where it has one, else when it was read)
+    parts = [(p(x.get("data_to") or x.get("read_utc")), by[s["id"]].get("short") or s["name"], x)
+             for s in srcs if s.get("kind") == "live" for x in s.get("parts") or [] if x.get("read_utc")]
+    old = min(parts, key=lambda t: t[0]) if parts else None
+    en_old = tr_old = ""
+    if old:
+        d, nm, x = old
+        en_old = f" Oldest data: {nm} {x['what']} up to {iso(d)[:10]}, read {str(x['read_utc'])[:10]}."
+        tr_old = f" En eski veri: {nm} {x['what']}, {iso(d)[:10]} tarihine kadar; {str(x['read_utc'])[:10]} tarihinde okundu."
+    ans = {"en": f"The public pages name {len(used)} sources ({names}); each is on the site's list of sources it reads, "
+                 f"with evidence, and no page claims more satellite sources than the {n_sat} listed." + en_old
+                 + (f" Named but not shown to be read: {', '.join(unread[:4])}." if unread else "")
+                 + (f" Not read within its interval: {'; '.join(stale[:2])}." if stale else ""),
+           "tr": f"Kamuya açık sayfalar {len(used)} kaynağın adını veriyor ({names}); her biri sitenin okuduğu kaynaklar "
+                 f"listesinde, kanıtıyla; hiçbir sayfa listelenen {n_sat} uydu kaynağından fazlasını iddia etmiyor." + tr_old
+                 + (f" Adı geçen ama okunduğu gösterilmeyen: {', '.join(unread[:4])}." if unread else "")
+                 + (f" Zamanında okunmayan: {'; '.join(stale[:2])}." if stale else "")}
+    return st, ans, checks, {"call": "/api/sources", "pages": PUBLIC_PAGES}
 
 
 def gap(keywords, plan):
@@ -723,6 +853,10 @@ QUESTIONS = [
      "q": {"tr": "Aksiyom: kamuya açık çıktılarda gemi kimliği (IMO, MMSI, ad, çağrı işareti) yoktur.",
            "en": "Axiom: public outputs carry no ship identity (IMO, MMSI, name, call sign)."},
      "run": lambda s, c: cq_privacy(s, c), "last": True},
+    {"id": "T6", "sea": "core", "branch": "axiom", "kind": "axiom",
+     "q": {"tr": "Aksiyom: kamuya açık sayfalarda adı geçen her veri kaynağının okunduğu kanıtıyla gösterilir ve yakın zamanda okunmuştur.",
+           "en": "Axiom: every data source the public pages name is shown to be read, with evidence, and recently."},
+     "run": lambda s, c: cq_sources(s, c)},
 ]
 
 

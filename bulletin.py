@@ -421,6 +421,27 @@ def ice_data(now_wall=None):
     return out
 
 
+def ice_status(restrictions, now):
+    """'in_force' (a restriction has started and not ended), 'announced' (none in force, one starts
+    later) or 'last_season' (every restriction listed has ended: the feed keeps last winter's)."""
+    import ice_window as iw
+    if iw.active(restrictions, now):
+        return "in_force"
+    if any(r["start"] and r["start"] > now for r in restrictions):
+        return "announced"
+    return "last_season"
+
+
+def ice_counts(ports, now):
+    """How many winter ports have a restriction in force, only announced, or only last season's."""
+    c = {"in_force": 0, "announced": 0, "last_season": 0}
+    for p in ports:
+        if p.get("restrictions"):
+            c[ice_status(p["restrictions"], now)] += 1
+    c["with_any"] = sum(c.values())
+    return c
+
+
 def ice_summary(now=None):
     import ice_window as iw
     now = now or datetime.now(timezone.utc)
@@ -432,14 +453,100 @@ def ice_summary(now=None):
         cur = iw.active(p["restrictions"], now)
         nxt = [r for r in p["restrictions"] if r["start"] and r["start"] > now]
         ports.append({"locode": p["locode"], "name": p["name"], "country": p.get("country"),
+                      "status": ice_status(p["restrictions"], now),
                       "now": cur["text"] if cur else None, "now_alts": cur["alts"] if cur else [],
                       "since": cur["start"].strftime("%Y-%m-%dT%H:%M:%SZ") if cur and cur["start"] else None,
                       "next": [{"start": r["start"].strftime("%Y-%m-%dT%H:%M:%SZ"), "text": r["text"], "alts": r["alts"]}
                                for r in nxt]})
     ports.sort(key=lambda x: (x["country"] or "", x["name"] or ""))
     return {"made_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "source": d["source"], "fetched_utc": d["fetched_utc"],
-            "error": d["error"], "locations": len(d["ports"]), "ports": ports, "attribution": iw.ATTRIBUTION,
+            "error": d["error"], "locations": len(d["ports"]), "counts": ice_counts(d["ports"], now),
+            "ports": ports, "attribution": iw.ATTRIBUTION,
             "classes": ["IA Super", "IA", "IB", "IC", "II", "III", "none"]}
+
+
+SSH_FILE = os.path.join(HERE, "ssh_live.json")
+
+
+def sources_data(now=None):
+    """Every data source the public pages name, with the evidence that it is read: for a live
+    source the time each part was last read and the interval it must be read within, for a fixed
+    dataset or a method the file that uses it. Checked daily by the competency question T6."""
+    now = now or datetime.now(timezone.utc)
+
+    def part(what, read, max_h, data_to=None):
+        try:
+            age = round((now.timestamp() - _ts(read)) / 3600.0, 1) if read else None
+        except (TypeError, ValueError):
+            age = None
+        return {"what": what, "read_utc": read, "data_to": data_to, "max_age_h": max_h, "age_h": age,
+                "fresh": age is not None and age <= max_h}
+
+    def present(rel):
+        return {"file": rel, "present": os.path.exists(os.path.join(HERE, rel))}
+
+    try:
+        with open(SSH_FILE, encoding="utf-8") as f:
+            ssh = json.load(f).get("meta") or {}
+    except (OSError, ValueError):
+        ssh = {}
+    try:
+        with open(WAVES_FILE, encoding="utf-8") as f:
+            bs = {k: v for k, v in json.load(f).items() if not isinstance(v, (dict, list))}
+    except (OSError, ValueError):
+        bs = {}
+    wall = time.time()
+    bal = _baltic_feed(wall)[0] or {}
+    dec = decisions_data(wall).get("latest") or {}
+    chi = chile_outlook(wall).get("outlook") or {}
+    cook = oceania_data(wall).get("cook") or {}
+    arr = arrivals_report(wall).get("report") or {}
+    ice = ice_data(wall)
+    week = 9 * 24
+    src = [
+        {"id": "nasa_ssh", "short": "NASA-SSH", "name": "NASA-SSH simple grid v1.1 (NASA PO.DAAC)", "aliases": ["NASA", "NASA-SSH", "PO.DAAC"],
+         "satellite": True, "kind": "live", "provides": "sea surface height anomaly, gridded from satellite altimetry",
+         "read_by": "update_ssh.yml (weekly) -> ssh_live.json", "used_by": ["/analyze", "/api/route_check", "SSH tab"],
+         "parts": [part("sea surface height", ssh.get("generated_utc"), week, ssh.get("data_end"))]},
+        {"id": "nasa_oscar", "short": "OSCAR", "name": "OSCAR v2.0 surface currents (NASA PO.DAAC / ESR)", "aliases": ["OSCAR"],
+         "satellite": True, "kind": "live", "provides": "total surface current, 0.25 degree, daily",
+         "read_by": "update_ssh.yml (weekly) -> ssh_live.json", "used_by": ["/analyze", "/api/route_check"],
+         "parts": [part("surface currents", ssh.get("generated_utc") if ssh.get("currents_date") else None, week,
+                        ssh.get("currents_date"))]},
+        {"id": "copernicus", "short": "Copernicus", "name": "Copernicus Marine Service", "aliases": ["Copernicus", "CMEMS"],
+         "satellite": False, "kind": "live", "provides": "wave, current and sea-ice analyses and forecasts",
+         "read_by": "refresh_forecast.yml, baltic_forecast.yml, chile_forecast.yml, oceania_data.yml",
+         "used_by": ["/bulletin", "/decisions", "/chile", "/oceania"],
+         "parts": [part("Black Sea waves and currents", bs.get("generated_utc"), 36),
+                   part("Baltic waves, currents and sea ice", bal.get("issued_utc"), 36),
+                   part("Chile coast waves", chi.get("issued_utc"), 36),
+                   part("Cook Strait waves", cook.get("issued_utc"), 36)]},
+        {"id": "ecmwf", "short": "ECMWF", "name": "ECMWF open data (IFS winds, ENS wave ensemble)", "aliases": ["ECMWF"],
+         "satellite": False, "kind": "live", "provides": "winds for the Black Sea log; the 50-member wave ensemble",
+         "read_by": "refresh_forecast.yml, ensemble_decisions.yml", "used_by": ["/bulletin", "/decisions"],
+         "parts": [part("IFS winds", bs.get("wind_run"), 36),
+                   part("ENS wave ensemble", dec.get("issued_utc"), 36, dec.get("ens_run"))]},
+        {"id": "fintraffic", "short": "Fintraffic", "name": "Fintraffic Digitraffic", "aliases": ["Fintraffic", "Digitraffic"],
+         "satellite": False, "kind": "live", "provides": "winter navigation restrictions; AIS port calls (aggregated)",
+         "read_by": "bulletin.py (live, 30 min cache) and baltic_forecast.yml; baltic_validate.yml (weekly)",
+         "used_by": ["/ice", "/arrivals", "/bulletin"],
+         "parts": [part("winter navigation restrictions", ice.get("fetched_utc"), 36),
+                   part("AIS port arrivals", arr.get("generated_utc"), week)]},
+        {"id": "emsa_mrv", "short": "EMSA MRV", "name": "EMSA THETIS-MRV 2025 (reference ships)", "aliases": ["EMSA", "MRV", "THETIS"],
+         "satellite": False, "kind": "fixed", "provides": "fuel per nautical mile of reference ship types",
+         "evidence": present("reference/mrv_ships.csv.gz")},
+        {"id": "gebco", "short": "GEBCO", "name": "GEBCO 2026 grid", "aliases": ["GEBCO"], "satellite": False, "kind": "fixed",
+         "provides": "depth at the route waypoints", "evidence": present("gebco_test.py")},
+        {"id": "noaa", "short": "NOAA", "name": "NOAA (AIS for the validation study; solar position equations)", "aliases": ["NOAA"],
+         "satellite": False, "kind": "fixed", "provides": "AIS tracks behind the current validation; sunrise and sunset",
+         "evidence": present("validation/validate_currents.py")},
+    ]
+    for s in src:
+        s["fresh"] = all(x["fresh"] for x in s["parts"]) if s["kind"] == "live" else bool(s["evidence"]["present"])
+    return {"made_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "sources": src,
+            "satellite_sources": sum(1 for s in src if s["satellite"]),
+            "note": "A live source is fresh when each part was read within its interval; a fixed dataset or "
+                    "method when the file that uses it is in the deployed code."}
 
 
 def ontology_data(now_wall=None):
@@ -545,8 +652,11 @@ def register(app, limiter, routes_meta):
         ice = ice_data()
         ice_ports = {p["locode"]: p for p in ice["ports"] if p.get("locode") and p["restrictions"]}
         body["ice_ports"] = sorted(f"ice:{k}" for k in ice_ports)
+        cnt = ice_counts(ice["ports"], datetime.now(timezone.utc))
         body["ice_source"] = {"source": ice["source"], "fetched_utc": ice["fetched_utc"], "error": ice["error"],
-                              "locations": len(ice["ports"]), "with_restrictions": len(ice_ports)}
+                              "locations": len(ice["ports"]), "with_restrictions": len(ice_ports),
+                              "in_force": cnt["in_force"], "announced": cnt["announced"],
+                              "last_season": cnt["last_season"]}
         ice_q = (request.args.get("ice") or "").strip().upper().replace("ICE:", "")
         if ice_q:
             import ice_window as iw
@@ -646,7 +756,13 @@ def register(app, limiter, routes_meta):
     def page_ice():
         return Response(ICE_PAGE, mimetype="text/html")
 
+    def api_sources():
+        resp = jsonify(sources_data())
+        resp.headers["Cache-Control"] = "public, max-age=600"
+        return resp
+
     app.add_url_rule("/api/ice", "api_ice", limiter.limit("30 per minute")(api_ice))
+    app.add_url_rule("/api/sources", "api_sources", limiter.limit("30 per minute")(api_sources))
     app.add_url_rule("/ice", "page_ice", limiter.limit("60 per minute")(page_ice))
     app.add_url_rule("/bosphorus", "page_bosphorus", limiter.limit("60 per minute")(page_bosphorus))
     app.add_url_rule("/ontology", "page_ontology", limiter.limit("60 per minute")(page_ontology))
@@ -2013,7 +2129,8 @@ const T={
   check:"Check a ship",port:"Port",cls:"Ice class",dwt:"Deadweight (t)",eta:"ETA (UTC)",go:"Check",
   yes:"Qualifies for icebreaker assistance at its ETA.",until:"The window closes {t}: a stricter restriction ({r}) starts then; arrive before it.",open:"No stricter restriction is announced.",
   no:"Does not qualify at its ETA (in force: {r}).",from:"It qualifies again from {t}.",never:"No easing is announced.",
-  ports:"Ports with restrictions",col_p:"Port",col_n:"In force now",col_x:"Announced",none:"none",since:"since {t}",
+  ports:"Ports with a restriction in force or announced",col_p:"Port",col_n:"In force now",col_x:"Announced",none:"none",since:"since {t}",
+  cnt:"{a} ports have a restriction in force now and {b} only an announced one; {c} list only last winter's restrictions, all ended (not shown).",
   nodata:"No restrictions are in force or announced right now.",src_live:"read live from Digitraffic {t}",src_snap:"from the last snapshot ({t}): the live source did not answer",
   err:"The restrictions could not be read right now.",
   note:"Decision support only: icebreaker assistance is decided by the Finnish and Swedish winter navigation services. Ice classes, highest first: IA Super, IA, IB, IC, II, III; \"I\" in a restriction means IC or higher."},
@@ -2022,7 +2139,8 @@ const T={
   check:"Bir gemiyi kontrol et",port:"Liman",cls:"Buz sınıfı",dwt:"Tonaj (t)",eta:"ETA (UTC)",go:"Kontrol et",
   yes:"ETA'sında buzkıran yardımı alabilir.",until:"Pencere {t} tarihinde kapanıyor: o gün daha sıkı bir kısıtlama ({r}) başlıyor; ondan önce var.",open:"Daha sıkı bir kısıtlama duyurulmadı.",
   no:"ETA'sında yardım alamaz (yürürlükte: {r}).",from:"{t} tarihinden itibaren yeniden alabilir.",never:"Duyurulmuş bir gevşeme yok.",
-  ports:"Kısıtlama olan limanlar",col_p:"Liman",col_n:"Şu an yürürlükte",col_x:"Duyurulan",none:"yok",since:"{t} tarihinden beri",
+  ports:"Kısıtlaması yürürlükte ya da duyurulmuş limanlar",col_p:"Liman",col_n:"Şu an yürürlükte",col_x:"Duyurulan",none:"yok",since:"{t} tarihinden beri",
+  cnt:"{a} limanda şu an yürürlükte kısıtlama var, {b} limanda yalnızca duyurulmuş bir kısıtlama var; {c} liman yalnızca geçen kışın bitmiş kısıtlamalarını listeliyor (gösterilmiyor).",
   nodata:"Şu an yürürlükte ya da duyurulmuş bir kısıtlama yok.",src_live:"Digitraffic'ten canlı okundu {t}",src_snap:"son kayıttan ({t}): canlı kaynak cevap vermedi",
   err:"Kısıtlamalar şu an okunamadı.",
   note:"Yalnızca karar desteğidir: buzkıran yardımına Fin ve İsveç kış seyri servisleri karar verir. Buz sınıfları, en yüksekten: IA Super, IA, IB, IC, II, III; kısıtlamada \"I\", IC ya da üstü demektir."}};
@@ -2042,7 +2160,7 @@ function render(){
   let h="";
   if(DATA.error&&!DATA.source)h+=`<div class="warnbar" style="margin-top:16px">${t("err")}</div>`;
   else if(DATA.source==="snapshot")h+=`<div class="warnbar" style="margin-top:16px">${fill(t("src_snap"),{t:d16(DATA.fetched_utc)})}</div>`;
-  const ports=DATA.ports||[];
+  const all=DATA.ports||[],ports=all.filter(p=>p.status!=="last_season"),C=DATA.counts||{};
   h+=`<h2>${t("check")}</h2><div class="plan"><div class="row">
     <label>${t("port")}<select id="i_port">${ports.map(p=>`<option value="${esc(p.locode)}">${esc(p.name)} (${esc(p.locode)})</option>`).join("")}</select></label>
     <label>${t("cls")}<select id="i_cls">${DATA.classes.map(c=>`<option${c==="IA"?" selected":""}>${esc(c)}</option>`).join("")}</select></label>
@@ -2050,6 +2168,7 @@ function render(){
     <label>${t("eta")}<input type="datetime-local" id="i_eta"></label>
     <button class="btn" onclick="runCheck()">${t("go")}</button></div><div id="chk"></div></div>`;
   h+=`<h2>${t("ports")}</h2>`;
+  if(C.with_any)h+=`<p class="sub" style="white-space:normal">${fill(t("cnt"),{a:C.in_force,b:C.announced,c:C.last_season})}</p>`;
   if(!ports.length)h+=`<p class="sub">${t("nodata")}</p>`;
   else{h+=`<div class="tw"><table><thead><tr><th>${t("col_p")}</th><th>${t("col_n")}</th><th>${t("col_x")}</th></tr></thead><tbody>`;
     ports.forEach(p=>{h+=`<tr><td>${esc(p.name)}<small>${esc(p.locode)}</small></td><td>${p.now?esc(p.now):t("none")}${p.since?`<small>${fill(t("since"),{t:d16(p.since)})}</small>`:""}</td><td>${p.next.length?p.next.map(n=>`${esc(n.start.slice(0,10))}: ${esc(n.text)}`).join("<br>"):"–"}</td></tr>`;});

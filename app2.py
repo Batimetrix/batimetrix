@@ -1748,7 +1748,7 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
 
   <div class="sb-foot">
     <div><span class="sb-dot"></span><span style="color:#0F9960">All systems active</span></div>
-    <div>10 NASA satellites</div>
+    <div>Open data · <a href="/api/sources" style="color:inherit">sources</a></div>
     <div>PINN · 1,657,025 params</div>
     <div>IMO CII MEPC.354(78)</div>
   </div>
@@ -1839,9 +1839,8 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
 <div class="wct-wrap"><div class="wct-track" id="wct_track"></div></div>
 
 <div class="satbar">
-  <div class="sat"><div class="sat-dot"></div><div class="sat-name">SWOT</div><div class="sat-desc" data-i18n="sat_swot">Sea Surface Height</div></div>
-  <div class="sat"><div class="sat-dot"></div><div class="sat-name">GPM</div><div class="sat-desc" data-i18n="sat_gpm">Storm Prediction</div></div>
-  <div class="sat"><div class="sat-dot"></div><div class="sat-name">MODIS</div><div class="sat-desc" data-i18n="sat_modis">SST Viscosity</div></div>
+  <div class="sat"><div class="sat-dot"></div><div class="sat-name">NASA-SSH</div><div class="sat-desc" data-i18n="sat_swot">Sea Surface Height</div></div>
+  <div class="sat"><div class="sat-dot"></div><div class="sat-name">OSCAR</div><div class="sat-desc" data-i18n="sat_gpm">Surface Currents</div></div>
   <div class="sat"><div class="sat-dot"></div><div class="sat-name">GEBCO</div><div class="sat-desc" data-i18n="sat_gebco">Bathymetry 2026</div></div>
   <div class="sat"><div class="sat-dot"></div><div class="sat-name">PINN</div><div class="sat-desc">1,657,025 params</div></div>
   <div class="sat"><div class="sat-dot"></div><div class="sat-name">IMO CII</div><div class="sat-desc">MEPC.354(78)</div></div>
@@ -1968,7 +1967,7 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
     <div class="loading" id="loading">
       <div class="radar-wrap"></div>
       <div class="load-txt" data-i18n="analyzing">RUNNING PINN INFERENCE...</div>
-      <div class="load-sub">SWOT + GPM + MODIS + GEBCO → Neural Network</div>
+      <div class="load-sub">NASA-SSH + OSCAR + GEBCO → Neural Network</div>
     </div>
 
     <div id="print_header" style="display:none;padding:20px 0;border-bottom:2px solid #000;margin-bottom:20px">
@@ -1979,7 +1978,7 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
     </div>
     <div style="text-align:right;font-size:11px;color:#666">
       <div>Generated: <span id="print_date"></span></div>
-      <div>NASA SWOT + GPM + MODIS + GEBCO 2026</div>
+      <div>NASA-SSH + OSCAR (NASA PO.DAAC) + GEBCO 2026</div>
       <div>PINN Model — 1,657,025 parameters</div>
       <div>IMO CII MEPC.354(78)</div>
     </div>
@@ -1993,7 +1992,7 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
     </div>
     <div style="text-align:right;font-size:11px;color:#666">
       <div>Generated: <span id="print_date"></span></div>
-      <div>NASA SWOT + GPM + MODIS + GEBCO 2026</div>
+      <div>NASA-SSH + OSCAR (NASA PO.DAAC) + GEBCO 2026</div>
       <div>PINN Model — 1,657,025 parameters</div>
       <div>IMO CII MEPC.354(78)</div>
     </div>
@@ -2230,7 +2229,7 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
           </table>
         </div>
         <div style="background:#27AE6011;border:1px solid #27AE6033;border-radius:8px;padding:10px 14px;margin-top:12px;font-size:11px;color:#7F8C8D">
-          &#127807; <span style="color:#27AE60;font-weight:700">PACE OCI</span> chlorophyll-a data updated <span style="color:white">2026-09-16</span> — yesterday's ocean color. High chlorophyll = phytoplankton bloom = increased water viscosity = higher drag. Black Sea: 2.81 mg/m³ (elevated).
+          &#127807; Ocean colour (chlorophyll) is not an input yet: drag figures use sea surface height, surface currents, waves and depth.
         </div>
         <div style="text-align:center;padding:16px;font-size:11px;color:var(--mute)">
           &#128161; Run analysis on individual vessels to populate fleet data. 
@@ -2242,67 +2241,13 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
       <!-- SSH INTELLIGENCE TAB -->
       <div id="ssh_tab" style="display:none">
         <div id="sat_status_panel" style="background:#0A1628;border:1px solid #1B4F72;border-radius:10px;padding:12px 16px;margin-bottom:12px;display:flex;gap:20px;flex-wrap:wrap">
-          <div style="font-size:11px;color:#4A6FA5">&#128257; Loading satellite status...</div>
-          <div style="font-size:11px;color:#7F8C8D">
-            <span style="color:var(--teal);font-weight:700">SWOT</span> (NASA/CNES)
-            <span style="color:#2C3E50"> | </span>
-            21-day cycle
-            <span style="color:#2C3E50"> | </span>
-            Last: <span style="color:white">2025-05-03</span>
-          </div>
-          <div style="font-size:11px;color:#7F8C8D">
-            <span style="color:#3498DB;font-weight:700">Sentinel-6</span> (NASA/ESA)
-            <span style="color:#2C3E50"> | </span>
-            10-day cycle
-            <span style="color:#2C3E50"> | </span>
-            Last: <span style="color:white">2026-01-16</span>
-          </div>
-          <div style="font-size:11px;color:#7F8C8D">
-            <span style="color:#F39C12;font-weight:700">GEBCO 2026</span>
-            <span style="color:#2C3E50"> | </span>
-            Bathymetry
-            <span style="color:#2C3E50"> | </span>
-            Released: <span style="color:white">April 2026</span>
-          </div>
-          <div style="font-size:11px;color:#7F8C8D">
-            <span style="color:#27AE60;font-weight:700">PACE OCI</span> (NASA)
-            <span style="color:#2C3E50"> | </span>
-            Ocean Color NRT
-            <span style="color:#2C3E50"> | </span>
-            Last: <span style="color:#1ABC9C;font-weight:700">2026-09-16</span> &#128308;
-          </div>
-          <div style="font-size:11px;color:#7F8C8D">
-            <span style="color:#9B59B6;font-weight:700">CYGNSS</span> (NASA)
-            <span style="color:#2C3E50"> | </span>
-            8 satellites
-            <span style="color:#2C3E50"> | </span>
-            Last: <span style="color:white">2025-10-31</span>
-          </div>
-          <div style="font-size:11px;color:#7F8C8D">
-            <span style="color:#E91E63;font-weight:700">NISAR</span> (NASA/ISRO)
-            <span style="color:#2C3E50"> | </span>
-            SAR Maritime + Wake Detection
-            <span style="color:#2C3E50"> | </span>
-            Last: <span style="color:#1ABC9C;font-weight:700">2026-09-20</span> &#128308;
-          </div>
-          <div style="font-size:11px;color:#7F8C8D">
-            <span style="color:#3498DB;font-weight:700">ICESat-2</span> (NASA)
-            <span style="color:#2C3E50"> | </span>
-            Arctic Ocean Height
-            <span style="color:#2C3E50"> | </span>
-            Last: <span style="color:white">2026-05-18</span>
-          </div>
-          <div style="font-size:11px;color:#7F8C8D">
-            <span style="color:#E74C3C;font-weight:700">Combined Coverage</span>
-            <span style="color:#2C3E50"> | </span>
-            Dual altimeter SSH fusion
-          </div>
+          <div style="font-size:11px;color:#4A6FA5">&#128257; Loading data sources...</div>
         </div>
         <div id="ssh_banner" style="background:#E74C3C11;border:1px solid #E74C3C;border-radius:12px;padding:14px 20px;margin-bottom:16px;display:flex;align-items:center;gap:12px">
           <div style="font-size:20px">&#128680;</div>
           <div>
             <div style="color:#E74C3C;font-weight:700;font-size:13px;letter-spacing:1px">ACTIVE SSH ANOMALIES DETECTED</div>
-            <div style="color:#7F8C8D;font-size:11px;margin-top:2px">NASA SWOT baseline deviation — <span id="ssh_count">0</span> critical zones</div>
+            <div style="color:#7F8C8D;font-size:11px;margin-top:2px">NASA-SSH weekly grid anomaly — <span id="ssh_count">0</span> critical zones</div>
           </div>
           <div style="margin-left:auto;text-align:right">
             <div style="color:#E74C3C;font-size:20px;font-weight:900" id="ssh_max">+0.000m</div>
@@ -2328,7 +2273,7 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
           </div>
         </div>
         <div class="card">
-          <div class="card-title">&#127758; SSH Anomaly Intelligence — 16 Global Maritime Zones (SWOT + Sentinel-6)</div>
+          <div class="card-title">&#127758; SSH Anomaly Intelligence — 16 Global Maritime Zones (NASA-SSH weekly grid)</div>
           <table class="route-table">
             <thead>
               <tr>
@@ -2365,14 +2310,13 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
             <div id="globe_route_info" style="font-size:11px;color:var(--teal);font-weight:700"></div>
           </div>
           <div style="font-size:11px;color:#7F8C8D;margin-bottom:12px">
-            Real-time SSH deviation visualization across 16 global maritime zones — 
-            powered by NASA SWOT + Sentinel-6 + CYGNSS + PACE + SMAP + ICESat-2
+            SSH anomaly across 16 global maritime zones, from the NASA-SSH simple grid (NASA PO.DAAC), updated weekly.
           </div>
           <div id="globe_container" style="width:100%;height:550px;background:#000510;border-radius:12px;position:relative;overflow:hidden">
             <canvas id="globe_canvas" style="width:100%;height:100%"></canvas>
             <div id="globe_tooltip" style="position:absolute;display:none;background:#0D1F35;border:1px solid var(--teal);border-radius:8px;padding:10px 14px;font-size:11px;pointer-events:none;z-index:100;min-width:180px"></div>
             <div style="position:absolute;top:12px;left:12px;font-size:10px;color:#4A6FA5;letter-spacing:1px">
-              THALASSA // SSH ANOMALY GLOBE // NASA SWOT+6SAT
+              THALASSA // SSH ANOMALY GLOBE // NASA-SSH
             </div>
             <div style="position:absolute;bottom:12px;right:12px;display:flex;gap:8px;align-items:center">
               <div style="width:8px;height:8px;background:#E74C3C;border-radius:50%"></div>
@@ -2727,7 +2671,7 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
           <div style="font-size:24px">&#9889;</div>
           <div>
             <div style="color:#F39C12;font-weight:700;font-size:13px;letter-spacing:1px">THALASSA SPEED OPTIMIZATION WIZARD</div>
-            <div style="color:#7F8C8D;font-size:11px;margin-top:2px">NASA SSH anomaly-aware optimal speed calculation · CII + EU ETS + Fuel cost integrated</div>
+            <div style="color:#7F8C8D;font-size:11px;margin-top:2px">SSH-anomaly-aware optimal speed calculation · CII + EU ETS + Fuel cost integrated</div>
           </div>
         </div>
 
@@ -2774,7 +2718,7 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
             <div>
               <label style="font-size:10px;color:var(--mute);display:block;margin-bottom:4px">SSH DRAG IMPACT (%)</label>
               <input type="number" id="speed_ssh_drag" value="8" min="0" max="30" step="0.5" style="width:100%;background:var(--bg);border:1px solid #F39C12;color:white;padding:8px;border-radius:8px;font-size:12px">
-              <div style="font-size:9px;color:var(--mute);margin-top:2px">From NASA SWOT SSH analysis</div>
+              <div style="font-size:9px;color:var(--mute);margin-top:2px">Example value: set it from the SSH table</div>
             </div>
             <div>
               <label style="font-size:10px;color:var(--mute);display:block;margin-bottom:4px">EUA PRICE (€/tonne CO2)</label>
@@ -2798,7 +2742,7 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
 
           <!-- Speed Comparison Table -->
           <div class="card" style="margin-bottom:16px">
-            <div class="card-title">&#128202; Speed vs Cost Analysis (NASA SSH-adjusted)</div>
+            <div class="card-title">&#128202; Speed vs Cost Analysis (SSH-adjusted)</div>
             <table class="route-table">
               <thead>
                 <tr>
@@ -2842,7 +2786,7 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
           <div style="font-size:24px">&#9889;</div>
           <div>
             <div style="color:#F39C12;font-weight:700;font-size:13px;letter-spacing:1px">THALASSA SPEED OPTIMIZATION WIZARD</div>
-            <div style="color:#7F8C8D;font-size:11px;margin-top:2px">NASA SSH anomaly-aware optimal speed calculation · CII + EU ETS + Fuel cost integrated</div>
+            <div style="color:#7F8C8D;font-size:11px;margin-top:2px">SSH-anomaly-aware optimal speed calculation · CII + EU ETS + Fuel cost integrated</div>
           </div>
         </div>
 
@@ -2889,7 +2833,7 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
             <div>
               <label style="font-size:10px;color:var(--mute);display:block;margin-bottom:4px">SSH DRAG IMPACT (%)</label>
               <input type="number" id="speed_ssh_drag" value="8" min="0" max="30" step="0.5" style="width:100%;background:var(--bg);border:1px solid #F39C12;color:white;padding:8px;border-radius:8px;font-size:12px">
-              <div style="font-size:9px;color:var(--mute);margin-top:2px">From NASA SWOT SSH analysis</div>
+              <div style="font-size:9px;color:var(--mute);margin-top:2px">Example value: set it from the SSH table</div>
             </div>
             <div>
               <label style="font-size:10px;color:var(--mute);display:block;margin-bottom:4px">EUA PRICE (€/tonne CO2)</label>
@@ -2913,7 +2857,7 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
 
           <!-- Speed Comparison Table -->
           <div class="card" style="margin-bottom:16px">
-            <div class="card-title">&#128202; Speed vs Cost Analysis (NASA SSH-adjusted)</div>
+            <div class="card-title">&#128202; Speed vs Cost Analysis (SSH-adjusted)</div>
             <table class="route-table">
               <thead>
                 <tr>
@@ -3833,7 +3777,7 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
           <div style="font-size:24px">&#9883;</div>
           <div>
             <div style="color:#E74C3C;font-weight:700;font-size:13px;letter-spacing:1px">EXECUTION GAP ANALYZER</div>
-            <div style="color:#7F8C8D;font-size:11px;margin-top:2px">Why did your voyage cost more than planned? NASA SWOT SSH anomaly explains the gap.</div>
+            <div style="color:#7F8C8D;font-size:11px;margin-top:2px">Why did your voyage cost more than planned? The sea surface height anomaly on the route explains part of the gap.</div>
           </div>
         </div>
 
@@ -3908,7 +3852,7 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
                 <div>
                   <label style="font-size:10px;color:var(--mute);display:block;margin-bottom:3px">SSH ANOMALY ON ROUTE (m)</label>
                   <input type="number" id="gap_ssh" value="0.07" min="-0.5" max="0.5" step="0.01" style="width:100%;background:var(--bg);border:1px solid #E74C3C;color:white;padding:7px;border-radius:8px;font-size:12px">
-                  <div style="font-size:9px;color:var(--mute);margin-top:2px">From NASA SWOT Ocean Intel</div>
+                  <div style="font-size:9px;color:var(--mute);margin-top:2px">Example value: set it from the SSH table</div>
                 </div>
               </div>
             </div>
@@ -3951,7 +3895,7 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
 
           <!-- Root Cause Analysis -->
           <div class="card" style="margin-bottom:16px">
-            <div class="card-title">&#128269; Root Cause Analysis — NASA SWOT SSH Data</div>
+            <div class="card-title">&#128269; Root Cause Analysis — SSH anomaly</div>
             <div id="gap_root_cause" style="font-size:12px;line-height:2.2"></div>
           </div>
 
@@ -3966,20 +3910,20 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
 
 <footer>
   <div class="footer-dots"><div class="footer-dot"></div><div class="footer-dot"></div><div class="footer-dot"></div></div>
-  <div>BATIMETRIX V3 PRO // PINN 1,657,025 params // NASA SWOT+GPM+MODIS+Sentinel-6+CYGNSS+PACE // GEBCO 2026 // IMO CII MEPC.354(78)</div>
+  <div>BATIMETRIX V3 PRO // PINN 1,657,025 params // NASA-SSH + OSCAR (NASA PO.DAAC) // Copernicus Marine // ECMWF // GEBCO 2026 // IMO CII MEPC.354(78)</div>
   <a href="https://github.com/Batimetrix/batimetrix" target="_blank">github.com/Batimetrix/batimetrix</a>
 </footer>
 
 <script>
 // ===== LANGUAGES =====
 var LANG={
-  en:{tagline:"Proactive Hydrodynamic Intelligence",sat_swot:"Sea Surface Height",sat_gpm:"Storm Prediction",sat_modis:"SST Viscosity",sat_gebco:"Bathymetry 2026",mission_params:"Mission Parameters",vessel_type:"Vessel Type",route_lbl:"Route",speed_lbl:"Speed (kn)",draft_lbl:"Draft (m)",wave_lbl:"Wave Ht (m)",temp_lbl:"Sea Temp °C",voyage_lbl:"Annual Voyage Days",run_btn:"⚡ Run Analysis",drag_score:"Drag Score",fuel_savings:"Est. Fuel Savings",annual_savings:"Est. Annual Savings",co2_cut:"CO2 Cut / yr",tab_map:"🗺️ Route Map",tab_analysis:"📊 Analysis",tab_cii:"⚖️ CII Rating",tab_table:"📋 Telemetry",map_title:"Route Map — Live Drag Overlay",drag_profile:"Drag Profile",drag_per_wp:"Drag per Waypoint",savings_per_wp:"Savings per Waypoint",depth_profile:"Depth Profile",drag_vs_depth:"Drag vs Depth",cii_title:"IMO CII Rating 2026",without_b:"Without Batimetrix",with_b:"With Batimetrix",telemetry:"Route Telemetry",th_waypoint:"Waypoint",th_depth:"Depth",th_savings:"Savings",th_status:"Status",fuel_eff:"Fuel Efficiency",analyzing:"RUNNING PINN INFERENCE...",empty_txt:"Select vessel, route and run analysis",cii_improved:"✅ CII rating improved with Batimetrix!",cii_same:"CII rating — further optimization possible",efficient:"EFFICIENT",nominal:"NOMINAL",high_drag:"HIGH DRAG"},
-  tr:{tagline:"Proaktif Hidrodinamik Zeka",sat_swot:"Deniz Yüzey Yüksekliği",sat_gpm:"Fırtına Tahmini",sat_modis:"SST Viskozite",sat_gebco:"Batimetri 2026",mission_params:"Görev Parametreleri",vessel_type:"Gemi Tipi",route_lbl:"Güzergah",speed_lbl:"Hız (kn)",draft_lbl:"Taslak (m)",wave_lbl:"Dalga (m)",temp_lbl:"Deniz Sıcaklığı",voyage_lbl:"Yıllık Sefer Günü",run_btn:"⚡ Analizi Başlat",drag_score:"Sürüklenme Skoru",fuel_savings:"Tahmini Yakıt Tasarrufu",annual_savings:"Tahmini Yıllık Tasarruf",co2_cut:"CO2 Kesinti/yıl",tab_map:"🗺️ Harita",tab_analysis:"📊 Analiz",tab_cii:"⚖️ CII Notu",tab_table:"📋 Telemetri",map_title:"Güzergah Haritası",drag_profile:"Sürüklenme Profili",drag_per_wp:"Nokta Başı Drag",savings_per_wp:"Nokta Başı Tasarruf",depth_profile:"Derinlik Profili",drag_vs_depth:"Drag - Derinlik",cii_title:"IMO CII Notu 2026",without_b:"Batimetrix Olmadan",with_b:"Batimetrix İle",telemetry:"Güzergah Telemetrisi",th_waypoint:"Nokta",th_depth:"Derinlik",th_savings:"Tasarruf",th_status:"Durum",fuel_eff:"Yakıt Verimliliği",analyzing:"PINN ÇIKARIMI ÇALIŞIYOR...",empty_txt:"Gemi ve güzergah seçin, analizi başlatın",cii_improved:"✅ CII notu Batimetrix ile iyileşti!",cii_same:"CII notu — daha fazla optimizasyon mümkün",efficient:"VERİMLİ",nominal:"NORMAL",high_drag:"YÜKSEK DİRENÇ"},
-  el:{tagline:"Προληπτική Υδροδυναμική Νοημοσύνη",sat_swot:"Ύψος Επιφάνειας",sat_gpm:"Πρόβλεψη Καταιγίδας",sat_modis:"Θερμοκρασία Θάλασσας",sat_gebco:"Βαθυμετρία 2026",mission_params:"Παράμετροι Αποστολής",vessel_type:"Τύπος Πλοίου",route_lbl:"Διαδρομή",speed_lbl:"Ταχύτητα (κόμβοι)",draft_lbl:"Βύθισμα (μ)",wave_lbl:"Ύψος Κύματος (μ)",temp_lbl:"Θερμ. Θάλασσας",voyage_lbl:"Ετήσιες Ημέρες Πλου",run_btn:"⚡ Εκτέλεση Ανάλυσης",drag_score:"Δείκτης Αντίστασης",fuel_savings:"Εκτ. Εξοικονόμηση",annual_savings:"Εκτ. Ετήσια Εξοικονόμηση",co2_cut:"Μείωση CO2/έτος",tab_map:"🗺️ Χάρτης",tab_analysis:"📊 Ανάλυση",tab_cii:"⚖️ CII",tab_table:"📋 Τηλεμετρία",map_title:"Χάρτης Διαδρομής",drag_profile:"Προφίλ Αντίστασης",drag_per_wp:"Αντίσταση ανά Σημείο",savings_per_wp:"Εξοικονόμηση ανά Σημείο",depth_profile:"Προφίλ Βάθους",drag_vs_depth:"Αντίσταση - Βάθος",cii_title:"Βαθμολογία IMO CII 2026",without_b:"Χωρίς Batimetrix",with_b:"Με Batimetrix",telemetry:"Τηλεμετρία Διαδρομής",th_waypoint:"Σημείο",th_depth:"Βάθος",th_savings:"Εξοικονόμηση",th_status:"Κατάσταση",fuel_eff:"Απόδοση Καυσίμου",analyzing:"ΕΚΤΕΛΕΣΗ PINN...",empty_txt:"Επιλέξτε πλοίο και διαδρομή",cii_improved:"✅ Η βαθμολογία CII βελτιώθηκε!",cii_same:"CII — δυνατή περαιτέρω βελτιστοποίηση",efficient:"ΑΠΟΔΟΤΙΚΟ",nominal:"ΚΑΝΟΝΙΚΟ",high_drag:"ΥΨΗΛΗ ΑΝΤΙΣΤΑΣΗ"},
-  zh:{tagline:"主动式水动力阻力预测引擎",sat_swot:"海面高度",sat_gpm:"风暴预测",sat_modis:"海面温度",sat_gebco:"海底地形2026",mission_params:"任务参数",vessel_type:"船舶类型",route_lbl:"航线",speed_lbl:"航速（节）",draft_lbl:"吃水（米）",wave_lbl:"波高（米）",temp_lbl:"海温°C",voyage_lbl:"年航行天数",run_btn:"⚡ 运行分析",drag_score:"阻力指数",fuel_savings:"预估燃油节省",annual_savings:"预估年度节省",co2_cut:"CO2减排/年",tab_map:"🗺️ 航线图",tab_analysis:"📊 分析",tab_cii:"⚖️ CII评级",tab_table:"📋 遥测",map_title:"航线图",drag_profile:"阻力分析",drag_per_wp:"各航点阻力",savings_per_wp:"各航点节省",depth_profile:"水深分析",drag_vs_depth:"阻力-水深",cii_title:"IMO CII评级2026",without_b:"未使用Batimetrix",with_b:"使用Batimetrix",telemetry:"航线遥测",th_waypoint:"航点",th_depth:"水深",th_savings:"节省",th_status:"状态",fuel_eff:"燃油效率",analyzing:"AI分析运行中...",empty_txt:"选择船舶和航线，运行分析",cii_improved:"✅ CII评级已提升！",cii_same:"CII — 可进一步优化",efficient:"高效",nominal:"正常",high_drag:"高阻力"},
-  ru:{tagline:"Проактивная гидродинамическая система",sat_swot:"Высота поверхности моря",sat_gpm:"Прогноз шторма",sat_modis:"Температура моря",sat_gebco:"Батиметрия 2026",mission_params:"Параметры миссии",vessel_type:"Тип судна",route_lbl:"Маршрут",speed_lbl:"Скорость (уз)",draft_lbl:"Осадка (м)",wave_lbl:"Высота волны (м)",temp_lbl:"Темп. моря °C",voyage_lbl:"Дней плавания в год",run_btn:"⚡ Запустить анализ",drag_score:"Индекс сопротивления",fuel_savings:"Расч. Экономия топлива",annual_savings:"Расч. Годовая экономия",co2_cut:"Снижение CO2/год",tab_map:"🗺️ Карта",tab_analysis:"📊 Анализ",tab_cii:"⚖️ CII",tab_table:"📋 Телеметрия",map_title:"Карта маршрута",drag_profile:"Профиль сопротивления",drag_per_wp:"Сопротивление по точкам",savings_per_wp:"Экономия по точкам",depth_profile:"Профиль глубины",drag_vs_depth:"Сопротивление - Глубина",cii_title:"Рейтинг IMO CII 2026",without_b:"Без Batimetrix",with_b:"С Batimetrix",telemetry:"Телеметрия маршрута",th_waypoint:"Точка",th_depth:"Глубина",th_savings:"Экономия",th_status:"Статус",fuel_eff:"Топливная эффективность",analyzing:"ВЫПОЛНЯЕТСЯ PINN...",empty_txt:"Выберите судно и маршрут",cii_improved:"✅ Рейтинг CII улучшен!",cii_same:"CII — возможна оптимизация",efficient:"ЭФФЕКТИВНО",nominal:"НОРМАЛЬНО",high_drag:"ВЫСОКОЕ СОПРОТИВЛЕНИЕ"},
-  es:{tagline:"Inteligencia Hidrodinámica Proactiva",sat_swot:"Altura Superficie Marina",sat_gpm:"Predicción Tormentas",sat_modis:"Temperatura del Mar",sat_gebco:"Batimetría 2026",mission_params:"Parámetros de Misión",vessel_type:"Tipo de Buque",route_lbl:"Ruta",speed_lbl:"Velocidad (nudos)",draft_lbl:"Calado (m)",wave_lbl:"Altura Ola (m)",temp_lbl:"Temp. Mar °C",voyage_lbl:"Días Navegación/año",run_btn:"⚡ Ejecutar Análisis",drag_score:"Índice de Resistencia",fuel_savings:"Est. Ahorro Combustible",annual_savings:"Est. Ahorro Anual",co2_cut:"Reducción CO2/año",tab_map:"🗺️ Mapa de Ruta",tab_analysis:"📊 Análisis",tab_cii:"⚖️ CII",tab_table:"📋 Telemetría",map_title:"Mapa de Ruta",drag_profile:"Perfil de Resistencia",drag_per_wp:"Resistencia por Punto",savings_per_wp:"Ahorro por Punto",depth_profile:"Perfil de Profundidad",drag_vs_depth:"Resistencia - Profundidad",cii_title:"Calificación IMO CII 2026",without_b:"Sin Batimetrix",with_b:"Con Batimetrix",telemetry:"Telemetría de Ruta",th_waypoint:"Punto",th_depth:"Profundidad",th_savings:"Ahorro",th_status:"Estado",fuel_eff:"Eficiencia Combustible",analyzing:"EJECUTANDO PINN...",empty_txt:"Seleccione buque y ruta",cii_improved:"✅ ¡Calificación CII mejorada!",cii_same:"CII — optimización posible",efficient:"EFICIENTE",nominal:"NOMINAL",high_drag:"ALTA RESISTENCIA"},
-  fr:{tagline:"Intelligence Hydrodynamique Proactive",sat_swot:"Hauteur Surface Marine",sat_gpm:"Prédiction Tempêtes",sat_modis:"Température de Mer",sat_gebco:"Bathymétrie 2026",mission_params:"Paramètres de Mission",vessel_type:"Type de Navire",route_lbl:"Route",speed_lbl:"Vitesse (noeuds)",draft_lbl:"Tirant d'eau (m)",wave_lbl:"Hauteur vagues (m)",temp_lbl:"Temp. mer °C",voyage_lbl:"Jours de navigation/an",run_btn:"⚡ Lancer l'analyse",drag_score:"Indice de résistance",fuel_savings:"Est. Économie carburant",annual_savings:"Est. Économie annuelle",co2_cut:"Réduction CO2/an",tab_map:"🗺️ Carte de route",tab_analysis:"📊 Analyse",tab_cii:"⚖️ CII",tab_table:"📋 Télémétrie",map_title:"Carte de Route",drag_profile:"Profil de résistance",drag_per_wp:"Résistance par point",savings_per_wp:"Économie par point",depth_profile:"Profil de profondeur",drag_vs_depth:"Résistance - Profondeur",cii_title:"Notation IMO CII 2026",without_b:"Sans Batimetrix",with_b:"Avec Batimetrix",telemetry:"Télémétrie de route",th_waypoint:"Point",th_depth:"Profondeur",th_savings:"Économie",th_status:"Statut",fuel_eff:"Efficacité carburant",analyzing:"EXÉCUTION PINN...",empty_txt:"Sélectionnez navire et route",cii_improved:"✅ Note CII améliorée avec Batimetrix!",cii_same:"CII — optimisation possible",efficient:"EFFICACE",nominal:"NORMAL",high_drag:"FORTE RÉSISTANCE"}
+  en:{tagline:"Proactive Hydrodynamic Intelligence",sat_swot:"Sea Surface Height",sat_gpm:"Surface Currents",sat_modis:"SST Viscosity",sat_gebco:"Bathymetry 2026",mission_params:"Mission Parameters",vessel_type:"Vessel Type",route_lbl:"Route",speed_lbl:"Speed (kn)",draft_lbl:"Draft (m)",wave_lbl:"Wave Ht (m)",temp_lbl:"Sea Temp °C",voyage_lbl:"Annual Voyage Days",run_btn:"⚡ Run Analysis",drag_score:"Drag Score",fuel_savings:"Est. Fuel Savings",annual_savings:"Est. Annual Savings",co2_cut:"CO2 Cut / yr",tab_map:"🗺️ Route Map",tab_analysis:"📊 Analysis",tab_cii:"⚖️ CII Rating",tab_table:"📋 Telemetry",map_title:"Route Map — Live Drag Overlay",drag_profile:"Drag Profile",drag_per_wp:"Drag per Waypoint",savings_per_wp:"Savings per Waypoint",depth_profile:"Depth Profile",drag_vs_depth:"Drag vs Depth",cii_title:"IMO CII Rating 2026",without_b:"Without Batimetrix",with_b:"With Batimetrix",telemetry:"Route Telemetry",th_waypoint:"Waypoint",th_depth:"Depth",th_savings:"Savings",th_status:"Status",fuel_eff:"Fuel Efficiency",analyzing:"RUNNING PINN INFERENCE...",empty_txt:"Select vessel, route and run analysis",cii_improved:"✅ CII rating improved with Batimetrix!",cii_same:"CII rating — further optimization possible",efficient:"EFFICIENT",nominal:"NOMINAL",high_drag:"HIGH DRAG"},
+  tr:{tagline:"Proaktif Hidrodinamik Zeka",sat_swot:"Deniz Yüzey Yüksekliği",sat_gpm:"Yüzey Akıntıları",sat_modis:"SST Viskozite",sat_gebco:"Batimetri 2026",mission_params:"Görev Parametreleri",vessel_type:"Gemi Tipi",route_lbl:"Güzergah",speed_lbl:"Hız (kn)",draft_lbl:"Taslak (m)",wave_lbl:"Dalga (m)",temp_lbl:"Deniz Sıcaklığı",voyage_lbl:"Yıllık Sefer Günü",run_btn:"⚡ Analizi Başlat",drag_score:"Sürüklenme Skoru",fuel_savings:"Tahmini Yakıt Tasarrufu",annual_savings:"Tahmini Yıllık Tasarruf",co2_cut:"CO2 Kesinti/yıl",tab_map:"🗺️ Harita",tab_analysis:"📊 Analiz",tab_cii:"⚖️ CII Notu",tab_table:"📋 Telemetri",map_title:"Güzergah Haritası",drag_profile:"Sürüklenme Profili",drag_per_wp:"Nokta Başı Drag",savings_per_wp:"Nokta Başı Tasarruf",depth_profile:"Derinlik Profili",drag_vs_depth:"Drag - Derinlik",cii_title:"IMO CII Notu 2026",without_b:"Batimetrix Olmadan",with_b:"Batimetrix İle",telemetry:"Güzergah Telemetrisi",th_waypoint:"Nokta",th_depth:"Derinlik",th_savings:"Tasarruf",th_status:"Durum",fuel_eff:"Yakıt Verimliliği",analyzing:"PINN ÇIKARIMI ÇALIŞIYOR...",empty_txt:"Gemi ve güzergah seçin, analizi başlatın",cii_improved:"✅ CII notu Batimetrix ile iyileşti!",cii_same:"CII notu — daha fazla optimizasyon mümkün",efficient:"VERİMLİ",nominal:"NORMAL",high_drag:"YÜKSEK DİRENÇ"},
+  el:{tagline:"Προληπτική Υδροδυναμική Νοημοσύνη",sat_swot:"Ύψος Επιφάνειας",sat_gpm:"Επιφανειακά Ρεύματα",sat_modis:"Θερμοκρασία Θάλασσας",sat_gebco:"Βαθυμετρία 2026",mission_params:"Παράμετροι Αποστολής",vessel_type:"Τύπος Πλοίου",route_lbl:"Διαδρομή",speed_lbl:"Ταχύτητα (κόμβοι)",draft_lbl:"Βύθισμα (μ)",wave_lbl:"Ύψος Κύματος (μ)",temp_lbl:"Θερμ. Θάλασσας",voyage_lbl:"Ετήσιες Ημέρες Πλου",run_btn:"⚡ Εκτέλεση Ανάλυσης",drag_score:"Δείκτης Αντίστασης",fuel_savings:"Εκτ. Εξοικονόμηση",annual_savings:"Εκτ. Ετήσια Εξοικονόμηση",co2_cut:"Μείωση CO2/έτος",tab_map:"🗺️ Χάρτης",tab_analysis:"📊 Ανάλυση",tab_cii:"⚖️ CII",tab_table:"📋 Τηλεμετρία",map_title:"Χάρτης Διαδρομής",drag_profile:"Προφίλ Αντίστασης",drag_per_wp:"Αντίσταση ανά Σημείο",savings_per_wp:"Εξοικονόμηση ανά Σημείο",depth_profile:"Προφίλ Βάθους",drag_vs_depth:"Αντίσταση - Βάθος",cii_title:"Βαθμολογία IMO CII 2026",without_b:"Χωρίς Batimetrix",with_b:"Με Batimetrix",telemetry:"Τηλεμετρία Διαδρομής",th_waypoint:"Σημείο",th_depth:"Βάθος",th_savings:"Εξοικονόμηση",th_status:"Κατάσταση",fuel_eff:"Απόδοση Καυσίμου",analyzing:"ΕΚΤΕΛΕΣΗ PINN...",empty_txt:"Επιλέξτε πλοίο και διαδρομή",cii_improved:"✅ Η βαθμολογία CII βελτιώθηκε!",cii_same:"CII — δυνατή περαιτέρω βελτιστοποίηση",efficient:"ΑΠΟΔΟΤΙΚΟ",nominal:"ΚΑΝΟΝΙΚΟ",high_drag:"ΥΨΗΛΗ ΑΝΤΙΣΤΑΣΗ"},
+  zh:{tagline:"主动式水动力阻力预测引擎",sat_swot:"海面高度",sat_gpm:"表层海流",sat_modis:"海面温度",sat_gebco:"海底地形2026",mission_params:"任务参数",vessel_type:"船舶类型",route_lbl:"航线",speed_lbl:"航速（节）",draft_lbl:"吃水（米）",wave_lbl:"波高（米）",temp_lbl:"海温°C",voyage_lbl:"年航行天数",run_btn:"⚡ 运行分析",drag_score:"阻力指数",fuel_savings:"预估燃油节省",annual_savings:"预估年度节省",co2_cut:"CO2减排/年",tab_map:"🗺️ 航线图",tab_analysis:"📊 分析",tab_cii:"⚖️ CII评级",tab_table:"📋 遥测",map_title:"航线图",drag_profile:"阻力分析",drag_per_wp:"各航点阻力",savings_per_wp:"各航点节省",depth_profile:"水深分析",drag_vs_depth:"阻力-水深",cii_title:"IMO CII评级2026",without_b:"未使用Batimetrix",with_b:"使用Batimetrix",telemetry:"航线遥测",th_waypoint:"航点",th_depth:"水深",th_savings:"节省",th_status:"状态",fuel_eff:"燃油效率",analyzing:"AI分析运行中...",empty_txt:"选择船舶和航线，运行分析",cii_improved:"✅ CII评级已提升！",cii_same:"CII — 可进一步优化",efficient:"高效",nominal:"正常",high_drag:"高阻力"},
+  ru:{tagline:"Проактивная гидродинамическая система",sat_swot:"Высота поверхности моря",sat_gpm:"Поверхностные течения",sat_modis:"Температура моря",sat_gebco:"Батиметрия 2026",mission_params:"Параметры миссии",vessel_type:"Тип судна",route_lbl:"Маршрут",speed_lbl:"Скорость (уз)",draft_lbl:"Осадка (м)",wave_lbl:"Высота волны (м)",temp_lbl:"Темп. моря °C",voyage_lbl:"Дней плавания в год",run_btn:"⚡ Запустить анализ",drag_score:"Индекс сопротивления",fuel_savings:"Расч. Экономия топлива",annual_savings:"Расч. Годовая экономия",co2_cut:"Снижение CO2/год",tab_map:"🗺️ Карта",tab_analysis:"📊 Анализ",tab_cii:"⚖️ CII",tab_table:"📋 Телеметрия",map_title:"Карта маршрута",drag_profile:"Профиль сопротивления",drag_per_wp:"Сопротивление по точкам",savings_per_wp:"Экономия по точкам",depth_profile:"Профиль глубины",drag_vs_depth:"Сопротивление - Глубина",cii_title:"Рейтинг IMO CII 2026",without_b:"Без Batimetrix",with_b:"С Batimetrix",telemetry:"Телеметрия маршрута",th_waypoint:"Точка",th_depth:"Глубина",th_savings:"Экономия",th_status:"Статус",fuel_eff:"Топливная эффективность",analyzing:"ВЫПОЛНЯЕТСЯ PINN...",empty_txt:"Выберите судно и маршрут",cii_improved:"✅ Рейтинг CII улучшен!",cii_same:"CII — возможна оптимизация",efficient:"ЭФФЕКТИВНО",nominal:"НОРМАЛЬНО",high_drag:"ВЫСОКОЕ СОПРОТИВЛЕНИЕ"},
+  es:{tagline:"Inteligencia Hidrodinámica Proactiva",sat_swot:"Altura Superficie Marina",sat_gpm:"Corrientes Superficiales",sat_modis:"Temperatura del Mar",sat_gebco:"Batimetría 2026",mission_params:"Parámetros de Misión",vessel_type:"Tipo de Buque",route_lbl:"Ruta",speed_lbl:"Velocidad (nudos)",draft_lbl:"Calado (m)",wave_lbl:"Altura Ola (m)",temp_lbl:"Temp. Mar °C",voyage_lbl:"Días Navegación/año",run_btn:"⚡ Ejecutar Análisis",drag_score:"Índice de Resistencia",fuel_savings:"Est. Ahorro Combustible",annual_savings:"Est. Ahorro Anual",co2_cut:"Reducción CO2/año",tab_map:"🗺️ Mapa de Ruta",tab_analysis:"📊 Análisis",tab_cii:"⚖️ CII",tab_table:"📋 Telemetría",map_title:"Mapa de Ruta",drag_profile:"Perfil de Resistencia",drag_per_wp:"Resistencia por Punto",savings_per_wp:"Ahorro por Punto",depth_profile:"Perfil de Profundidad",drag_vs_depth:"Resistencia - Profundidad",cii_title:"Calificación IMO CII 2026",without_b:"Sin Batimetrix",with_b:"Con Batimetrix",telemetry:"Telemetría de Ruta",th_waypoint:"Punto",th_depth:"Profundidad",th_savings:"Ahorro",th_status:"Estado",fuel_eff:"Eficiencia Combustible",analyzing:"EJECUTANDO PINN...",empty_txt:"Seleccione buque y ruta",cii_improved:"✅ ¡Calificación CII mejorada!",cii_same:"CII — optimización posible",efficient:"EFICIENTE",nominal:"NOMINAL",high_drag:"ALTA RESISTENCIA"},
+  fr:{tagline:"Intelligence Hydrodynamique Proactive",sat_swot:"Hauteur Surface Marine",sat_gpm:"Courants de Surface",sat_modis:"Température de Mer",sat_gebco:"Bathymétrie 2026",mission_params:"Paramètres de Mission",vessel_type:"Type de Navire",route_lbl:"Route",speed_lbl:"Vitesse (noeuds)",draft_lbl:"Tirant d'eau (m)",wave_lbl:"Hauteur vagues (m)",temp_lbl:"Temp. mer °C",voyage_lbl:"Jours de navigation/an",run_btn:"⚡ Lancer l'analyse",drag_score:"Indice de résistance",fuel_savings:"Est. Économie carburant",annual_savings:"Est. Économie annuelle",co2_cut:"Réduction CO2/an",tab_map:"🗺️ Carte de route",tab_analysis:"📊 Analyse",tab_cii:"⚖️ CII",tab_table:"📋 Télémétrie",map_title:"Carte de Route",drag_profile:"Profil de résistance",drag_per_wp:"Résistance par point",savings_per_wp:"Économie par point",depth_profile:"Profil de profondeur",drag_vs_depth:"Résistance - Profondeur",cii_title:"Notation IMO CII 2026",without_b:"Sans Batimetrix",with_b:"Avec Batimetrix",telemetry:"Télémétrie de route",th_waypoint:"Point",th_depth:"Profondeur",th_savings:"Économie",th_status:"Statut",fuel_eff:"Efficacité carburant",analyzing:"EXÉCUTION PINN...",empty_txt:"Sélectionnez navire et route",cii_improved:"✅ Note CII améliorée avec Batimetrix!",cii_same:"CII — optimisation possible",efficient:"EFFICACE",nominal:"NORMAL",high_drag:"FORTE RÉSISTANCE"}
 };
 
 var lang="en", lastData=null;
@@ -4453,22 +4397,19 @@ var satMapInitialized = false;
 var satMap = null;
 
 function fetchSatelliteStatus() {
-    fetch('/api/satellite_status')
+    fetch('/api/sources')
         .then(function(r) { return r.json(); })
         .then(function(data) {
             var panel = document.getElementById('sat_status_panel');
             if (!panel) return;
             var html = '';
-            Object.keys(data).forEach(function(key) {
-                var sat = data[key];
-                var isRecent = sat.last && sat.last > '2026-01-01';
-                var col = isRecent ? '#1ABC9C' : '#F39C12';
-                var dot = isRecent ? '&#128308;' : '';
+            (data.sources || []).forEach(function(s) {
+                var col = s.fresh ? '#1ABC9C' : '#F39C12';
+                var when = s.kind === 'live' ? s.parts.map(function(x) { return x.what + ' ' + (x.read_utc ? String(x.read_utc).slice(0, 10) : 'not read'); }).join(' &middot; ') : 'fixed dataset';
                 html += '<div style="font-size:11px;color:#7F8C8D">' +
-                    '<span style="color:' + col + ';font-weight:700">' + sat.label + '</span>' +
-                    ' | Last: <span style="color:' + col + '">' + sat.last + '</span>' +
-                    dot + '</div>';
+                    '<span style="color:' + col + ';font-weight:700">' + s.name + '</span> | ' + when + '</div>';
             });
+            html += '<div style="font-size:11px"><a href="/api/sources" style="color:#4A6FA5">/api/sources</a></div>';
             panel.innerHTML = html;
         })
         .catch(function() {});
@@ -4527,7 +4468,7 @@ function initSatMap() {
             "<b>SSH Deviation:</b> " + (z.dev>=0?"+":"") + z.dev.toFixed(3) + "m<br>" +
             "<b>Wind Speed:</b> " + z.wind + " m/s<br>" +
             "<b>Status:</b> <span style='color:" + col + ";font-weight:700'>" + label + "</span><br>" +
-            "<b>Source:</b> NASA SWOT + Sentinel-6" +
+            "<b>Source:</b> " + (z.live ? "NASA-SSH weekly grid" : "reference value, no recent data") +
             "</div>"
         );
 
@@ -4602,7 +4543,7 @@ function initSatMap() {
             "<b>SSH Deviation:</b> " + (z.dev>=0?"+":"") + z.dev.toFixed(3) + "m<br>" +
             "<b>Wind Speed:</b> " + z.wind + " m/s<br>" +
             "<b>Status:</b> <span style='color:" + col + ";font-weight:700'>" + label + "</span><br>" +
-            "<b>Source:</b> NASA SWOT + Sentinel-6" +
+            "<b>Source:</b> " + (z.live ? "NASA-SSH weekly grid" : "reference value, no recent data") +
             "</div>"
         );
 
@@ -4835,7 +4776,7 @@ function calcGap() {
         'Planned speed: <b>' + plannedSpeed + ' kn</b> → Actual: <b style="color:#E74C3C">' + actualSpeed + ' kn</b> (' + speedDiff + ' kn)<br>' +
         'Planned days: <b>' + plannedDays + '</b> → Actual: <b style="color:#E74C3C">' + actualDays + '</b> (+' + (actualDays-plannedDays).toFixed(1) + ' days)<br>' +
         '<hr style="border:none;border-top:1px solid var(--line);margin:6px 0">' +
-        '<b style="color:#9B59B6">&#127751; NASA SWOT Analysis:</b><br>' +
+        '<b style="color:#9B59B6">&#127751; SSH analysis (your input):</b><br>' +
         'SSH anomaly on route: <b style="color:#9B59B6">+' + ssh.toFixed(3) + 'm</b><br>' +
         'Estimated drag increase from SSH: <b style="color:#9B59B6">+' + sshPct + '%</b><br>' +
         'SSH contribution to fuel gap: <b style="color:#9B59B6">' + fmtUSD(sshImpact) + '</b><br>' +
@@ -5049,7 +4990,7 @@ function calcSpeedOpt() {
     // Optimal banner
     document.getElementById('speed_optimal').textContent = optSpeed.toFixed(1) + " kn";
     document.getElementById('speed_optimal_reason').textContent =
-        "Minimum total cost: fuel + hire + EU ETS + NASA SSH drag adjustment";
+        "Minimum total cost: fuel + hire + EU ETS + SSH drag adjustment";
 
     // Savings vs max speed
     var maxEntry = speeds[speeds.length - 1];
@@ -5170,7 +5111,7 @@ function calcSpeedOpt() {
     // Optimal banner
     document.getElementById('speed_optimal').textContent = optSpeed.toFixed(1) + " kn";
     document.getElementById('speed_optimal_reason').textContent =
-        "Minimum total cost: fuel + hire + EU ETS + NASA SSH drag adjustment";
+        "Minimum total cost: fuel + hire + EU ETS + SSH drag adjustment";
 
     // Savings vs max speed
     var maxEntry = speeds[speeds.length - 1];
@@ -5804,7 +5745,7 @@ function initGlobe() {
         // Alt yazı
         ctx.fillStyle="rgba(74,111,165,0.7)";
         ctx.font="10px monospace";
-        ctx.fillText("THALASSA // SSH ANOMALY // NASA+9SAT",12,H-12);
+        ctx.fillText("THALASSA // SSH ANOMALY // NASA-SSH",12,H-12);
     }
     draw();
 }
@@ -5822,15 +5763,14 @@ window.onload=function(){ renderFleet(); renderSSH(); startAIS(); document.getEl
   <span class="sb-dot"></span>
   <span style="color:#0F9960">THALASSA ACTIVE</span>
   <span style="color:var(--line)">|</span>
-  <span>SMAP 2026-09-22</span>
+  <span id="sb_ssh">NASA-SSH</span>
   <span style="color:var(--line)">|</span>
-  <span>PACE 2026-09-21</span>
+  <span id="sb_cur">OSCAR</span>
   <span style="color:var(--line)">|</span>
-  <span>NISAR 2026-09-20</span>
-  <span style="color:var(--line)">|</span>
-  <span>10 NASA sources</span>
+  <a href="/api/sources" style="color:inherit">Data sources</a>
   <span style="margin-left:auto">batimetrix.onrender.com</span>
 </div>
+<script>fetch('/data_status').then(function(r){return r.json();}).then(function(d){if(d.ssh_end){document.getElementById('sb_ssh').textContent='NASA-SSH to '+String(d.ssh_end).slice(0,10);}if(d.currents_date){document.getElementById('sb_cur').textContent='OSCAR '+String(d.currents_date).slice(0,10);}}).catch(function(){});</script>
 
 <!-- APPLE THEME JS START -->
 <script>
@@ -5892,7 +5832,7 @@ window.onload=function(){ renderFleet(); renderSSH(); startAIS(); document.getEl
     if(!card||document.getElementById('ap-globe')) return;
     var box=document.createElement('div'); box.className='card ap-globe-card';
     box.innerHTML='<div class="card-title">Global ocean view</div>'+
-      '<div class="ap-globe-sub">Every route uses live NASA surface currents. Drag to rotate.</div>'+
+      '<div class="ap-globe-sub">Routes use NASA surface currents (OSCAR) where available, updated weekly. Drag to rotate.</div>'+
       '<canvas id="ap-globe"></canvas>'+
       '<div class="ap-zoom"><button type="button" data-z="in" title="Zoom in">+</button>'+
       '<button type="button" data-z="out" title="Zoom out">&minus;</button>'+
@@ -6031,7 +5971,7 @@ window.onload=function(){ renderFleet(); renderSSH(); startAIS(); document.getEl
     }).catch(function(){});
     var foot=document.createElement('div'); foot.className='ap-footer';
     foot.innerHTML=
-      'Data: NASA PO.DAAC (NASA-SSH, OSCAR v2.0), NOAA AIS. '+
+      'Data: NASA PO.DAAC (NASA-SSH, OSCAR v2.0), NOAA AIS (validation study). '+
       'Draft research platform: savings and CII figures are model estimates, not measured results.';
     main.parentNode.appendChild(foot);
     ['.kpi.fuel .kpi-sub','.kpi.cash .kpi-sub','.kpi.co2 .kpi-sub'].forEach(function(q){
@@ -6066,7 +6006,7 @@ import re as _re
 if SSH_LIVE_ZONES:
     def _zsub(m):
         z = SSH_LIVE_ZONES.get(f"{float(m.group(1)):.2f},{float(m.group(2)):.2f}")
-        return m.group(0) if not z else f"lat:{m.group(1)}, lon:{m.group(2)}, dev:{z['ssha']:.3f}"
+        return m.group(0) if not z else f"lat:{m.group(1)}, lon:{m.group(2)}, dev:{z['ssha']:.3f}, live:1"
     HTML = _re.sub(r'lat:\s*([-\d.]+),\s*lon:\s*([-\d.]+),\s*dev:\s*[-\d.]+', _zsub, HTML)
     _byname = {z["name"]: z["ssha"] for z in SSH_LIVE_ZONES.values()}
     def _tsub(m):
@@ -6395,41 +6335,6 @@ def route_check():
                         "currents": bool(rw.get("u")), "warnings": rw.get("warnings") or [], "warnings_general": waves.get("warnings_general") or [], "warnings_url": waves.get("warnings_url")}  # NAVWARN_1
     return jsonify(res)
 
-
-@app.route('/api/satellite_status')
-@limiter.limit("5 per minute")
-def satellite_status():
-    try:
-        import os
-        NASA_TOKEN = os.environ.get('NASA_TOKEN', '')
-        headers = {'Authorization': 'Bearer ' + NASA_TOKEN} if NASA_TOKEN else {}
-        import urllib.request, json as json2
-        satellites = [
-            ('SWOT','SWOT_L2_LR_SSH_2.0'),
-            ('Sentinel6','JASON_CS_S6A_L3_ALT_LR_OST_NTC_G01'),
-            ('GPM','GPM_3IMERGDF'),
-            ('CYGNSS','CYGNSS_L3_MRG_NRT_V3.2.2'),
-            ('PACE','PACE_OCI_L3M_BGC_NRT'),
-            ('SMAP','SMAP_RSS_L2_SSS_NRT_V6'),
-            ('ICESat2','ATL12'),
-            ('NISAR','NISAR_L2_GCOV_PROVISIONAL_V1'),
-        ]
-        results = {}
-        for name, short in satellites:
-            try:
-                url = 'https://cmr.earthdata.nasa.gov/search/granules.json?short_name=' + short + '&sort_key=-start_date&page_size=1'
-                req2 = urllib.request.Request(url, headers=headers)
-                with urllib.request.urlopen(req2, timeout=8) as resp:
-                    data = json2.loads(resp.read().decode())
-                entries = data.get('feed',{}).get('entry',[])
-                last = entries[0].get('time_start','')[:10] if entries else 'N/A'
-                results[name] = {'label': name, 'last': last}
-            except Exception as e2:
-                results[name] = {'label': name, 'last': 'N/A', 'err': str(e2)[:50]}
-        results['GEBCO'] = {'label':'GEBCO 2026','last':'2026-04-01'}
-        return jsonify(results)
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
 
 @app.after_request
 def add_security_headers(response):
