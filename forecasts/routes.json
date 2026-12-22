@@ -1814,7 +1814,48 @@
    "added_utc": "2026-12-22T12:57:36Z",
    "departures_seen": 2,
    "tramp_seen": 0
+  },
+  "FIKTK-FIHKO": {
+   "from": "FIKTK",
+   "to": "FIHKO",
+   "pts": [
+    [
+     60.46667,
+     26.91667
+    ],
+    [
+     59.95226,
+     27.12524
+    ],
+    [
+     59.97151,
+     26.24085
+    ],
+    [
+     59.8,
+     24.7
+    ],
+    [
+     59.70163,
+     24.01142
+    ],
+    [
+     59.7545,
+     23.127
+    ],
+    [
+     59.82,
+     22.97
+    ]
+   ],
+   "route_fp": "rt-750397c6",
+   "method": "searoute",
+   "cut_at_model_edge": false,
+   "baltic_nm": 160.4,
+   "added_utc": "2026-12-22T22:25:30Z",
+   "departures_seen": 2,
+   "tramp_seen": 0
   }
  },
- "updated_utc": "2026-12-22T18:05:59Z"
+ "updated_utc": "2026-12-22T22:25:30Z"
 }
