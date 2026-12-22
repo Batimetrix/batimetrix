@@ -1,0 +1,151 @@
+{
+ "schema": "tirion.gates/1",
+ "note": "Every kind of gate Tirion serves, the code that serves it and the competency questions that test it. Focus gates (Black Sea, Baltic) must be covered by a question that answers (T8); laboratory gates are listed for completeness. A strait is configured here, not in code: a new strait with the same kind of rules is a new entry plus its ledger.",
+ "gates": [
+  {
+   "id": "tr_bosphorus",
+   "kind": "strait",
+   "focus": true,
+   "name": "Istanbul Strait (Bosphorus)",
+   "region": "Black Sea",
+   "point": [
+    41.12,
+    29.07
+   ],
+   "served_by": "bosphorus.py, time_events.from_strait, /api/bosphorus",
+   "questions": [
+    "K6",
+    "T7"
+   ],
+   "act": {
+    "form": ".github/ISSUE_TEMPLATE/act_report.yml",
+    "events": [
+     "ARRIVAL",
+     "STRAIT_TRANSIT"
+    ]
+   },
+   "config": {
+    "stale_days": 14,
+    "transit_h": 2.0,
+    "approach_nm": 450,
+    "day_rate_usd": {
+     "aframax": 250000,
+     "suezmax": 310000
+    },
+    "rate_source": "https://easternherald.com/2026/12/05/turkish-straits-tanker-delays-cost-3-million/",
+    "passage_share": 0.5,
+    "passage_share_bounds": [
+     0.25,
+     1.0
+    ],
+    "passage_share_note": "share of the reported round-trip excess delay that falls on one passage; 0.5 until calibrate.py has enough reported transits (ACT)",
+    "ledger": "ledger/tr_bosphorus.json",
+    "rules": [
+     {
+      "id": "day",
+      "text": {
+       "en": "Day = sunrise to sunset (Regulation 2019, Art. 3).",
+       "tr": "Gündüz = güneşin doğuşundan batışına kadar (Yönetmelik 2019, Md. 3)."
+      },
+      "url": "https://www.alomaliye.com/2019/08/15/turk-bogazlari-deniz-trafik-duzeni-yonetmeligi/"
+     },
+     {
+      "id": "daylight",
+      "text": {
+       "en": "Daylight Istanbul transit strongly recommended for ships of 200 m+ (not Ro-Ro or container) and all ships of 250 m+ (Directive Art. 15(1)); 300 m+ daylight only (Art. 6(1)).",
+       "tr": "200 m ve üzeri gemilere (Ro-Ro ve konteyner hariç) ve 250 m ve üzeri tüm gemilere İstanbul geçişi gündüz önemle tavsiye edilir (Yönerge Md. 15(1)); 300 m ve üzeri yalnızca gündüz (Md. 6(1))."
+      },
+      "url": "https://denizcilik.uab.gov.tr/uploads/pages/yonerge-talimat/tbdtduy.pdf"
+     },
+     {
+      "id": "current",
+      "text": {
+       "en": "Current 4-6 kn: large, deep-draught and dangerous-cargo ships under 10 kn are not admitted; 6-7 kn: one direction only; 7+ kn: both directions suspended (Directive Art. 14).",
+       "tr": "Akıntı 4-6 kn: manevra hızı 10 kn altındaki büyük, derin su çekimli ve tehlikeli yüklü gemiler alınmaz; 6-7 kn: tek yön; 7 kn üzeri: iki yön kapalı (Yönerge Md. 14)."
+      },
+      "url": "https://denizcilik.uab.gov.tr/uploads/pages/yonerge-talimat/tbdtduy.pdf"
+     },
+     {
+      "id": "visibility",
+      "text": {
+       "en": "Visibility 1 mile or less anywhere in the strait: one-way traffic; dangerous-cargo, large and deep-draught ships not admitted (Regulation Art. 37, as amended 2020).",
+       "tr": "Boğazın herhangi bir yerinde görüş 1 mil ve altı: tek yön trafik; tehlikeli yüklü, büyük ve derin su çekimli gemiler alınmaz (Yönetmelik Md. 37, 2020 değişikliği)."
+      },
+      "url": "https://denizhukuku.bilgi.edu.tr/media/document/2021/11/21/turk-bogazlari-deniz-trafik-duzeni-yonetmeligi-hakkinda.pdf"
+     }
+    ]
+   }
+  },
+  {
+   "id": "route:*",
+   "kind": "departure_route",
+   "focus": true,
+   "name": "Black Sea and Baltic routes",
+   "region": "Black Sea, Baltic Sea",
+   "served_by": "bulletin.py, time_events.from_departure, /api/bulletin",
+   "questions": [
+    "K1",
+    "K2",
+    "K3",
+    "K4",
+    "K5",
+    "B1",
+    "B2",
+    "B3",
+    "B4",
+    "B6",
+    "T4"
+   ]
+  },
+  {
+   "id": "ice:*",
+   "kind": "winter_port",
+   "focus": true,
+   "name": "Finnish and Swedish winter ports",
+   "region": "Baltic Sea",
+   "served_by": "ice_window.py, time_events.from_ice, /api/ice",
+   "questions": [
+    "B7",
+    "T7"
+   ],
+   "act": {
+    "form": ".github/ISSUE_TEMPLATE/act_report.yml",
+    "events": [
+     "ARRIVAL"
+    ]
+   }
+  },
+  {
+   "id": "arrivals:FI",
+   "kind": "port_arrival_waits",
+   "focus": true,
+   "name": "Early arrivals at Finnish ports (AIS)",
+   "region": "Baltic Sea",
+   "served_by": "baltic_validate.py, /api/arrivals",
+   "questions": [
+    "B5"
+   ]
+  },
+  {
+   "id": "decision:*",
+   "kind": "closure_risk",
+   "focus": false,
+   "name": "Port and strait closure risk (Chile, Cook Strait)",
+   "region": "Pacific",
+   "served_by": "ensemble_decisions.py, /api/decisions",
+   "questions": [
+    "T2",
+    "T3"
+   ]
+  },
+  {
+   "id": "tide:*",
+   "kind": "tide_window",
+   "focus": false,
+   "name": "Tide windows (Oceania, Latin America)",
+   "region": "Pacific, Atlantic",
+   "served_by": "time_events.from_tides",
+   "questions": []
+  }
+ ]
+}

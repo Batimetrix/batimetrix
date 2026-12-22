@@ -1,0 +1,75 @@
+# Tirion ACT intake (act_intake.py): a report from the issue form ("act-report" label) becomes an
+# ACT event on the act-data branch, checked against Tirion's estimate; the issue is rewritten to
+# what was kept, answered and closed. The issue text is untrusted input: it is only read inside
+# Python (never put into a shell command), and the job only has the default GITHUB_TOKEN.
+name: ACT intake
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: act-data
+  cancel-in-progress: false
+
+jobs:
+  intake:
+    if: contains(github.event.issue.labels.*.name, 'act-report')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Open the act-data branch
+        run: |
+          if git ls-remote --exit-code --heads origin act-data >/dev/null 2>&1; then
+            git fetch --depth=1 origin act-data:act-data
+            git worktree add actbranch act-data
+          else
+            git worktree add --detach actbranch
+            cd actbranch
+            git checkout -q --orphan act-data
+            git rm -rfq . || true
+          fi
+
+      - name: Labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create act-recorded --color 0E8A16 --force --description "ACT report recorded (act_intake.py)"
+          gh label create act-invalid --color FBCA04 --force --description "ACT report not recorded: see the comment"
+          gh label create act-identity --color B60205 --force --description "Held identity data: delete the earlier version"
+
+      - name: Read the report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: python act_intake.py --issue "$ISSUE" --out actbranch
+
+      - name: Save it on the act-data branch
+        run: |
+          cd actbranch
+          cat > README.md <<'MD'
+          # act-data
+          Reported actual times (ACT) from the issue form, written by act_intake.py, and what
+          calibrate.py learned from them (calibration.json). Reported, not verified; no ship
+          identity and no reporter account. act/latest.json is served at /api/act.
+          MD
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A   # the act-data worktree holds only this branch's files
+          git commit -q -m "ACT report #${{ github.event.issue.number }}" || exit 0
+          for i in 1 2 3; do
+            git push -q origin act-data && exit 0
+            git pull -q --rebase origin act-data || true
+            sleep 5
+          done
+          exit 1

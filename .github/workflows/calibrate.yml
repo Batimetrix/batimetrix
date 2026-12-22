@@ -1,0 +1,66 @@
+# Tirion learning loop (calibrate.py): every day after the self-test, reported actual times may
+# replace the Bosphorus passage share (0.5) - only with enough reports, inside the bounds in
+# gates.json, and rolled back when a later self-test of K6 or T7 fails. Writes calibration.json on
+# the act-data branch, which the site reads.
+name: Calibrate from reported times
+
+on:
+  schedule:
+    - cron: "23 14 * * *"   # after the ontology check (13:47)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write      # heartbeat.py
+
+concurrency:
+  group: act-data
+  cancel-in-progress: false
+
+jobs:
+  calibrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Open the act-data branch
+        run: |
+          if git ls-remote --exit-code --heads origin act-data >/dev/null 2>&1; then
+            git fetch --depth=1 origin act-data:act-data
+            git worktree add actbranch act-data
+          else
+            git worktree add --detach actbranch
+            cd actbranch
+            git checkout -q --orphan act-data
+            git rm -rfq . || true
+          fi
+
+      - name: Calibrate
+        run: python calibrate.py --act actbranch
+
+      - name: Save it on the act-data branch
+        run: |
+          cd actbranch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add calibration.json
+          git commit -q -m "Calibration" || exit 0
+          for i in 1 2 3; do
+            git push -q origin act-data && exit 0
+            git pull -q --rebase origin act-data || true
+            sleep 5
+          done
+          exit 1
+
+      - name: Start missed scheduled runs (heartbeat)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+        run: python3 heartbeat.py

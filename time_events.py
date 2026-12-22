@@ -186,11 +186,18 @@ def from_strait(bp, issued, eta, ship="aframax", rate_usd=None, approach_nm=None
     """Bosphorus transit window: daylight windows, the reported queue, the expected transit
     and the just-in-time arrival for an ETA, with the delay's cost."""
     now = now or datetime.now(timezone.utc)
-    loc = {"id": bp.LOC_ID, "name": "Istanbul Strait (Bosphorus)", "region": "Black Sea",
+    loc = {"id": bp.LOC_ID, "name": getattr(bp, "NAME", "Istanbul Strait (Bosphorus)"), "region": "Black Sea",
            "lat": bp.POINT[0], "lon": bp.POINT[1]}
     common = {"schema": SCHEMA, "issued": issued, "location": loc,
               "attribution": "Turkish Straits rules (UAB); delays as reported by shipping agencies and the press"}
     ev = []
+    pl = None
+    if eta is not None:
+        kw = {} if approach_nm is None else {"approach_nm": approach_nm}
+        pl = bp.plan(eta, ship=ship, rate_usd=rate_usd, large=large, now=now, **kw)
+        # list the daylight windows at least up to the day after the expected transit, so a long
+        # queue's transit is never outside the windows given with it
+        days = max(days, (pl["transit_start"].date() - (now - timedelta(hours=12)).date()).days + 2)
     for rise, set_ in bp.daylight_windows(now - timedelta(hours=12), days=days):
         ev.append(dict(common, id=f"{bp.LOC_ID}:EST:DAYLIGHT_WINDOW:{rise.date().isoformat()}", eventType="DAYLIGHT_WINDOW",
                        eventClassifierCode="EST", start=_iso(rise), end=_iso(set_), probability=None,
@@ -206,10 +213,9 @@ def from_strait(bp, issued, eta, ship="aframax", rate_usd=None, approach_nm=None
                        probability=None,
                        basis={"reported_round_trip_days": rt["value"], "reported": rt["date"], "age_days": q["age_days"],
                               "stale": q["stale"], "per_passage_days": q["per_passage_days"], "assumption": q["assumption"],
+                              "passage_share": q.get("passage_share"), "share_source": q.get("share_source"),
                               "source": rt["source"], "url": rt["url"], "scope": rt.get("scope")}))
-    if eta is not None:
-        kw = {} if approach_nm is None else {"approach_nm": approach_nm}
-        pl = bp.plan(eta, ship=ship, rate_usd=rate_usd, large=large, now=now, **kw)
+    if pl is not None:
         ev.append(dict(common, id=f"{bp.LOC_ID}:REQ:ARRIVAL:{_iso(eta)}", eventType="ARRIVAL", eventClassifierCode="REQ",
                        eventDateTime=_iso(pl["req_arrival"].replace(microsecond=0)), probability=None,
                        basis={"rule": "arrive as late as a slower approach allows (not below 0.7 x speed), so part of the "

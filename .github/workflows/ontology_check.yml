@@ -1,7 +1,8 @@
 # Tirion competency questions (competency.py): every day the live site is asked the questions
 # its ontology exists to answer (Black Sea and Baltic Sea, plus axioms every answer must obey),
 # and every answer is checked. Saves competency/ on the "ontology-data" branch, which the
-# site's /ontology page reads. No secrets needed: it only reads the public API.
+# site's /ontology page reads. No secrets needed: it only reads the public API. alarm.py then
+# opens, updates or closes the "tirion-alarm" issue so a problem reaches us without asking.
 name: Ontology check
 
 on:
@@ -11,6 +12,7 @@ on:
 
 permissions:
   contents: write
+  issues: write       # alarm.py keeps the "tirion-alarm" issue in step with the run
   actions: write      # heartbeat.py starts runs that GitHub's scheduler skipped
 
 concurrency:
@@ -62,6 +64,13 @@ jobs:
             sleep 5
           done
           exit 1
+
+      - name: Raise or clear the alarm
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 alarm.py --run ontologybranch/competency/latest.json
 
       - name: Start missed scheduled runs (heartbeat)
         if: always()

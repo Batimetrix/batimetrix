@@ -57,6 +57,10 @@ ICE_CACHE_S = 30 * 60
 _ICE = {"t": 0.0, "data": None}
 ONTOLOGY_BASE = os.environ.get(
     "ONTOLOGY_BASE", "https://raw.githubusercontent.com/Batimetrix/batimetrix/ontology-data")
+# Reported actual times (act_intake.py) and the calibration learned from them (calibrate.py)
+ACT_BASE = os.environ.get("ACT_BASE", "https://raw.githubusercontent.com/Batimetrix/batimetrix/act-data")
+ACT_CACHE_S = 600
+ACT_FORM_URL = "https://github.com/Batimetrix/batimetrix/issues/new?template=act_report.yml"
 BALTIC_CACHE_S = 900          # re-read the Baltic feed at most every 15 min
 BALTIC_TIMEOUT_S = 6
 BLACK_CACHE_S = 600           # Black Sea results are worked out again at most every 10 min
@@ -94,6 +98,8 @@ _cache = {"black": (None, None), "baltic": {"t": 0.0, "data": None, "err": None}
           "oce_tides": {"t": 0.0, "data": None, "err": None},
           "oce_cook": {"t": 0.0, "data": None, "err": None},
           "oce_coal": {"t": 0.0, "data": None, "err": None},
+          "act": {"t": 0.0, "data": None, "err": None},
+          "calibration": {"t": 0.0, "data": None, "err": None},
           "dec_latest": {"t": 0.0, "data": None, "err": None},
           "dec_verif": {"t": 0.0, "data": None, "err": None},
           "dec_truth": {"t": 0.0, "data": None, "err": None},
@@ -380,9 +386,42 @@ def _iso_now():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def calibration_data(now_wall=None):
+    """What calibrate.py learned from reported actual times (act-data branch); until it exists the
+    defaults in gates.json apply."""
+    data, err = _fetch_json("calibration", f"{ACT_BASE}/calibration.json", ACT_CACHE_S,
+                            time.time() if now_wall is None else now_wall,
+                            lambda d: isinstance(d, dict) and d.get("schema") == "tirion.calibration/1")
+    return {"calibration": data, "error": err}
+
+
+def act_data(now_wall=None):
+    """Reported actual times (ACT), as act_intake.py keeps them on the act-data branch, with the
+    calibration and the link to the report form."""
+    data, err = _fetch_json("act", f"{ACT_BASE}/act/latest.json", ACT_CACHE_S,
+                            time.time() if now_wall is None else now_wall,
+                            lambda d: isinstance(d, dict) and d.get("schema") == "tirion.act/1")
+    cal = calibration_data(now_wall)
+    return {"act": data, "error": err, "calibration": cal["calibration"], "calibration_error": cal["error"],
+            "form": ACT_FORM_URL}
+
+
+def gates_data():
+    """The gate registry (gates.json): every kind of gate Tirion serves and the questions that test it."""
+    with open(os.path.join(HERE, "gates.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _bosphorus():
+    """The Bosphorus module with the current calibration applied (default share until there is one)."""
+    import bosphorus as bp
+    bp.set_calibration(calibration_data()["calibration"])
+    return bp
+
+
 def bosphorus_data(now=None):
     """The Bosphorus page: the reported queue (ledger), the rules and ten daylight windows."""
-    import bosphorus as bp
+    bp = _bosphorus()
     now = now or datetime.now(timezone.utc)
     q = bp.queue_now(now)
     days = [{"rise": r.strftime("%Y-%m-%dT%H:%M:%SZ"), "set": s_.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -392,7 +431,7 @@ def bosphorus_data(now=None):
             "queue": q, "reports": sorted(bp.REPORTS, key=lambda r: r["date"], reverse=True), "rules": bp.RULES,
             "daylight": days, "summer_hours": round((js - jr).total_seconds() / 3600.0, 2),
             "day_rates": bp.DAY_RATE_USD, "rate_source": bp.RATE_SOURCE, "approach_nm": bp.APPROACH_NM,
-            "stale_days": bp.STALE_DAYS, "transit_h": bp.TRANSIT_H}
+            "stale_days": bp.STALE_DAYS, "transit_h": bp.TRANSIT_H, "act_form": ACT_FORM_URL}
 
 
 def ice_data(now_wall=None):
@@ -461,7 +500,7 @@ def ice_summary(now=None):
     ports.sort(key=lambda x: (x["country"] or "", x["name"] or ""))
     return {"made_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "source": d["source"], "fetched_utc": d["fetched_utc"],
             "error": d["error"], "locations": len(d["ports"]), "counts": ice_counts(d["ports"], now),
-            "ports": ports, "attribution": iw.ATTRIBUTION,
+            "ports": ports, "attribution": iw.ATTRIBUTION, "act_form": ACT_FORM_URL,
             "classes": ["IA Super", "IA", "IB", "IC", "II", "III", "none"]}
 
 
@@ -617,7 +656,7 @@ def register(app, limiter, routes_meta):
 
     def api_time_events():
         import time_events as te
-        import bosphorus as bp
+        bp = _bosphorus()  # noqa: calibration applied
         loc = (request.args.get("loc") or "").strip()
         try:
             cl = min(0.99, max(0.01, float(request.args.get("cl", "0.3"))))
@@ -763,6 +802,16 @@ def register(app, limiter, routes_meta):
     def page_ice():
         return Response(ICE_PAGE, mimetype="text/html")
 
+    def api_act():
+        resp = jsonify(act_data())
+        resp.headers["Cache-Control"] = "public, max-age=300"
+        return resp
+
+    def api_gates():
+        resp = jsonify(gates_data())
+        resp.headers["Cache-Control"] = "public, max-age=3600"
+        return resp
+
     def api_sources():
         resp = jsonify(sources_data())
         resp.headers["Cache-Control"] = "public, max-age=600"
@@ -770,6 +819,8 @@ def register(app, limiter, routes_meta):
 
     app.add_url_rule("/api/ice", "api_ice", limiter.limit("30 per minute")(api_ice))
     app.add_url_rule("/api/sources", "api_sources", limiter.limit("30 per minute")(api_sources))
+    app.add_url_rule("/api/act", "api_act", limiter.limit("30 per minute")(api_act))
+    app.add_url_rule("/api/gates", "api_gates", limiter.limit("30 per minute")(api_gates))
     app.add_url_rule("/ice", "page_ice", limiter.limit("60 per minute")(page_ice))
     app.add_url_rule("/bosphorus", "page_bosphorus", limiter.limit("60 per minute")(page_bosphorus))
     app.add_url_rule("/ontology", "page_ontology", limiter.limit("60 per minute")(page_ontology))
@@ -2000,6 +2051,7 @@ const T={
   col_d:"Date",col_w:"What",col_v:"Value",col_s:"Source",m_round_trip_days:"round-trip excess delay (days)",m_southbound_days:"southbound delay (days)",
   m_northbound_days:"northbound delay (days)",m_waiting_ships:"ships waiting",m_cost_usd_bbl:"waiting cost (USD per barrel)",m_transits_year:"transits in the year",
   aframax:"Aframax",suezmax:"Suezmax",other:"Other (own rate)",
+  act:"Did a ship pass recently? Report the actual times (anonymous): each report checks Tirion's estimate and, once there are enough, calibrates it.",
   note:"Decision support only. The Turkish Straits Vessel Traffic Service decides every transit. Day rates: Riverlake (Dec 2026) or your own. Reference tanker: EU MRV 2025 median. Sunrise and sunset: NOAA equation at the strait, checked against published Istanbul times to the minute."},
  tr:{title:"Boğaz geçiş penceresi",exp:"deneysel",back:"Platforma dön",bul:"Kalkış bülteni",cq:"Ontoloji testleri",loading:"Yükleniyor…",
   intro:"Bir tanker İstanbul Boğazı'na ne zaman varmalı ve bekleme kaça mal olur? Büyük gemiler İstanbul'u gündüz geçer; kışın kısa günleri Boğaz'ın kapasitesini daraltır, üstüne bildirilen kuyruklar gelir. Gün ışığı kesin hesaplanıyor; kuyruk, acentelerin ve basının bildirdiği rakamlar (tarih ve kaynakla); maliyet, gecikme çarpı günlük ücret. Hava (akıntı, sis) burada henüz tahmin edilmiyor.",
@@ -2014,6 +2066,7 @@ const T={
   col_d:"Tarih",col_w:"Ne",col_v:"Değer",col_s:"Kaynak",m_round_trip_days:"gidiş-dönüş fazla gecikme (gün)",m_southbound_days:"güneye gecikme (gün)",
   m_northbound_days:"kuzeye gecikme (gün)",m_waiting_ships:"bekleyen gemi",m_cost_usd_bbl:"bekleme maliyeti (USD/varil)",m_transits_year:"yıllık geçiş",
   aframax:"Aframax",suezmax:"Suezmax",other:"Diğer (kendi ücretin)",
+  act:"Yakın zamanda bir gemi geçti mi? Gerçekleşen saatleri bildirin (anonim): her bildirim Tirion'un tahminini sınar, yeterince birikince de onu kalibre eder.",
   note:"Yalnızca karar desteğidir. Her geçişe Türk Boğazları Gemi Trafik Hizmetleri karar verir. Günlük ücretler: Riverlake (Aralık 2026) ya da kendi rakamın. Referans tanker: AB MRV 2025 medyanı. Gün doğumu ve batımı: Boğaz için NOAA denklemi, yayımlanan İstanbul saatleriyle dakikasına kadar karşılaştırıldı."}};
 let L=(new URLSearchParams(location.search).get("lang"))||(((navigator.language||"").toLowerCase().slice(0,2))==="tr"?"tr":"en");
 if(!T[L])L="en";
@@ -2058,7 +2111,7 @@ function render(){
   h+=`</tbody></table></div>`;
   h+=`<h2>${t("rules")}</h2><ul class="rules">${DATA.rules.map(r=>`<li>${esc(r.text[L]||r.text.en)} <a href="${esc(r.url)}" target="_blank" rel="noopener">↗</a></li>`).join("")}</ul>`;
   document.getElementById("out").innerHTML=h;
-  document.getElementById("foot").innerHTML=`<p>${esc(t("note"))}</p><p><a href="/api/bosphorus">/api/bosphorus</a> · <a href="/api/time-events?loc=tr_bosphorus">/api/time-events?loc=tr_bosphorus</a> · <a href="https://github.com/Batimetrix/batimetrix/blob/main/bosphorus.py" target="_blank" rel="noopener">bosphorus.py</a></p>`;
+  document.getElementById("foot").innerHTML=`<p>${esc(t("note"))}</p><p><a href="/api/bosphorus">/api/bosphorus</a> · <a href="/api/time-events?loc=tr_bosphorus">/api/time-events?loc=tr_bosphorus</a> · <a href="https://github.com/Batimetrix/batimetrix/blob/main/bosphorus.py" target="_blank" rel="noopener">bosphorus.py</a></p><p><a href="${esc(DATA.act_form||"")}" target="_blank" rel="noopener">${esc(t("act"))}</a></p>`;
   const e=document.getElementById("i_eta");
   if(!PLAN){const now=new Date(Date.now()+3*3600000+48*3600000);e.value=now.toISOString().slice(0,13)+":00";}
   else e.value=PLAN.etaLocal;
@@ -2140,6 +2193,7 @@ const T={
   cnt:"{a} ports have a restriction in force now and {b} only an announced one; {c} list only last winter's restrictions, all ended (not shown).",
   nodata:"No restrictions are in force or announced right now.",src_live:"read live from Digitraffic {t}",src_snap:"from the last snapshot ({t}): the live source did not answer",
   err:"The restrictions could not be read right now.",
+  act:"Did a ship arrive at a winter port? Report the actual time and whether it got icebreaker assistance (anonymous): each report checks Tirion's window.",
   note:"Decision support only: icebreaker assistance is decided by the Finnish and Swedish winter navigation services. Ice classes, highest first: IA Super, IA, IB, IC, II, III; \"I\" in a restriction means IC or higher."},
  tr:{title:"Buz penceresi",exp:"deneysel",back:"Platforma dön",bul:"Kalkış bülteni",cq:"Ontoloji testleri",loading:"Yükleniyor…",
   intro:"Kışın Finlandiya ve İsveç buzkıran yardımını yalnızca her limanın kısıtlamasını karşılayan gemilere verir: en düşük buz sınıfı ve tonaj (DWT). Kısıtlamalar başlangıç tarihiyle önceden duyurulur, yani bir pencere oluşturur: bugün yardım alabilen bir gemi daha sıkı kural başlamadan varmak zorunda kalabilir; alamayan gemi baharda gevşemeyi bekler.",
@@ -2150,6 +2204,7 @@ const T={
   cnt:"{a} limanda şu an yürürlükte kısıtlama var, {b} limanda yalnızca duyurulmuş bir kısıtlama var; {c} liman yalnızca geçen kışın bitmiş kısıtlamalarını listeliyor (gösterilmiyor).",
   nodata:"Şu an yürürlükte ya da duyurulmuş bir kısıtlama yok.",src_live:"Digitraffic'ten canlı okundu {t}",src_snap:"son kayıttan ({t}): canlı kaynak cevap vermedi",
   err:"Kısıtlamalar şu an okunamadı.",
+  act:"Bir gemi kış limanına vardı mı? Gerçekleşen saati ve buzkıran yardımı alıp almadığını bildirin (anonim): her bildirim Tirion'un penceresini sınar.",
   note:"Yalnızca karar desteğidir: buzkıran yardımına Fin ve İsveç kış seyri servisleri karar verir. Buz sınıfları, en yüksekten: IA Super, IA, IB, IC, II, III; kısıtlamada \"I\", IC ya da üstü demektir."}};
 let L=(new URLSearchParams(location.search).get("lang"))||(((navigator.language||"").toLowerCase().slice(0,2))==="tr"?"tr":"en");
 if(!T[L])L="en";
@@ -2181,7 +2236,7 @@ function render(){
     ports.forEach(p=>{h+=`<tr><td>${esc(p.name)}<small>${esc(p.locode)}</small></td><td>${p.now?esc(p.now):t("none")}${p.since?`<small>${fill(t("since"),{t:d16(p.since)})}</small>`:""}</td><td>${p.next.length?p.next.map(n=>`${esc(n.start.slice(0,10))}: ${esc(n.text)}`).join("<br>"):"–"}</td></tr>`;});
     h+=`</tbody></table></div>`;}
   document.getElementById("out").innerHTML=h;
-  document.getElementById("foot").innerHTML=`<p>${esc(t("note"))}</p><p>${DATA.source==="live"?esc(fill(t("src_live"),{t:d16(DATA.fetched_utc)})):""} · ${esc(DATA.attribution)} · <a href="/api/ice">/api/ice</a> · <a href="https://github.com/Batimetrix/batimetrix/blob/main/ice_window.py" target="_blank" rel="noopener">ice_window.py</a></p>`;
+  document.getElementById("foot").innerHTML=`<p>${esc(t("note"))}</p><p>${DATA.source==="live"?esc(fill(t("src_live"),{t:d16(DATA.fetched_utc)})):""} · ${esc(DATA.attribution)} · <a href="/api/ice">/api/ice</a> · <a href="https://github.com/Batimetrix/batimetrix/blob/main/ice_window.py" target="_blank" rel="noopener">ice_window.py</a></p><p><a href="${esc(DATA.act_form||"")}" target="_blank" rel="noopener">${esc(t("act"))}</a></p>`;
   const e=document.getElementById("i_eta");
   if(CHK){document.getElementById("i_port").value=CHK.port;document.getElementById("i_cls").value=CHK.cls;document.getElementById("i_dwt").value=CHK.dwt;e.value=CHK.etaLocal;showCheck();}
   else{e.value=new Date(Date.now()+48*3600000).toISOString().slice(0,13)+":00";if(ports.length)runCheck();}

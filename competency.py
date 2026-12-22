@@ -19,7 +19,9 @@ Axioms are rules any correct answer must obey, whatever the weather:
   a bigger slack never gives a costlier departure; a request never comes before the ETA;
   a higher cost/loss ratio never gives a later request; public outputs carry no ship identity;
   every event is written in the DCSA time language (EST / REQ / PLN / ACT); every data source
-  the public pages name is shown to be read, and recently (no claim without evidence).
+  the public pages name is shown to be read, and recently (no claim without evidence); reported
+  actual times (ACT) are well-formed, anonymous and checked, and a calibration learned from them
+  stays inside its guards (T7); every gate in the registry is covered by a question (T8).
 
 Usage:
     python competency.py --base https://batimetrix.onrender.com --out ontologybranch
@@ -765,6 +767,108 @@ def cq_sources(site, ctx):
     return st, ans, checks, {"call": "/api/sources", "pages": PUBLIC_PAGES}
 
 
+DIGITS_ID = re.compile(r"\b\d{7}\b|\b\d{9}\b")
+
+
+def _strings(obj):
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if k not in ("url", "id", "form"):
+                yield from _strings(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from _strings(v)
+    elif isinstance(obj, str):
+        yield obj
+
+
+def cq_act(site, ctx):
+    d = site.get("/api/act")
+    act, cal = d.get("act"), d.get("calibration")
+    form = d.get("form") or ""
+    c = ((cal or {}).get("tr_bosphorus") or {}).get("passage_share") or {}
+    # what K6 used: the share on the Bosphorus waiting event
+    wt = [e for b in ctx["te_bodies"] for e in (b.get("events") or []) if e.get("eventType") == "STRAIT_WAITING"]
+    used = (wt[0]["basis"].get("passage_share"), wt[0]["basis"].get("share_source")) if wt else (None, None)
+    if c.get("active"):
+        cal_ok = (c.get("n") or 0) >= (c.get("min_n") or 5) and c["bounds"][0] <= c["value"] <= c["bounds"][1] \
+            and used == (c["value"], "calibrated")
+        cal_txt = f"calibrated {c['value']} from {c.get('n')} reports; K6 used {used}"
+    else:
+        cal_ok = used[1] in (None, "default") and (used[0] is None or abs(used[0] - 0.5) < 1e-9)
+        cal_txt = f"default 0.5 ({c.get('reason') or 'no calibration yet'}); K6 used {used}"
+    checks = [check("the report form is linked", form.startswith("https://github.com/") and "act_report" in form, form),
+              check("a share learned from reports is used only inside its guards (enough reports, bounds), "
+                    "otherwise the default", cal_ok, cal_txt)]
+    reps = (act or {}).get("reports") or []
+    if act:
+        evs = [e for r in reps for e in r.get("events") or []]
+        bad = event_checks(evs)
+        late = [e["id"] for e in evs if e.get("eventClassifierCode") != "ACT" or
+                (e.get("eventDateTime") and p(e["eventDateTime"]) > now_utc() + timedelta(minutes=10))]
+        ids = find_identity(act, "act") + [x[:40] for x in _strings(act) if DIGITS_ID.search(x)]
+        arith = []
+        for r in reps:
+            ch = r.get("check") or {}
+            if r.get("gate") == "bosphorus" and ch.get("error_h") is not None:
+                if abs(ch["actual_wait_h"] - ch["estimated_delay_h"] - ch["error_h"]) > 0.15:
+                    arith.append(f"#{r['report']} error")
+                ru = ch.get("report_used") or {}
+                if ru and ch["estimated_delay_h"] + 0.2 < (ch.get("passage_share") or 0.5) * ru["round_trip_days"] * 24:
+                    arith.append(f"#{r['report']} estimate below the reported queue")
+        checks += [check("every reported event is a tirion.time-event/1 ACT with an ISO time, not in the future",
+                         not bad and not late, ", ".join((bad + late)[:3]) or f"{len(evs)} events"),
+                   check("no ship identity in the reports (IMO, MMSI, name, call sign)", not ids, ", ".join(ids[:3])),
+                   check("each Bosphorus check worked out again: error = actual wait - estimate, and the estimate is "
+                         "at least the reported queue share", not arith, ", ".join(arith[:3]))]
+    else:
+        checks.append(check("the ACT record is served (none published yet is fine)",
+                            d.get("error") in (None, "not_published_yet"), d.get("error")))
+    n = len(reps)
+    st = status_of(checks, weak=n == 0)
+    b, w = (act or {}).get("bosphorus") or {}, (act or {}).get("winter_port") or {}
+    if n:
+        en = (f"{n} reported actual times. Bosphorus: {b.get('n', 0)} transits, Tirion's estimate off by "
+              f"{b.get('mean_error_h')} h on average ({b.get('mean_abs_error_h')} h absolute). Winter ports: "
+              f"{w.get('agree', 0)} agree, {w.get('disagree', 0)} disagree with the ice window.")
+        tr = (f"{n} gerçekleşen saat bildirildi. Boğaz: {b.get('n', 0)} geçiş, Tirion'un tahmini ortalama "
+              f"{b.get('mean_error_h')} sa sapmış ({b.get('mean_abs_error_h')} sa mutlak). Kış limanları: "
+              f"{w.get('agree', 0)} uyuşuyor, {w.get('disagree', 0)} uyuşmuyor.")
+    else:
+        en = "No reported actual times yet: the form is open, and every report will check Tirion's estimate."
+        tr = "Henüz bildirilen gerçekleşen saat yok: form açık, her bildirim Tirion'un tahminini sınayacak."
+    en += f" Passage share: {cal_txt}."
+    tr += f" Geçiş payı: {cal_txt}."
+    return st, {"en": en, "tr": tr}, checks, {"call": "/api/act", "form": form}
+
+
+def cq_gates(site, ctx):
+    reg = site.get("/api/gates")
+    gates = reg.get("gates") or []
+    known = {q["id"] for q in QUESTIONS}
+    res = {r["id"]: r["status"] for r in ctx.get("results") or []}
+    ids = [g.get("id") for g in gates]
+    unknown = [f"{g['id']}: {q}" for g in gates for q in g.get("questions") or [] if q not in known]
+    uncovered = [g["id"] for g in gates if g.get("focus") and
+                 not any(res.get(q) in ("pass", "weak") for q in g.get("questions") or [])]
+    straits = [g for g in gates if g.get("kind") == "strait"]
+    need = ("stale_days", "transit_h", "approach_nm", "day_rate_usd", "passage_share", "passage_share_bounds",
+            "ledger", "rules")
+    cfg_bad = [f"{g['id']}: {k}" for g in straits for k in need if k not in (g.get("config") or {})]
+    lab = [g["id"] for g in gates if not g.get("focus")]
+    lab_open = [g["id"] for g in gates if not g.get("focus") and not g.get("questions")]
+    checks = [check("the registry lists gates with unique ids", bool(gates) and len(set(ids)) == len(ids), f"{len(gates)} gates"),
+              check("every question a gate names exists", not unknown, ", ".join(unknown[:3])),
+              check("every focus gate (Black Sea, Baltic) is covered by a question that answered today", not uncovered,
+                    ", ".join(uncovered) or ", ".join(g["id"] for g in gates if g.get("focus"))),
+              check("every strait is fully configured in the registry", not cfg_bad and bool(straits), ", ".join(cfg_bad[:3]))]
+    ans = {"en": f"{len(gates)} gates in the registry; the {len(gates) - len(lab)} focus gates are each covered by a "
+                 f"question that answered today." + (f" Laboratory gates without a question: {', '.join(lab_open)}." if lab_open else ""),
+           "tr": f"Kayıt defterinde {len(gates)} kapı var; {len(gates) - len(lab)} odak kapının her birini bugün cevap veren bir "
+                 f"soru kapsıyor." + (f" Sorusu olmayan laboratuvar kapıları: {', '.join(lab_open)}." if lab_open else "")}
+    return status_of(checks), ans, checks, {"call": "/api/gates"}
+
+
 def gap(keywords, plan):
     def run(site, ctx):
         body = site.get("/api/time-events")
@@ -859,18 +963,28 @@ QUESTIONS = [
      "q": {"tr": "Aksiyom: kamuya açık sayfalarda adı geçen her veri kaynağının okunduğu kanıtıyla gösterilir ve yakın zamanda okunmuştur.",
            "en": "Axiom: every data source the public pages name is shown to be read, with evidence, and recently."},
      "run": lambda s, c: cq_sources(s, c)},
+    {"id": "T7", "sea": "core", "branch": "axiom", "kind": "axiom",
+     "q": {"tr": "Aksiyom: bildirilen gerçekleşen saatler (ACT) düzgün, anonim ve sınanmış; onlardan öğrenilen kalibrasyon "
+                 "korumalarının içinde kalıyor.",
+           "en": "Axiom: reported actual times (ACT) are well-formed, anonymous and checked, and a calibration learned "
+                 "from them stays inside its guards."},
+     "run": lambda s, c: cq_act(s, c)},
+    {"id": "T8", "sea": "core", "branch": "axiom", "kind": "axiom",
+     "q": {"tr": "Aksiyom: kayıt defterindeki her odak kapıyı bugün cevap veren bir soru kapsıyor.",
+           "en": "Axiom: every focus gate in the registry is covered by a question that answered today."},
+     "run": lambda s, c: cq_gates(s, c), "last": True},
 ]
 
 
 def run_all(base, log):
     site = Site(base, log)
-    ctx = {"te_bodies": []}
+    ctx = {"te_bodies": [], "results": []}
     t0 = now_utc()
     try:
         ctx["bulletin"] = site.get("/api/bulletin")
     except Exception as e:  # noqa
         ctx["bulletin"] = {"seas": [], "error": str(e)}
-    results = []
+    results = ctx["results"]                   # T8 reads the answers given so far
     order = [q for q in QUESTIONS if not q.get("last")] + [q for q in QUESTIONS if q.get("last")]
     for q in order:
         try:

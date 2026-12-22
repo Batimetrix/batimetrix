@@ -1,0 +1,68 @@
+# Tirion discovery loop (ledger_discovery.py): every day, recent news about tanker delays in the
+# Turkish Straits (GDELT list: title, link, date only) becomes candidate issues for the Bosphorus
+# ledger; nothing is added until a maintainer approves (ledger_approve.yml).
+name: Ledger discovery
+
+on:
+  schedule:
+    - cron: "31 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  actions: write      # heartbeat.py
+
+concurrency:
+  group: act-data
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Open the act-data branch
+        run: |
+          if git ls-remote --exit-code --heads origin act-data >/dev/null 2>&1; then
+            git fetch --depth=1 origin act-data:act-data
+            git worktree add actbranch act-data
+          else
+            git worktree add --detach actbranch
+            cd actbranch
+            git checkout -q --orphan act-data
+            git rm -rfq . || true
+          fi
+
+      - name: Look for new delay reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python ledger_discovery.py --state actbranch
+
+      - name: Remember what was looked at
+        run: |
+          cd actbranch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add discovery
+          git commit -q -m "Discovery" || exit 0
+          for i in 1 2 3; do
+            git push -q origin act-data && exit 0
+            git pull -q --rebase origin act-data || true
+            sleep 5
+          done
+          exit 1
+
+      - name: Start missed scheduled runs (heartbeat)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+        run: python3 heartbeat.py

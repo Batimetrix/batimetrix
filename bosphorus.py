@@ -12,10 +12,12 @@ Three parts, each as good as its evidence:
             (Art. 15(1)); ships of 300 m and more go in daylight only (Art. 6(1)). Aframax and
             Suezmax tankers (about 245-275 m) fall under these. Sunrise and sunset are computed
             for the strait (NOAA sunrise equation, about one minute).
-  queue     reported, not measured. A hand-kept ledger of figures published by shipping
-            agencies and the press (Riverlake, Tribeca, Platts, Argus via news), with date
-            and link; facts only. The latest round-trip excess delay is split in half for one
-            passage (an assumption, said so). Older than 14 days = weak.
+  queue     reported, not measured. A ledger of figures published by shipping agencies and the
+            press (Riverlake, Tribeca, Platts, Argus via news), with date and link; facts only
+            (ledger/tr_bosphorus.json: candidates found by ledger_discovery.py, added when a
+            maintainer approves). One passage takes half of the latest round-trip excess delay
+            (an assumption, said so) until calibrate.py has enough reported actual transits to
+            replace the half. Older than 14 days = weak. Configuration: gates.json.
   cost      the delay (wait plus any shift to daylight) times a day rate (Riverlake's demurrage
             for Aframax and Suezmax, Dec 2026, or the user's own). The delay costs ship-time
             whatever the ship does; what just-in-time arrival saves is fuel: sailing the
@@ -27,76 +29,58 @@ Not yet: weather. Currents above 4 knots, orkoz and visibility under 1-2 miles s
 restrict traffic (Yönerge Art. 14; Yönetmelik Art. 37), but no open record of suspensions
 exists to calibrate a forecast against, so none is claimed.
 """
+import json
 import math
+import os
 from datetime import date, datetime, timedelta, timezone
 
 from latam_common import REF_SHIPS, expected_saving, jit_absorbed_h
 
-POINT = (41.12, 29.07)               # mid-strait (Istanbul Bosphorus)
+HERE = os.path.dirname(os.path.abspath(__file__))
 LOC_ID = "tr_bosphorus"
-STALE_DAYS = 14
-TRANSIT_H = 2.0                      # a daylight transit must start at least this long before sunset
-DAY_RATE_USD = {                     # Riverlake via Dunya / Eastern Herald, 5 Dec 2026
-    "aframax": 250000, "suezmax": 310000,
-}
-RATE_SOURCE = "https://easternherald.com/2026/12/05/turkish-straits-tanker-delays-cost-3-million/"
-APPROACH_NM = 450                    # e.g. Novorossiysk -> Bosphorus northern entrance
-RULES = [
-    {"id": "day", "text": {"en": "Day = sunrise to sunset (Regulation 2019, Art. 3).",
-                           "tr": "Gündüz = güneşin doğuşundan batışına kadar (Yönetmelik 2019, Md. 3)."},
-     "url": "https://www.alomaliye.com/2019/08/15/turk-bogazlari-deniz-trafik-duzeni-yonetmeligi/"},
-    {"id": "daylight", "text": {"en": "Daylight Istanbul transit strongly recommended for ships of 200 m+ (not Ro-Ro or "
-                                      "container) and all ships of 250 m+ (Directive Art. 15(1)); 300 m+ daylight only (Art. 6(1)).",
-                                "tr": "200 m ve üzeri gemilere (Ro-Ro ve konteyner hariç) ve 250 m ve üzeri tüm gemilere "
-                                      "İstanbul geçişi gündüz önemle tavsiye edilir (Yönerge Md. 15(1)); 300 m ve üzeri yalnızca gündüz (Md. 6(1))."},
-     "url": "https://denizcilik.uab.gov.tr/uploads/pages/yonerge-talimat/tbdtduy.pdf"},
-    {"id": "current", "text": {"en": "Current 4-6 kn: large, deep-draught and dangerous-cargo ships under 10 kn are not "
-                                     "admitted; 6-7 kn: one direction only; 7+ kn: both directions suspended (Directive Art. 14).",
-                               "tr": "Akıntı 4-6 kn: manevra hızı 10 kn altındaki büyük, derin su çekimli ve tehlikeli yüklü "
-                                     "gemiler alınmaz; 6-7 kn: tek yön; 7 kn üzeri: iki yön kapalı (Yönerge Md. 14)."},
-     "url": "https://denizcilik.uab.gov.tr/uploads/pages/yonerge-talimat/tbdtduy.pdf"},
-    {"id": "visibility", "text": {"en": "Visibility 1 mile or less anywhere in the strait: one-way traffic; dangerous-cargo, "
-                                        "large and deep-draught ships not admitted (Regulation Art. 37, as amended 2020).",
-                                  "tr": "Boğazın herhangi bir yerinde görüş 1 mil ve altı: tek yön trafik; tehlikeli yüklü, "
-                                        "büyük ve derin su çekimli gemiler alınmaz (Yönetmelik Md. 37, 2020 değişikliği)."},
-     "url": "https://denizhukuku.bilgi.edu.tr/media/document/2021/11/21/turk-bogazlari-deniz-trafik-duzeni-yonetmeligi-hakkinda.pdf"},
-]
 
-# Reported delays: facts with date and link. metric: round_trip_days (excess delay for a
-# Black Sea - Mediterranean round trip through both straits), southbound_days,
-# northbound_days, waiting_ships, cost_usd_bbl, transits_year. Checked again on 22 Dec 2026:
-# no newer published delay figure than 4 Dec 2026 was found.
-REPORTS = [
-    {"date": "2026-12-04", "metric": "round_trip_days", "value": 12, "scope": "crude tankers, Bosphorus + Dardanelles, both ways",
-     "source": "Riverlake via Reuters (Baird Maritime)",
-     "url": "https://www.bairdmaritime.com/shipping/tankers/tanker-bottlenecks-in-the-turkish-straits-push-up-russian-oil-export-costs"},
-    {"date": "2026-12-04", "metric": "cost_usd_bbl", "value": 5.22, "scope": "80,000 t tanker, waiting only (2026 average 0.95)",
-     "source": "Riverlake via Dunya (Eastern Herald)", "url": RATE_SOURCE},
-    {"date": "2026-12-04", "metric": "cost_usd_bbl", "value": 3.84, "scope": "Suezmax, waiting only",
-     "source": "Finway (Riverlake data)", "url": "https://finway.com.ua/en/waiting-for-tankers-the-bosporus/"},
-    {"date": "2026-12-02", "metric": "waiting_ships", "value": 39, "north": 7, "south": 32,
-     "scope": "vessels waiting to pass the Bosphorus, as the Transport Minister put it (7 north, 32 south)",
-     "source": "Transport Minister via Eastern Herald", "url": RATE_SOURCE},
-    {"date": "2026-11-30", "metric": "round_trip_days", "value": 7, "period": "2026-11", "scope": "November 2026 average",
-     "source": "Riverlake via Reuters (Baird Maritime)",
-     "url": "https://www.bairdmaritime.com/shipping/tankers/tanker-bottlenecks-in-the-turkish-straits-push-up-russian-oil-export-costs"},
-    {"date": "2026-11-30", "metric": "round_trip_days", "value": 4, "period": "2026-01/2026-11", "scope": "2026 average to date",
-     "source": "Riverlake via Dunya (Eastern Herald)", "url": RATE_SOURCE},
-    {"date": "2025-12-31", "metric": "transits_year", "value": 40172, "period": "2025",
-     "scope": "ships through the Istanbul Strait in 2025 (about 110 a day); 24,608 took a pilot",
-     "source": "Halk TV (Ministry figures)", "url": "https://halktv.com.tr/gundem/dunyanin-incisinden-40-bin-gemi-gecti-1007562h"},
-    {"date": "2025-12-12", "metric": "round_trip_days", "value": 12, "scope": "up from about 7 a week earlier",
-     "source": "Reuters via MarineLink", "url": "https://www.marinelink.com/news/oil-tankers-delayed-days-turkish-straits-533460"},
-    {"date": "2022-12-07", "metric": "southbound_days", "value": 10, "scope": "insurance-proof dispute after the G7 price cap (3 days before)",
-     "source": "S&P Global Platts",
-     "url": "https://www.spglobal.com/commodityinsights/en/market-insights/latest-news/oil/120722-turkish-straits-tanker-delays-jump-to-12-month-high-after-g7-price-cap"},
-    {"date": "2021-11-26", "metric": "northbound_days", "value": 9, "scope": "end of November 2021",
-     "source": "Argus", "url": "https://www.argusmedia.com/en/news/2277726-straits-delays-disrupt-black-sea-crude-loadings"},
-    {"date": "2021-11-26", "metric": "southbound_days", "value": 7, "scope": "end of November 2021",
-     "source": "Argus", "url": "https://www.argusmedia.com/en/news/2277726-straits-delays-disrupt-black-sea-crude-loadings"},
-    {"date": "2021-11-15", "metric": "round_trip_days", "value": 19, "scope": "mid-November 2021, highest since Jan 2020 (fog, daylight, bridge works)",
-     "source": "Argus", "url": "https://www.argusmedia.com/en/news/2277726-straits-delays-disrupt-black-sea-crude-loadings"},
-]
+
+def _gate(loc_id):
+    """This strait's entry in the gate registry (gates.json): every number below is configured there."""
+    with open(os.path.join(HERE, "gates.json"), encoding="utf-8") as f:
+        return next(g for g in json.load(f)["gates"] if g["id"] == loc_id)
+
+
+GATE = _gate(LOC_ID)
+CFG = GATE["config"]
+NAME = GATE["name"]
+POINT = tuple(GATE["point"])          # mid-strait (Istanbul Bosphorus)
+STALE_DAYS = CFG["stale_days"]
+TRANSIT_H = CFG["transit_h"]          # a daylight transit must start at least this long before sunset
+DAY_RATE_USD = CFG["day_rate_usd"]    # Riverlake via Dunya / Eastern Herald, 5 Dec 2026
+RATE_SOURCE = CFG["rate_source"]
+APPROACH_NM = CFG["approach_nm"]      # e.g. Novorossiysk -> Bosphorus northern entrance
+RULES = CFG["rules"]
+PASSAGE_SHARE = CFG["passage_share"]  # share of the round-trip delay on one passage, until calibrated
+SHARE_BOUNDS = tuple(CFG["passage_share_bounds"])
+
+# Reported delays: facts with date and link (ledger/tr_bosphorus.json; see its note for the metrics).
+with open(os.path.join(HERE, CFG["ledger"]), encoding="utf-8") as _f:
+    REPORTS = json.load(_f)["reports"]
+
+# A calibrated passage share (calibrate.py, from reported actual transits) replaces the default
+# only while it is active and inside the bounds; bulletin.py passes it in with set_calibration().
+_CAL = {"share": None, "info": None}
+
+
+def set_calibration(cal):
+    c = ((cal or {}).get(LOC_ID) or {}).get("passage_share") or {}
+    v = c.get("value")
+    ok = bool(c.get("active")) and isinstance(v, (int, float)) and SHARE_BOUNDS[0] <= v <= SHARE_BOUNDS[1]
+    _CAL["share"] = float(v) if ok else None
+    _CAL["info"] = {k: c.get(k) for k in ("n", "since", "made_utc")} if ok else None
+
+
+def share_now():
+    """(share, 'calibrated' | 'default', info)"""
+    if _CAL["share"] is not None:
+        return _CAL["share"], "calibrated", _CAL["info"]
+    return PASSAGE_SHARE, "default", None
 
 
 # ---------- daylight ----------
@@ -142,31 +126,39 @@ def next_transit_start(t, large=True):
 
 
 # ---------- queue ----------
-def latest(metric, reports=REPORTS):
-    rows = [r for r in reports if r["metric"] == metric and not r.get("period")]
+def latest(metric, reports=None, as_of=None):
+    """The newest report of a metric (averages excluded); with as_of, the newest one dated on or
+    before that day, i.e. what Tirion knew then."""
+    reports = REPORTS if reports is None else reports
+    rows = [r for r in reports if r["metric"] == metric and not r.get("period")
+            and (as_of is None or r["date"] <= as_of.isoformat())]
     return max(rows, key=lambda r: r["date"]) if rows else None
 
 
-def queue_now(now=None):
-    """The latest reported delay and the per-passage estimate drawn from it."""
+def queue_now(now=None, as_of=None):
+    """The latest reported delay and the per-passage estimate drawn from it (as_of: as known on that day)."""
     now = now or datetime.now(timezone.utc)
-    rt = latest("round_trip_days")
-    sb = latest("southbound_days")
-    nb = latest("northbound_days")
+    rt = latest("round_trip_days", as_of=as_of)
+    sb = latest("southbound_days", as_of=as_of)
+    nb = latest("northbound_days", as_of=as_of)
+    share, src, info = share_now()
     age = (now.date() - date.fromisoformat(rt["date"])).days if rt else None
-    per_passage = rt["value"] / 2.0 if rt else None
+    per_passage = rt["value"] * share if rt else None
+    assumption = ("one passage = half of the reported round-trip excess delay" if src == "default" else
+                  f"one passage = {share:.2f} of the reported round-trip excess delay, calibrated from "
+                  f"{(info or {}).get('n')} reported transits")
     return {"round_trip": rt, "southbound": sb, "northbound": nb, "per_passage_days": per_passage,
             "age_days": age, "stale": age is None or age > STALE_DAYS,
-            "assumption": "one passage = half of the reported round-trip excess delay",
-            "ships": latest("waiting_ships"), "cost_bbl": latest("cost_usd_bbl"),
+            "assumption": assumption, "passage_share": share, "share_source": src, "calibration": info,
+            "ships": latest("waiting_ships", as_of=as_of), "cost_bbl": latest("cost_usd_bbl", as_of=as_of),
             "averages": [r for r in REPORTS if r.get("period")]}
 
 
 # ---------- cost and timing ----------
-def plan(eta, ship="aframax", rate_usd=None, approach_nm=APPROACH_NM, large=True, now=None):
+def plan(eta, ship="aframax", rate_usd=None, approach_nm=APPROACH_NM, large=True, now=None, as_of=None):
     """Expected transit start, the just-in-time arrival (REQ), the fuel the slower approach
-    saves and what the remaining wait costs."""
-    q = queue_now(now)
+    saves and what the remaining wait costs (as_of: with the reports known on that day)."""
+    q = queue_now(now, as_of=as_of)
     w_h = (q["per_passage_days"] or 0) * 24.0
     kg_nm, v, ref_label = REF_SHIPS["tanker"]
     s_h = approach_nm / v

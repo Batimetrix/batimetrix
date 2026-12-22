@@ -1,0 +1,124 @@
+name: Report an actual time (ACT)
+description: A ship passed the Istanbul Strait or arrived at a Finnish or Swedish winter port. Anonymous; no free text.
+title: "ACT: report"
+labels: ["act-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tirion estimates when ships can pass narrow gates and what waiting costs. A reported actual time checks that estimate and, once there are enough, calibrates it.
+
+        **This issue is public.** Do not enter the ship's name, IMO or MMSI number, call sign or any person's name. Only the answers below are kept; anything else is removed automatically and the title is replaced. Times are UTC, as `YYYY-MM-DD HH:MM`.
+
+        Bosphorus: *arrived* = reached the anchorage or reporting point and started waiting; *passed* = started the transit.
+        Winter port: *arrived* = reached the port's approach or the ice edge; *passed* = berthed.
+  - type: dropdown
+    id: gate
+    attributes:
+      label: Gate
+      options:
+        - "Istanbul Strait (Bosphorus): transit"
+        - "Finnish or Swedish winter port: arrival"
+    validations:
+      required: true
+  - type: dropdown
+    id: direction
+    attributes:
+      label: Direction (Bosphorus)
+      options:
+        - "Southbound (Black Sea to Marmara)"
+        - "Northbound (Marmara to Black Sea)"
+        - "Not applicable"
+  - type: input
+    id: port
+    attributes:
+      label: Winter port UN/LOCODE (winter ports only, e.g. FIOUL)
+      placeholder: FIOUL
+  - type: input
+    id: arrived
+    attributes:
+      label: Arrived at the gate (UTC, YYYY-MM-DD HH:MM)
+      placeholder: "2026-12-20 06:30"
+    validations:
+      required: true
+  - type: input
+    id: passed
+    attributes:
+      label: Passed the gate (UTC, YYYY-MM-DD HH:MM)
+      placeholder: "2026-12-24 14:10"
+    validations:
+      required: true
+  - type: dropdown
+    id: ship_type
+    attributes:
+      label: Ship type
+      options:
+        - "Crude oil tanker"
+        - "Product or chemical tanker"
+        - "LNG or LPG carrier"
+        - "Bulk carrier"
+        - "General cargo"
+        - "Container ship"
+        - "Other"
+    validations:
+      required: true
+  - type: dropdown
+    id: length
+    attributes:
+      label: Length overall
+      options:
+        - "Under 150 m"
+        - "150-199 m"
+        - "200-249 m"
+        - "250-299 m"
+        - "300 m or more"
+    validations:
+      required: true
+  - type: dropdown
+    id: dwt
+    attributes:
+      label: Deadweight (winter ports)
+      options:
+        - "Under 2,000 t"
+        - "2,000-3,999 t"
+        - "4,000-9,999 t"
+        - "10,000 t or more"
+        - "Not applicable"
+  - type: dropdown
+    id: ice_class
+    attributes:
+      label: Ice class (winter ports)
+      options:
+        - "IA Super"
+        - "IA"
+        - "IB"
+        - "IC"
+        - "II"
+        - "III or none"
+        - "Not applicable"
+  - type: dropdown
+    id: icebreaker
+    attributes:
+      label: Icebreaker assistance (winter ports)
+      options:
+        - "Yes, the ship was assisted"
+        - "No, it was not needed"
+        - "No, the ship was not eligible"
+        - "Not applicable"
+  - type: dropdown
+    id: times_from
+    attributes:
+      label: Where the times come from
+      options:
+        - "On board or own fleet record"
+        - "Agent or operator record"
+        - "Public information (AIS site, press)"
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: "I entered no ship name, IMO or MMSI number, call sign or personal name."
+          required: true

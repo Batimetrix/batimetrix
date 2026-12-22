@@ -1,0 +1,108 @@
+{
+ "schema": "tirion.ledger/1",
+ "gate": "tr_bosphorus",
+ "note": "Reported Bosphorus delays: facts with date and link only (no copied text). metric: round_trip_days (excess delay for a Black Sea - Mediterranean round trip through both straits), southbound_days, northbound_days, waiting_ships, cost_usd_bbl, transits_year; 'period' marks an average. New rows come from ledger_discovery.py candidates approved by a maintainer (ledger_apply.py). Checked by hand on 22 Dec 2026: no newer published delay figure than 4 Dec 2026.",
+ "reports": [
+  {
+   "date": "2026-12-04",
+   "metric": "round_trip_days",
+   "value": 12,
+   "scope": "crude tankers, Bosphorus + Dardanelles, both ways",
+   "source": "Riverlake via Reuters (Baird Maritime)",
+   "url": "https://www.bairdmaritime.com/shipping/tankers/tanker-bottlenecks-in-the-turkish-straits-push-up-russian-oil-export-costs"
+  },
+  {
+   "date": "2026-12-04",
+   "metric": "cost_usd_bbl",
+   "value": 5.22,
+   "scope": "80,000 t tanker, waiting only (2026 average 0.95)",
+   "source": "Riverlake via Dunya (Eastern Herald)",
+   "url": "https://easternherald.com/2026/12/05/turkish-straits-tanker-delays-cost-3-million/"
+  },
+  {
+   "date": "2026-12-04",
+   "metric": "cost_usd_bbl",
+   "value": 3.84,
+   "scope": "Suezmax, waiting only",
+   "source": "Finway (Riverlake data)",
+   "url": "https://finway.com.ua/en/waiting-for-tankers-the-bosporus/"
+  },
+  {
+   "date": "2026-12-02",
+   "metric": "waiting_ships",
+   "value": 39,
+   "north": 7,
+   "south": 32,
+   "scope": "vessels waiting to pass the Bosphorus, as the Transport Minister put it (7 north, 32 south)",
+   "source": "Transport Minister via Eastern Herald",
+   "url": "https://easternherald.com/2026/12/05/turkish-straits-tanker-delays-cost-3-million/"
+  },
+  {
+   "date": "2026-11-30",
+   "metric": "round_trip_days",
+   "value": 7,
+   "period": "2026-11",
+   "scope": "November 2026 average",
+   "source": "Riverlake via Reuters (Baird Maritime)",
+   "url": "https://www.bairdmaritime.com/shipping/tankers/tanker-bottlenecks-in-the-turkish-straits-push-up-russian-oil-export-costs"
+  },
+  {
+   "date": "2026-11-30",
+   "metric": "round_trip_days",
+   "value": 4,
+   "period": "2026-01/2026-11",
+   "scope": "2026 average to date",
+   "source": "Riverlake via Dunya (Eastern Herald)",
+   "url": "https://easternherald.com/2026/12/05/turkish-straits-tanker-delays-cost-3-million/"
+  },
+  {
+   "date": "2025-12-31",
+   "metric": "transits_year",
+   "value": 40172,
+   "period": "2025",
+   "scope": "ships through the Istanbul Strait in 2025 (about 110 a day); 24,608 took a pilot",
+   "source": "Halk TV (Ministry figures)",
+   "url": "https://halktv.com.tr/gundem/dunyanin-incisinden-40-bin-gemi-gecti-1007562h"
+  },
+  {
+   "date": "2025-12-12",
+   "metric": "round_trip_days",
+   "value": 12,
+   "scope": "up from about 7 a week earlier",
+   "source": "Reuters via MarineLink",
+   "url": "https://www.marinelink.com/news/oil-tankers-delayed-days-turkish-straits-533460"
+  },
+  {
+   "date": "2022-12-07",
+   "metric": "southbound_days",
+   "value": 10,
+   "scope": "insurance-proof dispute after the G7 price cap (3 days before)",
+   "source": "S&P Global Platts",
+   "url": "https://www.spglobal.com/commodityinsights/en/market-insights/latest-news/oil/120722-turkish-straits-tanker-delays-jump-to-12-month-high-after-g7-price-cap"
+  },
+  {
+   "date": "2021-11-26",
+   "metric": "northbound_days",
+   "value": 9,
+   "scope": "end of November 2021",
+   "source": "Argus",
+   "url": "https://www.argusmedia.com/en/news/2277726-straits-delays-disrupt-black-sea-crude-loadings"
+  },
+  {
+   "date": "2021-11-26",
+   "metric": "southbound_days",
+   "value": 7,
+   "scope": "end of November 2021",
+   "source": "Argus",
+   "url": "https://www.argusmedia.com/en/news/2277726-straits-delays-disrupt-black-sea-crude-loadings"
+  },
+  {
+   "date": "2021-11-15",
+   "metric": "round_trip_days",
+   "value": 19,
+   "scope": "mid-November 2021, highest since Jan 2020 (fog, daylight, bridge works)",
+   "source": "Argus",
+   "url": "https://www.argusmedia.com/en/news/2277726-straits-delays-disrupt-black-sea-crude-loadings"
+  }
+ ]
+}

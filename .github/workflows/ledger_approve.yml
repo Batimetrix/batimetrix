@@ -1,0 +1,47 @@
+# Adds an approved row to the Bosphorus ledger (ledger_apply.py). Runs when the label
+# "ledger-approved" is added to an issue - only maintainers (triage or write access) can add labels.
+# Commits ledger/tr_bosphorus.json to main; the site redeploys with the new figure.
+name: Ledger approve
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: ledger-main
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    if: github.event.label.name == 'ledger-approved'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Check and add the row
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: python ledger_apply.py --issue "$ISSUE" --ledger ledger/tr_bosphorus.json
+
+      - name: Commit to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ledger/tr_bosphorus.json
+          git commit -q -m "Ledger: approved row from issue #${{ github.event.issue.number }}" || exit 0
+          for i in 1 2 3; do
+            git push -q origin HEAD:main && exit 0
+            git pull -q --rebase origin main || true
+            sleep 5
+          done
+          exit 1
