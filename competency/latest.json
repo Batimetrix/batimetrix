@@ -1,7 +1,7 @@
 {
- "made_utc": "2026-12-22T19:42:41Z",
+ "made_utc": "2026-12-22T20:01:57Z",
  "base": "https://batimetrix.onrender.com",
- "seconds": 58,
+ "seconds": 89,
  "method": "Gruninger & Fox (1995): an ontology is scoped and validated by the questions it must answer. Each question is asked of the live public API and its answer checked.",
  "counts": {
   "pass": 17,
@@ -200,7 +200,7 @@
     {
      "name": "forecast younger than 48 h",
      "ok": true,
-     "detail": "7.7 h"
+     "detail": "8.0 h"
     }
    ],
    "evidence": {
@@ -218,8 +218,8 @@
    },
    "status": "weak",
    "answer": {
-    "en": "Last report (2026-12-04, Riverlake via Reuters (Baird Maritime)): 12 days round trip → about 6 days per passage. An Aframax with ETA 12-24 19:00 UTC: REQ arrival 12-25 13:01, transit 12-31 05:28 (daylight), delay 6.4 days ≈ $1,609,158; a slower approach spends 18 h at sea and saves 22.5 t fuel. Daylight today 9.21 h. The report is 18 days old: the figure may be out of date.",
-    "tr": "Son rapor (2026-12-04, Riverlake via Reuters (Baird Maritime)): gidiş-dönüş 12 gün → geçiş başına yaklaşık 6,0 gün. 12-24 19:00 UTC ETA'lı bir Aframax: REQ varış 12-25 13:01, geçiş 12-31 05:28 (gündüz), gecikme 6,4 gün ≈ 1.609.158 $; yavaş yaklaşma 18 saati denizde geçirir, 22,5 t yakıt kurtarır. Bugün gün ışığı 9,21 sa. Rapor 18 gün önceye ait: rakam eski olabilir."
+    "en": "Last report (2026-12-04, Riverlake via Reuters (Baird Maritime)): 12 days round trip → about 6 days per passage. An Aframax with ETA 12-24 20:00 UTC: REQ arrival 12-25 14:01, transit 12-31 05:28 (daylight), delay 6.4 days ≈ $1,598,741; a slower approach spends 18 h at sea and saves 22.5 t fuel. Daylight today 9.21 h. The report is 18 days old: the figure may be out of date.",
+    "tr": "Son rapor (2026-12-04, Riverlake via Reuters (Baird Maritime)): gidiş-dönüş 12 gün → geçiş başına yaklaşık 6,0 gün. 12-24 20:00 UTC ETA'lı bir Aframax: REQ varış 12-25 14:01, geçiş 12-31 05:28 (gündüz), gecikme 6,4 gün ≈ 1.598.741 $; yavaş yaklaşma 18 saati denizde geçirir, 22,5 t yakıt kurtarır. Bugün gün ışığı 9,21 sa. Rapor 18 gün önceye ait: rakam eski olabilir."
    },
    "checks": [
     {
@@ -245,7 +245,7 @@
     {
      "name": "ETA <= REQ arrival <= transit start",
      "ok": true,
-     "detail": "2026-12-24T19:00:00Z / 2026-12-25T13:01:26Z / 2026-12-31T05:28:45Z"
+     "detail": "2026-12-24T20:00:00Z / 2026-12-25T14:01:26Z / 2026-12-31T05:28:45Z"
     },
     {
      "name": "a large ship's transit starts in daylight, 2 h before sunset",
@@ -255,16 +255,16 @@
     {
      "name": "delay cost = delay days x day rate",
      "ok": true,
-     "detail": "1609158.0 vs 1609375"
+     "detail": "1598741.0 vs 1598958"
     },
     {
      "name": "hours at sea + hours at anchor = delay",
      "ok": true,
-     "detail": "18.0 + 136.5 vs 154.5"
+     "detail": "18.0 + 135.5 vs 153.5"
     }
    ],
    "evidence": {
-    "call": "/api/time-events?loc=tr_bosphorus&eta=2026-12-24T19%3A00%3A00Z&ship=aframax"
+    "call": "/api/time-events?loc=tr_bosphorus&eta=2026-12-24T20%3A00%3A00Z&ship=aframax"
    }
   },
   {
@@ -925,7 +925,7 @@
     {
      "name": "forecast younger than 48 h",
      "ok": true,
-     "detail": "1.6 h"
+     "detail": "1.9 h"
     }
    ],
    "evidence": {
@@ -943,8 +943,8 @@
    },
    "status": "pass",
    "answer": {
-    "en": "OULU: an IA ship of 3,000 t qualifies for icebreaker assistance at ETA 12-24 19:00 (in force: II 2000); no stricter restriction announced. Now 18 winter ports have a restriction in force, 0 only an announced one, and 100 list only last winter's, all ended (live).",
-    "tr": "OULU: IA sınıfı 3.000 t'luk bir gemi 12-24 19:00 ETA'sında buzkıran yardımı alabilir (yürürlükte: II 2000); daha sıkı bir kısıtlama duyurulmadı. Şu an 18 kış limanında yürürlükte kısıtlama var, 0 limanda yalnızca duyurulmuş bir kısıtlama var, 100 liman ise yalnızca geçen kışın bitmiş kısıtlamalarını listeliyor (canlı)."
+    "en": "OULU: an IA ship of 3,000 t qualifies for icebreaker assistance at ETA 12-24 20:00 (in force: II 2000); no stricter restriction announced. Now 18 winter ports have a restriction in force, 0 only an announced one, and 100 list only last winter's, all ended (live).",
+    "tr": "OULU: IA sınıfı 3.000 t'luk bir gemi 12-24 20:00 ETA'sında buzkıran yardımı alabilir (yürürlükte: II 2000); daha sıkı bir kısıtlama duyurulmadı. Şu an 18 kış limanında yürürlükte kısıtlama var, 0 limanda yalnızca duyurulmuş bir kısıtlama var, 100 liman ise yalnızca geçen kışın bitmiş kısıtlamalarını listeliyor (canlı)."
    },
    "checks": [
     {
@@ -960,7 +960,7 @@
     {
      "name": "qualifies at ETA → REQ = ETA, window closes after it",
      "ok": true,
-     "detail": "REQ 2026-12-24T19:00:00Z, until None"
+     "detail": "REQ 2026-12-24T20:00:00Z, until None"
     },
     {
      "name": "axiom: a higher ice class never qualifies less (IA Super ≥ IA ≥ IC ≥ II)",
@@ -984,7 +984,7 @@
     }
    ],
    "evidence": {
-    "call": "/api/time-events?ice=FIOUL&ice_class=IA&dwt=3000&eta=2026-12-24T19%3A00%3A00Z"
+    "call": "/api/time-events?ice=FIOUL&ice_class=IA&dwt=3000&eta=2026-12-24T20%3A00%3A00Z"
    }
   },
   {
