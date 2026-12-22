@@ -12,7 +12,7 @@ jobs:
   fetch:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: pip install earthaccess
@@ -22,7 +22,7 @@ jobs:
           EARTHDATA_PASSWORD: ${{ secrets.EARTHDATA_PASSWORD }}
         run: |
           python -c "import earthaccess; earthaccess.login(strategy='environment'); d='${{ inputs.day }}'; r=earthaccess.search_data(short_name='OSCAR_L4_OC_NRT_V2.0', temporal=(d, d)); print(earthaccess.download(r[:1], local_path='oscar'))"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: oscar-${{ inputs.day }}
           path: oscar/
