@@ -1,7 +1,128 @@
 {
- "cases": 0,
+ "cases": 36,
  "events": 0,
- "groups": {},
+ "groups": {
+  "1-3": {
+   "n": 36,
+   "events": 0,
+   "base_rate": 0.0,
+   "brier": 0.0,
+   "brier_single": 0.0,
+   "rev_ensemble": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "rev_single": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "reliability": [
+    {
+     "bin": [
+      0.0,
+      0.2
+     ],
+     "n": 36,
+     "forecast": 0.0,
+     "observed": 0.0
+    }
+   ]
+  },
+  "all": {
+   "n": 36,
+   "events": 0,
+   "base_rate": 0.0,
+   "brier": 0.0,
+   "brier_single": 0.0,
+   "rev_ensemble": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "rev_single": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "reliability": [
+    {
+     "bin": [
+      0.0,
+      0.2
+     ],
+     "n": 36,
+     "forecast": 0.0,
+     "observed": 0.0
+    }
+   ]
+  }
+ },
  "truth": "Copernicus analysis daily maximum Hs >= the location's threshold X",
  "cl_grid": [
   0.05,
@@ -24,6 +145,6 @@
   0.9,
   0.95
  ],
- "issued_utc": "2026-12-22T23:47:59Z",
- "archive_runs": 11
+ "issued_utc": "2026-12-23T03:15:47Z",
+ "archive_runs": 12
 }
