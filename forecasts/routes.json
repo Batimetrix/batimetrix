@@ -2874,7 +2874,44 @@
    "added_utc": "2026-12-24T10:01:21Z",
    "departures_seen": 2,
    "tramp_seen": 0
+  },
+  "FIANK-FISKV": {
+   "from": "FIANK",
+   "to": "FISKV",
+   "pts": [
+    [
+     60.66667,
+     26.81667
+    ],
+    [
+     59.95226,
+     27.12524
+    ],
+    [
+     59.97151,
+     26.24085
+    ],
+    [
+     59.8,
+     24.7
+    ],
+    [
+     60.11207,
+     24.908
+    ],
+    [
+     60.3,
+     25.55
+    ]
+   ],
+   "route_fp": "rt-2313273d",
+   "method": "searoute",
+   "cut_at_model_edge": false,
+   "baltic_nm": 160.0,
+   "added_utc": "2026-12-25T11:33:11Z",
+   "departures_seen": 2,
+   "tramp_seen": 2
   }
  },
- "updated_utc": "2026-12-24T22:10:49Z"
+ "updated_utc": "2026-12-25T11:33:11Z"
 }
