@@ -1,5 +1,5 @@
 {
- "issued_utc": "2026-12-24T20:42:24Z",
+ "issued_utc": "2026-12-25T16:33:53Z",
  "station": {
   "name": "Rosario",
   "river": "Parana",
@@ -33,7 +33,7 @@
   "trend10_m": 0.06,
   "draft_ft": 34.0,
   "shortfall_t": 0.0,
-  "age_days": 0,
+  "age_days": 1,
   "stale": false,
   "source": "INA a5"
  },
