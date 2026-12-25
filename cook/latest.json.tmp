@@ -1,5 +1,5 @@
 {
- "issued_utc": "2026-12-24T22:13:40Z",
+ "issued_utc": "2026-12-25T01:18:43Z",
  "point": [
   -41.42,
   174.55
@@ -145,13 +145,13 @@
  },
  "outlook": {
   "status_now": "open",
-  "hs_now": 1.57,
+  "hs_now": 1.56,
   "next_change": null,
   "windows": [],
   "days": [
    {
     "date": "2026-12-25",
-    "max_hs": 1.64,
+    "max_hs": 1.57,
     "hours_above": 0,
     "status": "open"
    },
@@ -211,12 +211,6 @@
    }
   ],
   "steps": [
-   [
-    "2026-12-24T18:00Z",
-    1.64,
-    5.3,
-    329.0
-   ],
    [
     "2026-12-24T21:00Z",
     1.57,
