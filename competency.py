@@ -674,7 +674,22 @@ def cq_ice_window(site, ctx):
                         "in force + announced + last winter's only = ports listed (/api/ice)",
                         got_c == (n_now, n_ann, n_old) and sum(x or 0 for x in got_c) == len(pl),
                         f"stated {got_c}, worked out {(n_now, n_ann, n_old)} of {len(pl)}"))
-    st = status_of(checks, weak=src.get("source") != "live")
+    # Observed ice at the approaches (FMI/SMHI charts): in the ice season the chart must be at most
+    # 3 days old and its numbers physical; out of season there is nothing to check.
+    charts = ice.get("charts") or {}
+    gate_chart = next((x.get("chart") for x in pl if x.get("locode") == code), None)
+    chart_weak = False
+    if charts.get("in_season"):
+        ct = p(charts.get("chart_time"))
+        chart_weak = ct is None or (made - ct).total_seconds() > 3 * 86400
+        odd = [x["locode"] for x in pl if x.get("chart") and not (
+            0 <= x["chart"].get("conc_mean", 0) <= 100 and 0 <= x["chart"].get("conc_max", 0) <= 100
+            and x["chart"].get("thick_mean_cm", 0) >= 0 and 0 <= (x["chart"].get("model_conc_mean") or 0) <= 100)]
+        checks.append(check("observed ice at the port approaches is physical (0-100 %, thickness ≥ 0 cm)", not odd,
+                            ", ".join(odd[:5]) or f"{charts.get('ports')} ports, chart {charts.get('chart_time')}"))
+    elif charts.get("error") or not charts.get("made_utc"):
+        chart_weak = True
+    st = status_of(checks, weak=src.get("source") != "live" or chart_weak)
     ans = None
     if len(rq) == 1:
         b = rq[0]["basis"]
@@ -700,6 +715,17 @@ def cq_ice_window(site, ctx):
                "tr": tr + f" Şu an {n_now} kış limanında yürürlükte kısıtlama var, {n_ann} limanda yalnızca duyurulmuş bir "
                           f"kısıtlama var, {n_old} liman ise yalnızca geçen kışın bitmiş kısıtlamalarını listeliyor "
                           f"({'canlı' if live else 'son kayıt'})."}
+        if gate_chart and gate_chart.get("cells") and charts.get("in_season"):
+            d_ = (charts.get("chart_time") or "")[:10]
+            if gate_chart.get("share_ice"):
+                th = gate_chart.get("thick_mean_cm")
+                ans["en"] += (f" Ice chart of {d_} (FMI/SMHI): {gate_chart['conc_mean']:.0f} % ice within {charts.get('radius_km'):.0f} km"
+                              + (f", {th} cm thick" if th else "") + f"; the model shows {gate_chart.get('model_conc_mean')} %.")
+                ans["tr"] += (f" {d_} tarihli buz haritası (FMI/SMHI): {charts.get('radius_km'):.0f} km çevrede %{gate_chart['conc_mean']:.0f} buz"
+                              + (f", {th} cm kalınlık" if th else "") + f"; model %{gate_chart.get('model_conc_mean')} gösteriyor.")
+            else:
+                ans["en"] += f" Ice chart of {d_} (FMI/SMHI): open water within {charts.get('radius_km'):.0f} km."
+                ans["tr"] += f" {d_} tarihli buz haritası (FMI/SMHI): {charts.get('radius_km'):.0f} km çevrede açık su."
     return st, ans, checks, {"call": site.url("/api/time-events", ice=code, ice_class="IA", dwt=3000, eta=eta)}
 
 
@@ -709,7 +735,7 @@ def cq_ice_window(site, ctx):
 SOURCE_VOCAB = ["NASA", "NOAA", "PO.DAAC", "SWOT", "GPM", "MODIS", "VIIRS", "Sentinel", "Jason", "CYGNSS", "PACE",
                 "SMAP", "ICESat", "NISAR", "Landsat", "GRACE", "GHRSST", "ESA", "EUMETSAT", "Copernicus", "CMEMS",
                 "ECMWF", "ERA5", "GFS", "HYCOM", "Fintraffic", "Digitraffic", "EMSA", "MRV", "THETIS", "GEBCO", "OSCAR",
-                "Open-Meteo", "AISHub", "aisstream", "MarineTraffic", "Spire"]
+                "Open-Meteo", "AISHub", "aisstream", "MarineTraffic", "Spire", "FMI", "SMHI"]
 PUBLIC_PAGES = ["/", "/bulletin", "/decisions", "/arrivals", "/chile", "/latam", "/oceania", "/bosphorus", "/ice", "/act"]
 SAT_CLAIMS = [re.compile(r"(\d+)\s+(?:NASA\s+)?(?:satellites?|satellite sources|NASA sources|uydu\w*)\b", re.I),
               re.compile(r"\+(\d+)\s*SATS?\b")]

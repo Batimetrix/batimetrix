@@ -56,6 +56,8 @@ ICE_SNAPSHOT_URL = os.environ.get(
     "ICE_SNAPSHOT_URL", "https://raw.githubusercontent.com/Batimetrix/batimetrix/ais-baltic/winter/latest.json")
 ICE_CACHE_S = 30 * 60
 _ICE = {"t": 0.0, "data": None}
+ICE_CHARTS_URL = os.environ.get(
+    "ICE_CHARTS_URL", "https://raw.githubusercontent.com/Batimetrix/batimetrix/ais-baltic/winter/charts.json")
 ONTOLOGY_BASE = os.environ.get(
     "ONTOLOGY_BASE", "https://raw.githubusercontent.com/Batimetrix/batimetrix/ontology-data")
 # Reported actual times (act_intake.py) and the calibration learned from them (calibrate.py)
@@ -91,6 +93,7 @@ def ets_share(a, b):
 
 _lock = threading.Lock()
 _cache = {"black": (None, None), "baltic": {"t": 0.0, "data": None, "err": None},
+          "ice_charts": {"t": 0.0, "data": None, "err": None},
           "arrivals": {"t": 0.0, "data": None, "err": None},
           "chile": {"t": 0.0, "data": None, "err": None},
           "latam_brazil": {"t": 0.0, "data": None, "err": None},
@@ -635,6 +638,14 @@ def ice_counts(ports, now):
     return c
 
 
+def ice_charts(now_wall=None):
+    """Observed ice at the winter-port approaches (baltic_ice.py: FMI/SMHI ice charts via Copernicus,
+    with the Baltic model's concentration beside them), from the ais-baltic branch."""
+    data, err = _fetch_json("ice_charts", ICE_CHARTS_URL, ICE_CACHE_S, time.time() if now_wall is None else now_wall,
+                            lambda d: isinstance(d, dict) and d.get("schema") == "tirion.ice-charts/1")
+    return data, err
+
+
 def ice_summary(now=None):
     import ice_window as iw
     now = now or datetime.now(timezone.utc)
@@ -651,8 +662,20 @@ def ice_summary(now=None):
                       "since": cur["start"].strftime("%Y-%m-%dT%H:%M:%SZ") if cur and cur["start"] else None,
                       "next": [{"start": r["start"].strftime("%Y-%m-%dT%H:%M:%SZ"), "text": r["text"], "alts": r["alts"]}
                                for r in nxt]})
+    ch, ch_err = ice_charts()
+    by = {r["locode"]: {k: r[k] for k in ("conc_mean", "conc_max", "share_ice", "thick_mean_cm", "thick_max_cm",
+                                          "model_conc_mean", "cells") if k in r}
+          for r in (ch or {}).get("ports") or []}
+    for x in ports:
+        if x["locode"] in by:
+            x["chart"] = by[x["locode"]]
+    charts = {"error": ch_err, "chart_time": (ch or {}).get("chart_time"), "in_season": (ch or {}).get("in_season"),
+              "made_utc": (ch or {}).get("made_utc"), "agreement": (ch or {}).get("agreement"),
+              "model": (ch or {}).get("model"), "radius_km": (ch or {}).get("radius_km"),
+              "attribution": (ch or {}).get("attribution"), "ports": len(by)}
     ports.sort(key=lambda x: (x["country"] or "", x["name"] or ""))
     return {"made_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "source": d["source"], "fetched_utc": d["fetched_utc"],
+            "charts": charts,
             "error": d["error"], "locations": len(d["ports"]), "counts": ice_counts(d["ports"], now),
             "ports": ports, "attribution": iw.ATTRIBUTION, "act_form": ACT_SITE_PATH,
             "classes": ["IA Super", "IA", "IB", "IC", "II", "III", "none"]}
@@ -699,6 +722,7 @@ def sources_data(now=None):
     dec = decisions_data(wall).get("latest") or {}
     chi = chile_outlook(wall).get("outlook") or {}
     cook = oceania_data(wall).get("cook") or {}
+    chs = ice_charts(wall)[0] or {}
     arr = arrivals_report(wall).get("report") or {}
     ice = ice_data(wall)
     week = 9 * 24
@@ -713,14 +737,19 @@ def sources_data(now=None):
          "parts": [part("surface currents", ssh.get("generated_utc") if ssh.get("currents_date") else None, week,
                         ssh.get("currents_date"), 35, product=(ssh.get("currents_source") or "").split(" ")[0],
                         carried_over=bool(ssh.get("currents_carried_over")))]},
-        {"id": "copernicus", "short": "Copernicus", "name": "Copernicus Marine Service", "aliases": ["Copernicus", "CMEMS"],
-         "satellite": False, "kind": "live", "provides": "wave, current and sea-ice analyses and forecasts",
+        {"id": "copernicus", "short": "Copernicus", "name": "Copernicus Marine Service", "aliases": ["Copernicus", "CMEMS", "FMI", "SMHI"],
+         "satellite": False, "kind": "live",
+         "provides": "wave, current and sea-ice analyses and forecasts; the FMI/SMHI Baltic ice charts",
          "read_by": "refresh_forecast.yml, baltic_forecast.yml, chile_forecast.yml, oceania_data.yml",
-         "used_by": ["/bulletin", "/decisions", "/chile", "/oceania"],
+         "used_by": ["/bulletin", "/decisions", "/chile", "/oceania", "/ice"],
          "parts": [part("Black Sea waves and currents", bs.get("generated_utc"), 36),
                    part("Baltic waves, currents and sea ice", bal.get("issued_utc"), 36),
                    part("Chile coast waves", chi.get("issued_utc"), 36),
-                   part("Cook Strait waves", cook.get("issued_utc"), 36)]},
+                   part("Cook Strait waves", cook.get("issued_utc"), 36),
+                   # the charts are drawn in the ice season only: out of it, only the reading is checked
+                   part("Baltic ice charts (FMI/SMHI)", chs.get("made_utc"), 36,
+                        chs.get("chart_time") if chs.get("in_season") else None, 3 if chs.get("in_season") else None,
+                        in_season=chs.get("in_season"))]},
         {"id": "ecmwf", "short": "ECMWF", "name": "ECMWF open data (IFS winds, ENS wave ensemble)", "aliases": ["ECMWF"],
          "satellite": False, "kind": "live", "provides": "winds for the Black Sea log; the 50-member wave ensemble",
          "read_by": "refresh_forecast.yml, ensemble_decisions.yml", "used_by": ["/bulletin", "/decisions"],
@@ -2374,7 +2403,7 @@ const T={
   check:"Check a ship",port:"Port",cls:"Ice class",dwt:"Deadweight (t)",eta:"ETA (UTC)",go:"Check",
   yes:"Qualifies for icebreaker assistance at its ETA.",until:"The window closes {t}: a stricter restriction ({r}) starts then; arrive before it.",open:"No stricter restriction is announced.",
   no:"Does not qualify at its ETA (in force: {r}).",from:"It qualifies again from {t}.",never:"No easing is announced.",
-  ports:"Ports with a restriction in force or announced",col_p:"Port",col_n:"In force now",col_x:"Announced",none:"none",since:"since {t}",
+  ports:"Ports with a restriction in force or announced",col_p:"Port",col_n:"In force now",col_x:"Announced",col_c:"Observed ice at the approach",open_w:"open water",chart_h:"Observed ice: FMI and SMHI ice chart of {t} (Copernicus Marine), within {r} km of each port. The Baltic model Tirion uses for its routes showed {m} on average, {b} points {dir} the chart (mean difference {a} points, {n} ports with ice).",chart_off:"The FMI and SMHI ice charts are drawn in the ice season only; none in the last days.",above:"above",below:"below",model_k:"model",none:"none",since:"since {t}",
   cnt:"{a} ports have a restriction in force now and {b} only an announced one; {c} list only last winter's restrictions, all ended (not shown).",
   nodata:"No restrictions are in force or announced right now.",src_live:"read live from Digitraffic {t}",src_snap:"from the last snapshot ({t}): the live source did not answer",
   err:"The restrictions could not be read right now.",
@@ -2385,7 +2414,7 @@ const T={
   check:"Bir gemiyi kontrol et",port:"Liman",cls:"Buz sınıfı",dwt:"Tonaj (t)",eta:"ETA (UTC)",go:"Kontrol et",
   yes:"ETA'sında buzkıran yardımı alabilir.",until:"Pencere {t} tarihinde kapanıyor: o gün daha sıkı bir kısıtlama ({r}) başlıyor; ondan önce var.",open:"Daha sıkı bir kısıtlama duyurulmadı.",
   no:"ETA'sında yardım alamaz (yürürlükte: {r}).",from:"{t} tarihinden itibaren yeniden alabilir.",never:"Duyurulmuş bir gevşeme yok.",
-  ports:"Kısıtlaması yürürlükte ya da duyurulmuş limanlar",col_p:"Liman",col_n:"Şu an yürürlükte",col_x:"Duyurulan",none:"yok",since:"{t} tarihinden beri",
+  ports:"Kısıtlaması yürürlükte ya da duyurulmuş limanlar",col_p:"Liman",col_n:"Şu an yürürlükte",col_x:"Duyurulan",col_c:"Yaklaşmada gözlenen buz",open_w:"açık su",chart_h:"Gözlenen buz: FMI ve SMHI'nin {t} tarihli buz haritası (Copernicus Marine), her limanın {r} km çevresi. Tirion'un rotalarda kullandığı Baltık modeli ortalama {m} gösterdi; haritanın {b} puan {dir} (ortalama fark {a} puan, buzlu {n} liman).",chart_off:"FMI ve SMHI buz haritaları yalnızca buz sezonunda çizilir; son günlerde harita yok.",above:"üstünde",below:"altında",model_k:"model",none:"yok",since:"{t} tarihinden beri",
   cnt:"{a} limanda şu an yürürlükte kısıtlama var, {b} limanda yalnızca duyurulmuş bir kısıtlama var; {c} liman yalnızca geçen kışın bitmiş kısıtlamalarını listeliyor (gösterilmiyor).",
   nodata:"Şu an yürürlükte ya da duyurulmuş bir kısıtlama yok.",src_live:"Digitraffic'ten canlı okundu {t}",src_snap:"son kayıttan ({t}): canlı kaynak cevap vermedi",
   err:"Kısıtlamalar şu an okunamadı.",
@@ -2398,6 +2427,18 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;"
 const t=k=>(T[L]&&T[L][k])||T.en[k]||k;
 const fill=(s,o)=>s.replace(/\{(\w+)\}/g,(m,k)=>o[k]!=null?o[k]:m);
 const d16=s=>s?s.slice(0,16).replace("T"," "):"";
+function chartCell(c){
+  if(!c||!c.cells)return "–";
+  if(!c.share_ice)return esc(t("open_w"))+(c.model_conc_mean>=5?`<small>${esc(t("model_k"))} %${Math.round(c.model_conc_mean)}</small>`:"");
+  return `%${Math.round(c.conc_mean)}${c.thick_mean_cm?` · ${c.thick_mean_cm} cm`:""}<small>${esc(t("model_k"))} ${c.model_conc_mean!=null?"%"+Math.round(c.model_conc_mean):"–"}</small>`;}
+function chartLine(){
+  const C=DATA.charts||{};
+  if(!C.in_season)return C.made_utc?`<p class="sub" style="white-space:normal;margin-top:10px">${esc(t("chart_off"))}</p>`:"";
+  const A=C.agreement||{};if(!A.n)return "";
+  const iced=(DATA.ports||[]).filter(p=>p.chart&&p.chart.share_ice);
+  const m=iced.length?iced.reduce((s,p)=>s+(p.chart.model_conc_mean||0),0)/iced.length:0;
+  return `<p class="sub" style="white-space:normal;margin-top:10px">${esc(fill(t("chart_h"),{t:d16(C.chart_time),r:C.radius_km,m:"%"+Math.round(m),b:dn(Math.abs(A.bias_pct)),dir:t(A.bias_pct>=0?"above":"below"),a:dn(A.mae_pct),n:A.n}))}</p>`;}
+function dn(x){return Number(x).toLocaleString(L==="tr"?"tr-TR":"en-GB",{maximumFractionDigits:1});}
 function render(){
   document.documentElement.lang=L;
   document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
@@ -2417,9 +2458,9 @@ function render(){
   h+=`<h2>${t("ports")}</h2>`;
   if(C.with_any)h+=`<p class="sub" style="white-space:normal">${fill(t("cnt"),{a:C.in_force,b:C.announced,c:C.last_season})}</p>`;
   if(!ports.length)h+=`<p class="sub">${t("nodata")}</p>`;
-  else{h+=`<div class="tw"><table><thead><tr><th>${t("col_p")}</th><th>${t("col_n")}</th><th>${t("col_x")}</th></tr></thead><tbody>`;
-    ports.forEach(p=>{h+=`<tr><td>${esc(p.name)}<small>${esc(p.locode)}</small></td><td>${p.now?esc(p.now):t("none")}${p.since?`<small>${fill(t("since"),{t:d16(p.since)})}</small>`:""}</td><td>${p.next.length?p.next.map(n=>`${esc(n.start.slice(0,10))}: ${esc(n.text)}`).join("<br>"):"–"}</td></tr>`;});
-    h+=`</tbody></table></div>`;}
+  else{h+=`<div class="tw"><table><thead><tr><th>${t("col_p")}</th><th>${t("col_n")}</th><th>${t("col_x")}</th><th>${t("col_c")}</th></tr></thead><tbody>`;
+    ports.forEach(p=>{h+=`<tr><td>${esc(p.name)}<small>${esc(p.locode)}</small></td><td>${p.now?esc(p.now):t("none")}${p.since?`<small>${fill(t("since"),{t:d16(p.since)})}</small>`:""}</td><td>${p.next.length?p.next.map(n=>`${esc(n.start.slice(0,10))}: ${esc(n.text)}`).join("<br>"):"–"}</td><td>${chartCell(p.chart)}</td></tr>`;});
+    h+=`</tbody></table></div>`;h+=chartLine();}
   document.getElementById("out").innerHTML=h;
   document.getElementById("foot").innerHTML=`<p>${esc(t("note"))}</p><p>${DATA.source==="live"?esc(fill(t("src_live"),{t:d16(DATA.fetched_utc)})):""} · ${esc(DATA.attribution)} · <a href="/api/ice">/api/ice</a> · <a href="https://github.com/Batimetrix/batimetrix/blob/main/ice_window.py" target="_blank" rel="noopener">ice_window.py</a></p><p><a class="btn" href="${esc((DATA.act_form||"/act")+"?lang="+L)}">${esc(t("act"))}</a></p>`;
   const e=document.getElementById("i_eta");
