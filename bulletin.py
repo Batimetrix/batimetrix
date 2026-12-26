@@ -21,7 +21,10 @@ break-even day cost above which waiting without slack loses money.
 
 Also the early-arrival page (/arrivals, data: /api/arrivals): the weekly ledger of ships
 that arrived early and waited before Finnish ports (validation/arrivals.json on the
-ais-baltic branch, written by arrivals_baltic.py), without ship identities.
+ais-baltic branch, written by arrivals_baltic.py), without ship identities. Below it, the
+weekly check in Danish waters (dk/latest.json, dk_waits.py): one full day of the Danish
+Maritime Authority's AIS, how well a speed-only rule and the ship's own status find a wait,
+and waits by type and length (aggregates only).
 
 app2.py turns them on with:  import bulletin; bulletin.register(app, limiter, ROUTES)
 """
@@ -58,6 +61,8 @@ ICE_CACHE_S = 30 * 60
 _ICE = {"t": 0.0, "data": None}
 ICE_CHARTS_URL = os.environ.get(
     "ICE_CHARTS_URL", "https://raw.githubusercontent.com/Batimetrix/batimetrix/ais-baltic/winter/charts.json")
+DK_WAITS_URL = os.environ.get(
+    "DK_WAITS_URL", "https://raw.githubusercontent.com/Batimetrix/batimetrix/ais-baltic/dk/latest.json")
 ONTOLOGY_BASE = os.environ.get(
     "ONTOLOGY_BASE", "https://raw.githubusercontent.com/Batimetrix/batimetrix/ontology-data")
 # Reported actual times (act_intake.py) and the calibration learned from them (calibrate.py)
@@ -95,6 +100,7 @@ _lock = threading.Lock()
 _cache = {"black": (None, None), "baltic": {"t": 0.0, "data": None, "err": None},
           "ice_charts": {"t": 0.0, "data": None, "err": None},
           "arrivals": {"t": 0.0, "data": None, "err": None},
+          "dk_waits": {"t": 0.0, "data": None, "err": None},
           "chile": {"t": 0.0, "data": None, "err": None},
           "latam_brazil": {"t": 0.0, "data": None, "err": None},
           "latam_panama": {"t": 0.0, "data": None, "err": None},
@@ -274,6 +280,23 @@ def arrivals_report(now_wall=None):
         return {"report": None, "error": err or "not_published_yet"}
     rep = dict(data)
     rep["largest"] = [{k: x.get(k) for k in SAFE_ARRIVAL_KEYS} for x in data.get("largest") or []]
+    return {"report": rep, "error": None}
+
+
+DK_KEYS = ("day", "made_utc", "source", "attribution", "terms", "sample", "status", "waits", "note")
+
+
+def dk_waits(now_wall=None):
+    """One full day of Danish AIS a week (dk_waits.py, ais-baltic branch): how well the ship's own
+    'At anchor' status and a speed-only rule find a wait, and waits by type and length. Aggregates only;
+    the detector's full grid stays on the branch."""
+    data, err = _fetch_json("dk_waits", DK_WAITS_URL, ARRIVALS_CACHE_S, time.time() if now_wall is None else now_wall,
+                            lambda d: isinstance(d, dict) and d.get("schema") == "tirion.dk-waits/1")
+    if not data:
+        return {"report": None, "error": err or "not_published_yet"}
+    det = data.get("detector") or {}
+    rep = {k: data.get(k) for k in DK_KEYS}
+    rep["detector"] = {k: det.get(k) for k in ("label", "fitted_on", "scored_on", "chosen", "fit", "held_out", "page_rule")}
     return {"report": rep, "error": None}
 
 
@@ -724,6 +747,7 @@ def sources_data(now=None):
     cook = oceania_data(wall).get("cook") or {}
     chs = ice_charts(wall)[0] or {}
     arr = arrivals_report(wall).get("report") or {}
+    dk = dk_waits(wall).get("report") or {}
     ice = ice_data(wall)
     week = 9 * 24
     src = [
@@ -761,6 +785,12 @@ def sources_data(now=None):
          "used_by": ["/ice", "/arrivals", "/bulletin"],
          "parts": [part("winter navigation restrictions", ice.get("fetched_utc"), 36),
                    part("AIS port arrivals", arr.get("generated_utc"), week)]},
+        {"id": "dma", "short": "Danish Maritime Authority", "name": "Danish Maritime Authority, historical AIS",
+         "aliases": ["Danish Maritime Authority"], "satellite": False, "kind": "live",
+         "provides": "one full day of AIS a week in Danish waters: how waits are detected, and waits by ship size (aggregated)",
+         "read_by": "dk_waits.yml (weekly) -> ais-baltic dk/latest.json", "used_by": ["/arrivals"],
+         "parts": [part("Danish AIS, one day a week", dk.get("made_utc"), week,
+                        (dk["day"] + "T00:00:00Z") if dk.get("day") else None, 45)]},
         {"id": "emsa_mrv", "short": "EMSA MRV", "name": "EMSA THETIS-MRV 2025 (reference ships)", "aliases": ["EMSA", "MRV", "THETIS"],
          "satellite": False, "kind": "fixed", "provides": "fuel per nautical mile of reference ship types",
          "evidence": present("reference/mrv_ships.csv.gz")},
@@ -803,7 +833,9 @@ def register(app, limiter, routes_meta):
         return Response(PAGE, mimetype="text/html")
 
     def api_arrivals():
-        resp = jsonify(arrivals_report())
+        body = arrivals_report()
+        body["dk"] = dk_waits()
+        resp = jsonify(body)
         resp.headers["Cache-Control"] = "public, max-age=600"
         return resp
 
@@ -1287,6 +1319,7 @@ ARRIVALS_PAGE = r"""<!DOCTYPE html>
 .kpi .v{font-size:26px;font-weight:700;letter-spacing:-0.02em;font-variant-numeric:tabular-nums}
 .kpi .l{font-size:12px;color:var(--mute);margin-top:2px}
 .kpi.good .v{color:var(--green)}
+.kpi.warn .v{color:var(--amber)}
 .bench{margin-top:14px;padding:12px 16px;background:var(--blue-bg);color:#16447A;border-radius:12px;font-size:13px;max-width:900px}
 .bench a{color:#16447A}
 ul.big{margin:10px 0 0 18px}
@@ -1306,12 +1339,13 @@ ul.big li{margin-bottom:6px}
 </header>
 <h1 data-t="title">Early arrivals</h1>
 <p class="sub" data-t="intro"></p>
-<p class="sub t" id="gen" style="margin-top:6px"></p>
+<p class="sub t" id="gen" style="margin-top:6px;white-space:normal"></p>
 <div id="out"><p class="sub" style="margin-top:20px" data-t="loading">Loading…</p></div>
 <div class="foot">
   <p data-t="m1"></p>
   <p data-t="m2"></p>
   <p>Sources: Fintraffic / digitraffic.fi, license CC 4.0 BY (AIS, port calls); EMSA THETIS-MRV (fuel per ship).</p>
+  <p>Danish waters: Contains data from the Danish Maritime Authority that is used in accordance with the <a href="https://dma.dk/safety-at-sea/navigational-information/download-data/conditions-for-the-use-of-data" target="_blank" rel="noopener">conditions for the use of Danish public data</a>. The Authority does not approve or recommend this site.</p>
 </div>
 </div>
 <script>
@@ -1328,7 +1362,20 @@ const T={
   nyet:"The first report is made by the weekly run (Mondays 06:17 UTC). Come back after it.",
   nreach:"The report could not be read right now.",
   m1:"Method: the ship's own AIS track is read back from each arrival (ATA). Waiting = at anchor or slower than 2 kn within 25 nm of the port. The last up to 24 h of sailing are slowed to arrive just in time, never below 70 % of the speed sailed; propulsion fuel per mile grows with the square of speed, and 80 % of the ship's MRV fuel is taken as propulsion. ETS: 100 % between EEA ports, 50 % with one port outside.",
-  m2:"Limits: AIS snapshots are minutes to hours apart, so waits are estimates; passenger ships and ro-pax are not in the sample. A wait can have causes speed cannot change (ice, weather, orders, inspection), and charter terms often reward arriving first."},
+  m2:"Limits: AIS snapshots are minutes to hours apart, so waits are estimates; passenger ships and ro-pax are not in the sample. A wait can have causes speed cannot change (ice, weather, orders, inspection), and charter terms often reward arriving first.",
+  dk_h:"Check in Danish waters: one full day of AIS",
+  dk_i:"The Danish Maritime Authority publishes every AIS position of a day. Once a week Tirion reads one such day for tankers and cargo ships of 100 m and more, to test how a wait is found: by the ship's own status \"At anchor\", or by speed alone. The rule is fitted on half of the ships and scored on the other half.",
+  dk_day:"Day",dk_ships:"ships",
+  dk_rule:(c,f)=>`Speed rule: below ${f(c.sog_max_kn)} kn for ${f(c.min_hours)} h or more, within ${f(c.radius_nm)} nm`+(c.outside_berths?", away from quays":""),
+  dk_k1:"of the ship-hours it calls waiting were waits (precision)",dk_k2:"of the real waits it found (recall)",
+  dk_k3:"of stopped ship-hours away from quays said \"At anchor\"",
+  dk_page:(r,f)=>`The rule on this page (slower than 2 kn, before the quay) scores ${f(r.precision*100,0)} % precision and ${f(r.recall*100,0)} % recall on the same ships.`,
+  dk_stat:x=>`A count that trusts the status alone would miss the other ${x}; the rule on this page also uses speed, so it does not depend on the status.`,
+  dk_tab:"Waits by type and length",typ:"Type",len:"Length",shp:"Ships",wts:"Waits",med:"Median (h)",p90:"90 % (h)",
+  dk_where:"Where they waited",near:(x,f)=>`near ${x.near} (${f(x.near_nm,0)} nm)`,shh:"ship-hours",
+  dk_note:"Ships are not named; a group or place is shown only with at least 3 ships. Waits are cut at the day's edges, so the longest are counted short.",
+  dk_none:"The first Danish day is read by the weekly run. Come back after it.",
+  Tanker:"Tanker",Cargo:"Cargo"},
  tr:{title:"Erken varışlar",back:"Platforma dön",bul:"Kalkış bülteni",loading:"Yükleniyor…",
   intro:"Erken gelip demirde bekleyen bir gemi boşuna yakıt yakmıştır: limana ne zaman girebileceğini bilseydi daha yavaş gidip tam zamanında varabilirdi. Bu sayfa bunu Finlandiya limanlarında her hafta, açık AIS ve liman verisiyle ölçüyor; her geminin yakıtı AB MRV kayıtlarından. Gemi adı verilmez.",
   gen:"Rapor tarihi",period:"AIS dönemi",snaps:"anlık görüntü",
@@ -1341,7 +1388,20 @@ const T={
   nyet:"İlk rapor haftalık çalışmada üretilecek (pazartesi 06:17 UTC). Ondan sonra tekrar bakın.",
   nreach:"Rapor şu an okunamadı.",
   m1:"Yöntem: her varıştan (ATA) geriye geminin kendi AIS izi okunur. Bekleme = limana 25 mil içinde demirde ya da 2 knottan yavaş. Seferin son en fazla 24 saati tam zamanında varacak şekilde yavaşlatılır, gidilen hızın %70'inin altına inilmez; mil başına sevk yakıtı hızın karesiyle artar ve geminin MRV yakıtının %80'i sevk kabul edilir. ETS: iki AEA limanı arası %100, bir ucu dışarıdaysa %50.",
-  m2:"Sınırlar: AIS anlık görüntüleri dakikalar ile saatler arası aralıklı, bu yüzden beklemeler tahmindir; yolcu ve ro-pax gemileri örnekte yok. Beklemenin hızla değişmeyen nedenleri olabilir (buz, hava, talimat, denetim) ve sözleşmeler çoğu zaman önce varmayı ödüllendirir."}};
+  m2:"Sınırlar: AIS anlık görüntüleri dakikalar ile saatler arası aralıklı, bu yüzden beklemeler tahmindir; yolcu ve ro-pax gemileri örnekte yok. Beklemenin hızla değişmeyen nedenleri olabilir (buz, hava, talimat, denetim) ve sözleşmeler çoğu zaman önce varmayı ödüllendirir.",
+  dk_h:"Danimarka sularında sınama: bir günün tüm AIS verisi",
+  dk_i:"Danimarka Denizcilik İdaresi bir günün bütün AIS konumlarını yayımlıyor. Tirion haftada bir böyle bir günü, 100 m ve üzeri tanker ve kuru yük gemileri için okuyup beklemenin nasıl bulunacağını sınıyor: geminin kendi \"Demirde\" durumuyla mı, yalnızca hızla mı. Kural gemilerin yarısında öğrenilip öbür yarısında puanlanıyor.",
+  dk_day:"Gün",dk_ships:"gemi",
+  dk_rule:(c,f)=>`Hız kuralı: ${f(c.min_hours)} saat ya da daha uzun, ${f(c.sog_max_kn)} knotun altında, ${f(c.radius_nm)} mil içinde`+(c.outside_berths?", rıhtımlardan uzakta":""),
+  dk_k1:"beklemede dediği gemi-saatlerin gerçekten bekleme olan payı (kesinlik)",dk_k2:"gerçek beklemelerin bulduğu payı (duyarlılık)",
+  dk_k3:"rıhtımdan uzakta duran gemi-saatlerin \"Demirde\" diyen payı",
+  dk_page:(r,f)=>`Bu sayfadaki kural (rıhtımdan önce 2 knottan yavaş) aynı gemilerde %${f(r.precision*100,0)} kesinlik ve %${f(r.recall*100,0)} duyarlılık alıyor.`,
+  dk_stat:x=>`Yalnızca duruma güvenen bir sayım geri kalan ${x} payı kaçırırdı; bu sayfadaki kural hızı da kullandığı için duruma bağlı değil.`,
+  dk_tab:"Gemi tipine ve boyuna göre beklemeler",typ:"Tip",len:"Boy",shp:"Gemi",wts:"Bekleme",med:"Medyan (sa)",p90:"%90 (sa)",
+  dk_where:"Nerede beklediler",near:(x,f)=>`${x.near} yakını (${f(x.near_nm,0)} mil)`,shh:"gemi-saat",
+  dk_note:"Gemi adı verilmez; bir grup ya da yer en az 3 gemi varsa gösterilir. Beklemeler günün başında ve sonunda kesilir, bu yüzden en uzunları kısa sayılır.",
+  dk_none:"İlk Danimarka günü haftalık çalışmada okunacak. Ondan sonra tekrar bakın.",
+  Tanker:"Tanker",Cargo:"Kuru yük"}};
 let L=(new URLSearchParams(location.search).get("lang"))||((navigator.language||"").toLowerCase().startsWith("tr")?"tr":"en");
 if(!T[L])L="en";
 let DATA=null;
@@ -1374,13 +1434,37 @@ function body(){
   if(ice.waits)h+=`<p class="sub" style="margin-top:14px">${t("ice")}: ${n(ice.waits,0)} · ${n(ice.wait_h_total,0)} h · ${n(ice.fuel_saved_t)} t</p>`;
   return h;
 }
+function dkBody(){
+  const d=DATA&&DATA.dk&&DATA.dk.report;
+  let h=`<section class="sea"><h2>${t("dk_h")}</h2><p class="sub" style="max-width:900px">${t("dk_i")}</p>`;
+  if(!d||!d.detector||!d.detector.held_out){return h+`<p class="sub" style="margin-top:10px">${t("dk_none")}</p></section>`;}
+  const s=d.sample||{},det=d.detector,ho=det.held_out,st=d.status||{},w=d.waits||{};
+  h+=`<p class="sub t" style="margin-top:6px;white-space:normal">${t("dk_day")} ${esc(d.day)} · ${n(s.ships,0)} ${t("dk_ships")} · ${esc(t("dk_rule")(det.chosen||{},n))}</p>`;
+  const pc=x=>L==="tr"?"%"+n(x*100,0):n(x*100,0)+" %";
+  h+=`<div class="kpis">`+kpi(pc(ho.precision),t("dk_k1"))+kpi(pc(ho.recall),t("dk_k2"))
+    +(st.said_at_anchor_share!=null?kpi(pc(st.said_at_anchor_share),t("dk_k3"),"warn"):"")+`</div>`;
+  if(det.page_rule)h+=`<p class="sub" style="margin-top:12px;max-width:900px">${esc(t("dk_page")(det.page_rule,n))} ${st.said_at_anchor_share!=null&&st.said_at_anchor_share<0.9?esc(t("dk_stat")(pc(1-st.said_at_anchor_share))):""}</p>`;
+  const rows=w.by_type_length||[];
+  if(rows.length){
+    h+=`<h3 style="margin-top:16px;font-size:15px">${t("dk_tab")}</h3><div class="tw"><table><thead><tr><th>${t("typ")}</th><th>${t("len")}</th><th>${t("shp")}</th><th>${t("wts")}</th><th>${t("med")}</th><th>${t("p90")}</th></tr></thead><tbody>`;
+    rows.forEach(x=>{h+=`<tr><td>${esc(t(x.type))}</td><td>${esc(x.length)}</td><td class="num">${n(x.ships,0)}</td><td class="num">${n(x.waits,0)}</td><td class="num">${n(x.median_h)}</td><td class="num">${n(x.p90_h)}</td></tr>`;});
+    h+=`</tbody></table></div>`;
+  }
+  const cells=(w.cells||[]).slice(0,8);
+  if(cells.length){
+    h+=`<h3 style="margin-top:16px;font-size:15px">${t("dk_where")}</h3><ul class="big">`;
+    cells.forEach(x=>{h+=`<li>${esc(t("near")(x,n))}: ${n(x.ships,0)} ${t("dk_ships")}, ${n(x.ship_hours,0)} ${t("shh")}</li>`;});
+    h+=`</ul>`;
+  }
+  return h+`<p class="sub" style="margin-top:12px;font-size:12px">${t("dk_note")}</p></section>`;
+}
 function render(){
   document.documentElement.lang=L;
   document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
   document.getElementById("l_en").classList.toggle("on",L==="en");
   document.getElementById("l_tr").classList.toggle("on",L==="tr");
   document.getElementById("nav_other").href="/bulletin?lang="+L;
-  if(DATA)document.getElementById("out").innerHTML=body();
+  if(DATA)document.getElementById("out").innerHTML=body()+dkBody();
 }
 function setLang(l){L=l;render();}
 async function load(){

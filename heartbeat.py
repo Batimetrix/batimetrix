@@ -27,6 +27,7 @@ SLOTS = {
     "refresh_forecast.yml": [("daily", "04:43")],
     "baltic_forecast.yml": [("daily", "05:41"), ("daily", "17:41")],
     "baltic_validate.yml": [("weekly", 0, "06:17")],
+    "dk_waits.yml": [("weekly", 2, "03:29")],
     "baltic_ais.yml": [("every", 180)],
     "chile_forecast.yml": [("daily", "10:37"), ("daily", "22:37")],
     "latam_data.yml": [("daily", "15:23")],

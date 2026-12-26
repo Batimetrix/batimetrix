@@ -127,6 +127,17 @@
    ]
   },
   {
+   "id": "arrivals:DK",
+   "kind": "anchor_wait_detection",
+   "focus": false,
+   "name": "Waiting at anchor in Danish waters: how a wait is found, waits by size (AIS, one day a week)",
+   "region": "Baltic Sea",
+   "served_by": "dk_waits.py, /api/arrivals (dk)",
+   "questions": [
+    "B8"
+   ]
+  },
+  {
    "id": "decision:*",
    "kind": "closure_risk",
    "focus": false,

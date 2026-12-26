@@ -432,8 +432,62 @@ def cq_arrivals(site, ctx):
     return status_of(checks, weak=thin), ans, checks, {"call": "/api/arrivals"}
 
 
+def cq_dk_waits(site, ctx):
+    """B8: the weekly day of Danish AIS. Weak while there is none or it is old or thin; fail if a
+    number cannot be right (a share outside 0-1, a median above its 90th percentile, a group under
+    the 3-ship floor)."""
+    body = (ctx.get("arrivals") or site.get("/api/arrivals")).get("dk") or {}
+    rep = body.get("report")
+    if not rep:
+        return "weak", {"en": "No day of Danish AIS has been read yet (" + str(body.get("error") or "missing") + ").",
+                        "tr": "Henüz hiçbir Danimarka AIS günü okunmadı (" + str(body.get("error") or "yok") + ")."}, \
+            [check("a Danish AIS day", False, body.get("error") or "")], {"call": "/api/arrivals (dk)"}
+    det, st, w = rep.get("detector") or {}, rep.get("status") or {}, rep.get("waits") or {}
+    ho, pr, ch = det.get("held_out") or {}, det.get("page_rule") or {}, det.get("chosen") or {}
+    rows = w.get("by_type_length") or []
+    t = p(rep.get("made_utc"))
+    age_d = (now_utc() - t).total_seconds() / 86400 if t else 99
+    shares = [ho.get("precision"), ho.get("recall"), ho.get("f1"), pr.get("precision"), pr.get("recall"),
+              st.get("said_at_anchor_share")] + [x.get("said_at_anchor_share") for x in st.get("by_length") or []]
+    bad_share = [x for x in shares if x is not None and not (0 <= x <= 1)]
+    bad_rows = [f"{x.get('type')} {x.get('length')}" for x in rows
+                if not (0 <= (x.get("median_h") or 0) <= (x.get("p90_h") or 0) <= 24.5) or (x.get("ships") or 0) < 3
+                or (x.get("waits") or 0) < (x.get("ships") or 0)]
+    bad_cells = [c for c in w.get("cells") or [] if (c.get("ships") or 0) < 3 or not (50 < (c.get("lat") or 0) < 62)]
+    labelled = (ho.get("ship_hours_waiting") or 0) + (ho.get("ship_hours_not") or 0)
+    checks = [check("read within 9 days", age_d <= 9, f"{age_d:.1f} d"),
+              check("the detector was scored on ships it was not fitted on", det.get("scored_on") and det.get("fitted_on")
+                    and det.get("scored_on") != det.get("fitted_on"), f"{det.get('fitted_on')} / {det.get('scored_on')}"),
+              check("shares are between 0 and 1", not bad_share, str(bad_share[:3])),
+              check("by type and length: 3 ships or more, median <= 90 % <= 24 h", not bad_rows, ", ".join(bad_rows[:3])),
+              check("places: 3 ships or more, in Danish waters", not bad_cells, f"{len(w.get('cells') or [])} places")]
+    thin = labelled < 200 or (ho.get("ship_hours_waiting") or 0) < 20
+    st_ = "fail" if not all(c["ok"] for c in checks[1:]) else ("weak" if thin or not checks[0]["ok"] else "pass")
+    sh = st.get("said_at_anchor_share")
+    f = lambda x: "?" if x is None else f"{x * 100:.0f} %"
+    ftr = lambda x: "?" if x is None else f"%{x * 100:.0f}"
+    big = next((x for x in rows if x.get("length") == "250 m+"), None) or (max(rows, key=lambda x: x["waits"]) if rows else None)
+    ans = {"en": f"Danish AIS, {rep.get('day')}: a speed rule (below {ch.get('sog_max_kn')} kn for {ch.get('min_hours')} h"
+                 f"{', away from quays' if ch.get('outside_berths') else ''}) scored {f(ho.get('precision'))} precision and "
+                 f"{f(ho.get('recall'))} recall against the ships' own status on ships it was not fitted on; "
+                 f"ships themselves said 'At anchor' for {f(sh)} of their stopped hours away from quays."
+                 + (f" {big['type']} {big['length']}: median wait {big['median_h']} h, 90 % {big['p90_h']} h ({big['ships']} ships)." if big else "")
+                 + (" Thin sample." if thin else ""),
+           "tr": f"Danimarka AIS, {rep.get('day')}: hız kuralı ({ch.get('min_hours')} saat {ch.get('sog_max_kn')} knotun altı"
+                 f"{', rıhtımdan uzakta' if ch.get('outside_berths') else ''}) öğrenmediği gemilerde, gemilerin kendi durumuna göre "
+                 f"{ftr(ho.get('precision'))} kesinlik ve {ftr(ho.get('recall'))} duyarlılık aldı; gemiler rıhtım dışında durdukları "
+                 f"saatlerin {ftr(sh)} kadarında 'Demirde' dedi."
+                 + (f" {big['type']} {big['length']}: medyan bekleme {big['median_h']} sa, %90 {big['p90_h']} sa ({big['ships']} gemi)." if big else "")
+                 + (" Örneklem ince." if thin else "")}
+    return st_, ans, checks, {"call": "/api/arrivals (dk)"}
+
+
 def cq_privacy(site, ctx):
-    hits = find_identity(ctx.get("arrivals") or site.get("/api/arrivals"), "arrivals")
+    arr = ctx.get("arrivals") or site.get("/api/arrivals")
+    hits = find_identity(arr, "arrivals")
+    # the Danish day is built from raw AIS: no MMSI- or IMO-like number may reach any of its texts
+    hits += [f"arrivals.dk: {m}" for txt in _strings((arr.get("dk") or {}).get("report") or {})
+             for m in DIGITS_ID.findall(txt)]
     for i, b in enumerate(ctx["te_bodies"]):
         hits += find_identity(b, f"time-events[{i}]")
     checks = [check("no IMO, MMSI, ship name or call sign in public outputs", not hits, ", ".join(hits[:5]))]
@@ -735,7 +789,7 @@ def cq_ice_window(site, ctx):
 SOURCE_VOCAB = ["NASA", "NOAA", "PO.DAAC", "SWOT", "GPM", "MODIS", "VIIRS", "Sentinel", "Jason", "CYGNSS", "PACE",
                 "SMAP", "ICESat", "NISAR", "Landsat", "GRACE", "GHRSST", "ESA", "EUMETSAT", "Copernicus", "CMEMS",
                 "ECMWF", "ERA5", "GFS", "HYCOM", "Fintraffic", "Digitraffic", "EMSA", "MRV", "THETIS", "GEBCO", "OSCAR",
-                "Open-Meteo", "AISHub", "aisstream", "MarineTraffic", "Spire", "FMI", "SMHI"]
+                "Open-Meteo", "AISHub", "aisstream", "MarineTraffic", "Spire", "FMI", "SMHI", "Danish Maritime Authority"]
 PUBLIC_PAGES = ["/", "/bulletin", "/decisions", "/arrivals", "/chile", "/latam", "/oceania", "/bosphorus", "/ice", "/act"]
 SAT_CLAIMS = [re.compile(r"(\d+)\s+(?:NASA\s+)?(?:satellites?|satellite sources|NASA sources|uydu\w*)\b", re.I),
               re.compile(r"\+(\d+)\s*SATS?\b")]
@@ -1013,6 +1067,10 @@ QUESTIONS = [
      "q": {"tr": "Oulu'ya giden IA buz sınıfı 3.000 DWT bir gemi buzkıran yardımı alabilir mi; pencere ne zaman kapanıyor ya da açılıyor?",
            "en": "Can a 3,000 DWT ice-class IA ship bound for Oulu get icebreaker assistance, and when does that window close or open?"},
      "run": lambda s, c: cq_ice_window(s, c)},
+    {"id": "B8", "sea": "baltic", "branch": "arrival_queue", "kind": "question",
+     "q": {"tr": "Bir geminin beklediğini kendi 'Demirde' durumu mu yoksa hızı mı daha iyi gösteriyor; büyük gemiler Danimarka sularında boylarına göre ne kadar bekliyor?",
+           "en": "Does a ship's own 'At anchor' status or its speed better show that it is waiting, and how long do large ships wait in Danish waters, by size?"},
+     "run": lambda s, c: cq_dk_waits(s, c)},
     # Core axioms (Tirion as a whole)
     {"id": "T1", "sea": "core", "branch": "axiom", "kind": "axiom",
      "q": {"tr": "Aksiyom: her olay DCSA zaman dilinde (EST / REQ / PLN / ACT) ve şemaya uygun yazılır.",

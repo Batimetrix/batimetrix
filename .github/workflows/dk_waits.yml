@@ -1,0 +1,74 @@
+# Danish AIS check: once a week one full day of the Danish Maritime Authority's historical AIS
+# (http://aisdata.ais.dk/, one zip per day, free; commercial and non-commercial use allowed with
+# the source reference) is read by dk_waits.py: how well a speed-only rule and the ship's own
+# "At anchor" status find a wait, and waits of tankers and cargo ships of 100 m+ by type and length.
+# Only aggregates are saved, on the "ais-baltic" branch in dk/ (no MMSI, IMO, name or track);
+# the zip is deleted after reading. /arrivals shows the latest day. Standard library only.
+name: Danish AIS waits
+
+on:
+  schedule:
+    - cron: "29 3 * * 3"   # Wednesdays 03:29 UTC
+  workflow_dispatch:
+    inputs:
+      day:
+        description: "A listed day (YYYY-MM-DD); empty = the newest not yet done"
+        default: ""
+
+permissions:
+  contents: write
+  actions: write      # heartbeat.py starts runs that GitHub's scheduler skipped
+
+concurrency:
+  group: dk-waits
+  cancel-in-progress: false
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Open the ais-baltic branch
+        run: |
+          if git fetch --depth=1 origin ais-baltic:ais-baltic; then
+            git worktree add aisbranch ais-baltic
+          else
+            git worktree add --detach aisbranch
+            cd aisbranch
+            git checkout --orphan ais-baltic
+            git rm -rf --quiet . || true
+          fi
+
+      - name: Read one day of Danish AIS (aggregates only)
+        env:
+          DAY: ${{ github.event.inputs.day }}
+        run: |
+          if [ -n "$DAY" ]; then
+            python3 dk_waits.py --out aisbranch --day "$DAY"
+          else
+            python3 dk_waits.py --out aisbranch
+          fi
+
+      - name: Save it on the ais-baltic branch
+        run: |
+          cd aisbranch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -d dk ]; then git add dk; fi
+          git commit -q -m "Danish AIS waits (aggregates)" || exit 0
+          for i in 1 2 3; do
+            git push -q origin ais-baltic && exit 0
+            git pull -q --rebase origin ais-baltic || true
+            sleep 5
+          done
+          exit 1
+
+      - name: Start missed scheduled runs (heartbeat)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+        run: python3 heartbeat.py
