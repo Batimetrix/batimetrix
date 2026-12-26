@@ -1,9 +1,9 @@
 {
- "cases": 264,
+ "cases": 444,
  "events": 0,
  "groups": {
   "1-3": {
-   "n": 264,
+   "n": 408,
    "events": 0,
    "base_rate": 0.0,
    "brier": 0.0,
@@ -56,14 +56,74 @@
       0.0,
       0.2
      ],
-     "n": 264,
+     "n": 408,
+     "forecast": 0.0,
+     "observed": 0.0
+    }
+   ]
+  },
+  "4-7": {
+   "n": 36,
+   "events": 0,
+   "base_rate": 0.0,
+   "brier": 0.0,
+   "brier_single": 0.0,
+   "rev_ensemble": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "rev_single": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "reliability": [
+    {
+     "bin": [
+      0.0,
+      0.2
+     ],
+     "n": 36,
      "forecast": 0.0,
      "observed": 0.0
     }
    ]
   },
   "all": {
-   "n": 264,
+   "n": 444,
    "events": 0,
    "base_rate": 0.0,
    "brier": 0.0,
@@ -116,7 +176,7 @@
       0.0,
       0.2
      ],
-     "n": 264,
+     "n": 444,
      "forecast": 0.0,
      "observed": 0.0
     }
@@ -145,6 +205,6 @@
   0.9,
   0.95
  ],
- "issued_utc": "2026-12-25T17:38:17Z",
- "archive_runs": 22
+ "issued_utc": "2026-12-26T00:03:43Z",
+ "archive_runs": 23
 }
