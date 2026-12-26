@@ -543,12 +543,14 @@ def straits_context():
             share = round(100 * a["transits"] / cap["value"])
             items.append({"text": {"en": f"A simulation study puts the capacity at the current service level at about "
                                          f"{cap['value']:,} ships a year ({cap['cite']}): {a['period']}'s traffic was {share} % "
-                                         f"of it. Near capacity, a queue grows quickly whenever transits slow down "
-                                         f"(a general result of queueing theory).",
+                                         f"of it. That is all traffic: the long queues of large tankers come mostly from "
+                                         f"the rules, weather and checks (the causes in the reported delays below), not "
+                                         f"from volume alone.",
                                    "tr": f"Bir benzetim çalışmasına göre mevcut hizmet düzeyinde kapasite yılda yaklaşık "
                                          f"{tr_n(cap['value'])} gemi ({cap['cite']}): {a['period']} trafiği bunun %{share}'ü. "
-                                         f"Kapasiteye yakın bir sistemde geçişler yavaşladığında kuyruk hızla büyür "
-                                         f"(kuyruk teorisinin genel sonucu)."},
+                                         f"Bu tüm trafik içindir; büyük tankerlerin uzun kuyrukları daha çok kurallardan, "
+                                         f"havadan ve denetimlerden kaynaklanır (yukarıdaki gecikme raporlarındaki "
+                                         f"sebepler), yalnızca hacimden değil."},
                           "url": cap["url"]})
     w = res.get("mean_wait_2010_2019")
     if w:
