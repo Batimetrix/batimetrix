@@ -1,0 +1,28 @@
+{
+ "schema": "tirion.reference/1",
+ "note": "Facts with their sources for the Istanbul Strait (Bosphorus): official counts and published research. Numbers and links only; no text is copied. Checked by hand on 2026-12-26.",
+ "official": [
+  {"period": "2025", "transits": 40172, "strait": "Istanbul",
+   "publisher": "Ministry of Transport and Infrastructure figures, reported by Anadolu Agency",
+   "url": "https://www.ensonhaber.com/gundem/istanbul-bogazindan-gecen-yil-40-bin-172-gemi-gecti", "published": "2026-02-11"},
+  {"period": "2024", "transits": 41363, "strait": "Istanbul",
+   "publisher": "Ministry of Transport and Infrastructure figures, reported by Anadolu Agency",
+   "url": "https://www.ensonhaber.com/gundem/istanbul-bogazindan-gecen-yil-40-bin-172-gemi-gecti", "published": "2026-02-11"},
+  {"period": "2023", "transits": 39000, "strait": "Istanbul",
+   "publisher": "Ministry of Transport and Infrastructure figures, reported by Anadolu Agency",
+   "url": "https://www.ensonhaber.com/gundem/istanbul-bogazindan-gecen-yil-40-bin-172-gemi-gecti", "published": "2026-02-11"}
+ ],
+ "research": [
+  {"id": "capacity", "value": 42600, "unit": "ships per year",
+   "what": "transit capacity of the Istanbul Strait at the current service level (discrete-event simulation)",
+   "cite": "Özkan, E. D. (2026). Transportation Research Record", "url": "https://trid.trb.org/View/2778279"},
+  {"id": "mean_wait_2010_2019", "value": 13.9, "unit": "hours", "dardanelles": 5.4,
+   "what": "average waiting time for a passage, 2010-2019, all ships",
+   "cite": "Balık, İ., Aydın, S. Z., Bitiktaş, F. (2022). Kent Akademisi 15(1), 262-276",
+   "url": "https://dergipark.org.tr/en/download/article-file/2120349"},
+  {"id": "waits_2023_2024", "value": 76916, "unit": "transit records",
+   "what": "operational records 2023-2024 (Directorate General of Coastal Safety): waits are longer in winter and spring and for piloted ships",
+   "cite": "Özkan, E. D. (2026). Marine Science and Technology Bulletin 15(2), 91-101, doi:10.33714/masteb.1930690",
+   "url": "https://dergipark.org.tr/tr/pub/masteb/article/1930690"}
+ ]
+}

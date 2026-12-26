@@ -509,6 +509,67 @@ def _bosphorus():
     return bp
 
 
+STRAITS_REF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "reference", "turkish_straits.json")
+
+
+def straits_context():
+    """Official counts and published research for the Istanbul Strait (reference/turkish_straits.json),
+    as lines for the page: what an average ship meets, next to Tirion's large-tanker winter estimate."""
+    try:
+        with open(STRAITS_REF, encoding="utf-8") as f:
+            ref = json.load(f)
+    except (OSError, ValueError):
+        return {"items": [], "error": "reference file missing"}
+    off = sorted([r for r in ref.get("official") or [] if r.get("strait") == "Istanbul" and str(r.get("period")).isdigit()],
+                 key=lambda r: r["period"], reverse=True)
+    res = {r["id"]: r for r in ref.get("research") or []}
+    items = []
+
+    def tr_n(n):
+        return f"{n:,}".replace(",", ".")
+    if off:
+        a = off[0]
+        prev = ", ".join(f"{r['period']}: {r['transits']:,}" for r in off[1:3])
+        prev_tr = ", ".join(f"{r['period']}: {tr_n(r['transits'])}" for r in off[1:3])
+        per_day = round(a["transits"] / 365)
+        items.append({"text": {"en": f"Official count: {a['transits']:,} ships passed the Istanbul Strait in {a['period']} "
+                                     f"({prev}), about {per_day} a day ({a['publisher']}).",
+                               "tr": f"Resmi sayı: {a['period']} yılında İstanbul Boğazı'ndan {tr_n(a['transits'])} gemi geçti "
+                                     f"({prev_tr}), günde ortalama yaklaşık {per_day} (Ulaştırma ve Altyapı Bakanlığı verisi, "
+                                     f"Anadolu Ajansı aracılığıyla)."},
+                      "url": a["url"]})
+        cap = res.get("capacity")
+        if cap:
+            share = round(100 * a["transits"] / cap["value"])
+            items.append({"text": {"en": f"A simulation study puts the capacity at the current service level at about "
+                                         f"{cap['value']:,} ships a year ({cap['cite']}): {a['period']}'s traffic was {share} % "
+                                         f"of it. Near capacity, a queue grows quickly whenever transits slow down "
+                                         f"(a general result of queueing theory).",
+                                   "tr": f"Bir benzetim çalışmasına göre mevcut hizmet düzeyinde kapasite yılda yaklaşık "
+                                         f"{tr_n(cap['value'])} gemi ({cap['cite']}): {a['period']} trafiği bunun %{share}'ü. "
+                                         f"Kapasiteye yakın bir sistemde geçişler yavaşladığında kuyruk hızla büyür "
+                                         f"(kuyruk teorisinin genel sonucu)."},
+                          "url": cap["url"]})
+    w = res.get("mean_wait_2010_2019")
+    if w:
+        items.append({"text": {"en": f"Average wait for a passage in 2010-2019: {w['value']} h for all ships (Dardanelles "
+                                     f"{w['dardanelles']} h) ({w['cite']}). Tirion's estimate above is for large tankers in "
+                                     f"winter queues, which wait far longer than the average ship.",
+                               "tr": f"2010-2019 arasında bir geçiş için ortalama bekleme: tüm gemiler için "
+                                     f"{str(w['value']).replace('.', ',')} saat (Çanakkale {str(w['dardanelles']).replace('.', ',')} saat) "
+                                     f"({w['cite']}). Yukarıdaki Tirion tahmini kış kuyruğundaki büyük tankerler içindir; "
+                                     f"onlar ortalama bir gemiden çok daha uzun bekler."},
+                      "url": w["url"]})
+    o = res.get("waits_2023_2024")
+    if o:
+        items.append({"text": {"en": f"{o['value']:,} transit records of 2023-2024 show longer waits in winter and spring, "
+                                     f"and for piloted ships ({o['cite']}).",
+                               "tr": f"2023-2024 yıllarına ait {tr_n(o['value'])} geçiş kaydı, kış ve ilkbaharda ve kılavuz "
+                                     f"kaptan alan gemilerde beklemenin daha uzun olduğunu gösteriyor ({o['cite']})."},
+                      "url": o["url"]})
+    return {"items": items, "error": None}
+
+
 def bosphorus_data(now=None):
     """The Bosphorus page: the reported queue (ledger), the rules and ten daylight windows."""
     bp = _bosphorus()
@@ -521,7 +582,8 @@ def bosphorus_data(now=None):
             "queue": q, "reports": sorted(bp.REPORTS, key=lambda r: r["date"], reverse=True), "rules": bp.RULES,
             "daylight": days, "summer_hours": round((js - jr).total_seconds() / 3600.0, 2),
             "day_rates": bp.DAY_RATE_USD, "rate_source": bp.RATE_SOURCE, "approach_nm": bp.APPROACH_NM,
-            "stale_days": bp.STALE_DAYS, "transit_h": bp.TRANSIT_H, "act_form": ACT_SITE_PATH}
+            "stale_days": bp.STALE_DAYS, "transit_h": bp.TRANSIT_H, "act_form": ACT_SITE_PATH,
+            "context": straits_context()}
 
 
 def ice_data(now_wall=None):
@@ -671,6 +733,11 @@ def sources_data(now=None):
         {"id": "emsa_mrv", "short": "EMSA MRV", "name": "EMSA THETIS-MRV 2025 (reference ships)", "aliases": ["EMSA", "MRV", "THETIS"],
          "satellite": False, "kind": "fixed", "provides": "fuel per nautical mile of reference ship types",
          "evidence": present("reference/mrv_ships.csv.gz")},
+        {"id": "tr_straits_ref", "short": "Turkish Straits statistics", "name": "Turkish Straits transit statistics "
+         "(Ministry of Transport and Infrastructure, via Anadolu Agency) and published research on waiting times",
+         "aliases": ["Ministry of Transport", "Ulaştırma ve Altyapı Bakanlığı"], "satellite": False, "kind": "fixed",
+         "provides": "context on /bosphorus: yearly transits, capacity, average waits (numbers with links only)",
+         "evidence": present("reference/turkish_straits.json")},
         {"id": "gebco", "short": "GEBCO", "name": "GEBCO 2026 grid", "aliases": ["GEBCO"], "satellite": False, "kind": "fixed",
          "provides": "depth at the route waypoints", "evidence": present("gebco_test.py")},
         {"id": "noaa", "short": "NOAA", "name": "NOAA (AIS for the validation study; solar position equations)", "aliases": ["NOAA"],
@@ -2161,7 +2228,7 @@ const T={
   req:"Requested arrival (REQ)",reqk:"as late as a slower approach allows",tr_:"Expected transit start (EST)",trk:"after the wait, moved into daylight",
   delay:"Delay",delayk:"{w} h queue + {s} h to daylight",dcost:"Cost of the delay",dcostk:"{d} days × ${r}",
   sea:"Spent at sea instead of at anchor",seak:"{f} t fuel saved (reference tanker)",left:"Left at anchor",
-  days:"Daylight windows, next 10 days (Istanbul time)",ledger:"Reported delays (ledger)",rules:"The rules behind the window",
+  days:"Daylight windows, next 10 days (Istanbul time)",ledger:"Reported delays (ledger)",ctx:"Context: official counts and research",rules:"The rules behind the window",
   col_d:"Date",col_w:"What",col_v:"Value",col_s:"Source",m_round_trip_days:"round-trip excess delay (days)",m_southbound_days:"southbound delay (days)",
   m_northbound_days:"northbound delay (days)",m_waiting_ships:"ships waiting",m_cost_usd_bbl:"waiting cost (USD per barrel)",m_transits_year:"transits in the year",
   aframax:"Aframax",suezmax:"Suezmax",other:"Other (own rate)",
@@ -2176,7 +2243,7 @@ const T={
   req:"Talep edilen varış (REQ)",reqk:"yavaş yaklaşmanın izin verdiği en geç an",tr_:"Beklenen geçiş başlangıcı (EST)",trk:"beklemeden sonra, gün ışığına kaydırılmış",
   delay:"Gecikme",delayk:"{w} sa kuyruk + {s} sa gün ışığı",dcost:"Gecikmenin maliyeti",dcostk:"{d} gün × ${r}",
   sea:"Demir yerine denizde geçen",seak:"{f} t yakıt tasarrufu (referans tanker)",left:"Demirde kalan",
-  days:"Gün ışığı pencereleri, önümüzdeki 10 gün (TSİ)",ledger:"Bildirilen gecikmeler (defter)",rules:"Pencerenin dayandığı kurallar",
+  days:"Gün ışığı pencereleri, önümüzdeki 10 gün (TSİ)",ledger:"Bildirilen gecikmeler (defter)",ctx:"Bağlam: resmi sayılar ve araştırmalar",rules:"Pencerenin dayandığı kurallar",
   col_d:"Tarih",col_w:"Ne",col_v:"Değer",col_s:"Kaynak",m_round_trip_days:"gidiş-dönüş fazla gecikme (gün)",m_southbound_days:"güneye gecikme (gün)",
   m_northbound_days:"kuzeye gecikme (gün)",m_waiting_ships:"bekleyen gemi",m_cost_usd_bbl:"bekleme maliyeti (USD/varil)",m_transits_year:"yıllık geçiş",
   aframax:"Aframax",suezmax:"Suezmax",other:"Diğer (kendi ücretin)",
@@ -2223,6 +2290,8 @@ function render(){
   h+=`<h2>${t("ledger")}</h2><div class="tw"><table><thead><tr><th>${t("col_d")}</th><th>${t("col_w")}</th><th class="num">${t("col_v")}</th><th class="hide-s">${t("col_s")}</th></tr></thead><tbody>`;
   DATA.reports.forEach(r=>{h+=`<tr><td style="white-space:nowrap">${esc(r.period||r.date)}</td><td>${esc(t("m_"+r.metric))}<small style="display:block;color:var(--mute)">${esc(r.scope||"")}</small></td><td class="num">${nf(r.value,r.value%1?2:0)}${r.metric==="waiting_ships"&&r.north!=null?` <small>(${r.north} N / ${r.south} S)</small>`:""}</td><td class="hide-s"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.source)}</a></td></tr>`;});
   h+=`</tbody></table></div>`;
+  const cx=(DATA.context&&DATA.context.items)||[];
+  if(cx.length)h+=`<h2>${t("ctx")}</h2><ul class="rules">${cx.map(c=>`<li>${esc(c.text[L]||c.text.en)} <a href="${esc(c.url)}" target="_blank" rel="noopener">↗</a></li>`).join("")}</ul>`;
   h+=`<h2>${t("rules")}</h2><ul class="rules">${DATA.rules.map(r=>`<li>${esc(r.text[L]||r.text.en)} <a href="${esc(r.url)}" target="_blank" rel="noopener">↗</a></li>`).join("")}</ul>`;
   document.getElementById("out").innerHTML=h;
   document.getElementById("foot").innerHTML=`<p>${esc(t("note"))}</p><p><a href="/api/bosphorus">/api/bosphorus</a> · <a href="/api/time-events?loc=tr_bosphorus">/api/time-events?loc=tr_bosphorus</a> · <a href="https://github.com/Batimetrix/batimetrix/blob/main/bosphorus.py" target="_blank" rel="noopener">bosphorus.py</a></p><p><a class="btn" href="${esc((DATA.act_form||"/act")+"?lang="+L)}">${esc(t("act"))}</a></p>`;
