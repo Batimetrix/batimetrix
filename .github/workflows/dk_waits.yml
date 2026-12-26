@@ -1,9 +1,9 @@
-# Danish AIS check: once a week one full day of the Danish Maritime Authority's historical AIS
+# Danish AIS check: once a week three consecutive days of the Danish Maritime Authority's historical AIS
 # (http://aisdata.ais.dk/, one zip per day, free; commercial and non-commercial use allowed with
 # the source reference) is read by dk_waits.py: how well a speed-only rule and the ship's own
 # "At anchor" status find a wait, and waits of tankers and cargo ships of 100 m+ by type and length.
 # Only aggregates are saved, on the "ais-baltic" branch in dk/ (no MMSI, IMO, name or track);
-# the zip is deleted after reading. /arrivals shows the latest day. Standard library only.
+# each zip (about 600 MB) is deleted after reading. /arrivals shows the latest day. Standard library only.
 name: Danish AIS waits
 
 on:
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       day:
-        description: "A listed day (YYYY-MM-DD); empty = the newest not yet done"
+        description: "The last day to read (YYYY-MM-DD); empty = the newest, unless done"
         default: ""
 
 permissions:
@@ -41,7 +41,7 @@ jobs:
             git rm -rf --quiet . || true
           fi
 
-      - name: Read one day of Danish AIS (aggregates only)
+      - name: Read three days of Danish AIS (aggregates only)
         env:
           DAY: ${{ github.event.inputs.day }}
         run: |

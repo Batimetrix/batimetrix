@@ -1,12 +1,12 @@
 """
-Batimetrix - waiting at anchor in Danish waters, from one day of the Danish Maritime Authority's
-historical AIS: how well a ship's own "At anchor" status and a speed-only rule find a wait, and
-how long large ships waited, by type and length.
+Batimetrix - waiting at anchor in Danish waters, from three consecutive days of the Danish Maritime
+Authority's historical AIS: how well a ship's own "At anchor" status and a speed-only rule find a wait,
+and how long large ships waited, by type and length.
 
 Why: Tirion has to know when a ship is waiting, not only that it is slow. In Finland (the
 /arrivals page) waits come from snapshots minutes to hours apart, and waiting_baltic.py trusts
-the ship's AIS status. The Danish files hold every position of every ship for a whole day, so
-here both can be checked.
+the ship's AIS status. The Danish files hold every position of every ship, one file per day, so here
+both can be checked. Three days are read together, joined per ship, because most waits outlast a day.
   1. Labels    per ship-hour, from the ship's own status: "At anchor" (most reports in the hour)
                = waiting; "Moored", or "Under way using engine" at 3 kn or more = not waiting;
                anything else is left out (the status is what is in doubt).
@@ -29,10 +29,10 @@ day; the page lists the files from its S3 bucket, which is asked directly). "Con
 Authority that is used in accordance with the conditions for the use of Danish public data."
 (commercial and non-commercial use allowed; no suggestion that the Authority approves Tirion.)
 
-  python dk_waits.py --out aisbranch                 (the newest day on the site not yet done)
-  python dk_waits.py --day 2026-12-20 --out aisbranch     (that listed day, even if done)
-  python dk_waits.py --zip aisdk-2026-12-20.zip --out aisbranch
-Writes <out>/dk/<day>.json and <out>/dk/latest.json (schema tirion.dk-waits/1). Standard library only.
+  python dk_waits.py --out aisbranch                      (the 3 newest days, unless the newest is done)
+  python dk_waits.py --day 2026-12-20 --out aisbranch     (the 3 days ending that day, even if done)
+  python dk_waits.py --zip aisdk-2026-12-19.zip aisdk-2026-12-20.zip --out aisbranch
+Writes <out>/dk/<last day>.json and <out>/dk/latest.json (schema tirion.dk-waits/1). Standard library only.
 """
 import argparse
 import csv
@@ -65,7 +65,8 @@ GAP_S = 7200                  # a gap of more than 2 h in a ship's reports ends 
 BERTH_DEG = 0.02
 CELL_DEG = 0.1
 MIN_SHIPS = 3
-EDGE_S = 1800                 # a stop within 30 min of the day's start or end may be cut by the file
+EDGE_S = 1800                 # a stop within 30 min of the window's start or end may be cut by it
+DAYS = 3                      # consecutive days read per run: most waits are longer than one day
 GRID = [(s, h, r, b) for s in (0.3, 0.5, 1.0, 2.0) for h in (1.0, 2.0) for r in (0.5, 1.0) for b in (False, True)]
 PAGE_RULE = (2.0, 1.0, 1.0, True)    # "slower than 2 kn" as /arrivals uses it (before the quay), held for an hour
 BANDS = [(100, 150, "100-149 m"), (150, 200, "150-199 m"), (200, 250, "200-249 m"), (250, 10_000, "250 m+")]
@@ -126,13 +127,13 @@ def daily_files(index=INDEX, listing=LISTING, opener=urllib.request.urlopen, tod
     today = today or datetime.now(timezone.utc).date()
     found, tried = [], []
     y, m = today.year, today.month
-    for _ in range(4):
+    for i in range(4):
         for pre in (f"aisdk-{y}-{m:02d}-", f"{y}/aisdk-{y}-{m:02d}-"):
             try:
                 found += _days(_s3_keys(pre, listing, opener), index)
             except Exception as e:  # noqa: try the next way
                 tried.append(f"{pre}: {type(e).__name__}")
-        if found:
+        if found and i >= 1:              # two months, so the days before a month's first file are there too
             return sorted(set(found))
         y, m = (y, m - 1) if m > 1 else (y - 1, 12)
     try:
@@ -179,11 +180,14 @@ def _f(v):
 STATUS = {"At anchor": "A", "Moored": "M", "Under way using engine": "U"}
 
 
-def read_tracks(zip_path, min_len=MIN_LEN_M, step_s=STEP_S):
-    """{key: {"type", "len", "pts": [(t, lat, lon, sog, status)]}} for Class A tankers and cargo ships of
-    min_len m and more, at most one position per step_s. status: A at anchor, M moored, U under way
-    using engine, O other. The key is a counter: the MMSI is used only while reading, never kept."""
-    ids, tracks, last, day0 = {}, {}, {}, {}
+def read_tracks(zip_path, state=None, min_len=MIN_LEN_M, step_s=STEP_S):
+    """Adds one day's file to state["tracks"]: {key: {"type", "len", "pts": [(t, lat, lon, sog, status)]}}
+    for Class A tankers and cargo ships of min_len m and more, at most one position per step_s.
+    status: A at anchor, M moored, U under way using engine, O other. Several consecutive days go into
+    the same state, so a wait across midnight stays one wait. The key is a counter: the MMSI is held
+    only in memory while reading, to join the days, and is never written."""
+    st = state if state is not None else {"ids": {}, "tracks": {}, "last": {}, "day0": {}, "rows": 0}
+    ids, tracks, last, day0 = st["ids"], st["tracks"], st["last"], st["day0"]
     rows = kept = 0
     with zipfile.ZipFile(zip_path) as z:
         name = next(n for n in z.namelist() if n.lower().endswith(".csv"))
@@ -227,8 +231,10 @@ def read_tracks(zip_path, min_len=MIN_LEN_M, step_s=STEP_S):
                 kept += 1
     for tr in tracks.values():
         tr["pts"].sort()
-    print(f"  {rows:,} rows read; {kept:,} positions of {len(tracks):,} ships of {min_len} m+ kept", flush=True)
-    return tracks, rows
+    st["rows"] += rows
+    print(f"  {os.path.basename(zip_path)}: {rows:,} rows read; {kept:,} positions kept; "
+          f"{len(tracks):,} ships of {min_len} m+ so far", flush=True)
+    return st
 
 
 # ---------- detecting ----------
@@ -276,7 +282,7 @@ def stops(pts, sog_max, min_h, radius_nm, berths=None):
 
 
 def hour_labels(pts):
-    """{hour: True (at anchor) / False (moored, or under way at 3 kn+)} for the hours the status settles."""
+    """{hour: "A" (at anchor) / "M" (moored) / "U" (under way at 3 kn+)} for the hours the status settles."""
     by = defaultdict(list)
     for t, _, _, sog, st in pts:
         by[int(t // 3600)].append((st, sog))
@@ -284,39 +290,52 @@ def hour_labels(pts):
     for h, v in by.items():
         c = Counter(s for s, _ in v)
         if c["A"] * 2 > len(v):
-            lab[h] = True
-        elif c["M"] * 2 > len(v) or (c["U"] * 2 > len(v) and sum(x for _, x in v) / len(v) >= 3.0):
-            lab[h] = False
+            lab[h] = "A"
+        elif c["M"] * 2 > len(v):
+            lab[h] = "M"
+        elif c["U"] * 2 > len(v) and sum(x for _, x in v) / len(v) >= 3.0:
+            lab[h] = "U"
     return lab
 
 
-def _hours(pts, i0, i1):
-    return set(range(int(pts[i0][0] // 3600), int(pts[i1][0] // 3600) + 1))
+def hit_hours(pts, spans):
+    """The hours in which most of the ship's positions lie inside one of the stops."""
+    tot, ins = Counter(), Counter()
+    for q in pts:
+        tot[int(q[0] // 3600)] += 1
+    for i0, i1 in spans:
+        for q in pts[i0:i1 + 1]:
+            ins[int(q[0] // 3600)] += 1
+    return {h for h, c in ins.items() if c * 2 > tot[h]}
 
 
 def score(tracks, keys, setting, berths):
-    """Precision, recall and F1 of one setting against the ships' own status, per labelled ship-hour."""
-    tp = fp = fn = tn = 0
+    """Precision, recall and F1 of one setting against the ships' own status, per labelled ship-hour;
+    the false waits split into ships that said Moored (a quay not on the map) and ships under way."""
+    tp = fp_m = fp_u = fn = tn = 0
     for k in keys:
         pts = tracks[k]["pts"]
         lab = hour_labels(pts)
         if not lab:
             continue
-        hit = set()
-        for i0, i1 in stops(pts, *setting[:3], berths if setting[3] else None):
-            hit |= _hours(pts, i0, i1)
-        for h, anchored in lab.items():
+        hit = hit_hours(pts, stops(pts, *setting[:3], berths if setting[3] else None))
+        for h, lb in lab.items():
             p = h in hit
-            tp += p and anchored
-            fp += p and not anchored
-            fn += anchored and not p
-            tn += not p and not anchored
+            if lb == "A":
+                tp += p
+                fn += not p
+            else:
+                fp_m += p and lb == "M"
+                fp_u += p and lb == "U"
+                tn += not p
+    fp = fp_m + fp_u
     pr = tp / (tp + fp) if tp + fp else 0.0
     rc = tp / (tp + fn) if tp + fn else 0.0
     return {"sog_max_kn": setting[0], "min_hours": setting[1], "radius_nm": setting[2], "outside_berths": setting[3],
             "precision": round(pr, 3), "recall": round(rc, 3),
             "f1": round(2 * pr * rc / (pr + rc), 3) if pr + rc else 0.0,
-            "ship_hours_waiting": tp + fn, "ship_hours_not": fp + tn}
+            "ship_hours_waiting": tp + fn, "ship_hours_not": fp + tn,
+            "false_waits_at_quays_share": round(fp_m / fp, 3) if fp else None}
 
 
 def band(ln):
@@ -333,7 +352,14 @@ def _q(xs, q):
     return xs[min(len(xs) - 1, int(q * len(xs)))]
 
 
-def analyse(tracks, day):
+def _share(c, keys):
+    n = sum(c.values())
+    return {k: round(c[k] / n, 3) for k in keys} if n else {k: None for k in keys}
+
+
+def analyse(tracks, days):
+    """days: the consecutive days read (YYYY-MM-DD), or one day."""
+    days = sorted([days] if isinstance(days, str) else days)
     keys = sorted(tracks)
     fit, test = [k for k in keys if k % 2 == 0], [k for k in keys if k % 2 == 1]
     b_fit, b_all = berth_cells(tracks, set(fit)), berth_cells(tracks)
@@ -344,37 +370,37 @@ def analyse(tracks, day):
     rule = score(tracks, test, PAGE_RULE, b_fit)
 
     # the waits, with the chosen setting and the berth cells of all ships
-    day_t0 = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
+    w0 = datetime.strptime(days[0], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
+    w1 = datetime.strptime(days[-1], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp() + 86400
     groups, cells, starts = defaultdict(lambda: {"h": [], "ships": set()}), defaultdict(lambda: {"h": 0.0, "ships": set()}), [0] * 24
-    st_h = Counter()
-    st_band, st_ships = defaultdict(Counter), defaultdict(set)
+    st_h, st_band, st_ships = Counter(), defaultdict(Counter), defaultdict(set)
     cut = n_waits = 0
     for k in keys:
         tr = tracks[k]
         pts = tr["pts"]
-        lab = hour_labels(pts)
-        for i0, i1 in stops(pts, *chosen[:3], b_all if chosen[3] else None):
+        spans = stops(pts, *chosen[:3], b_all if chosen[3] else None)
+        for i0, i1 in spans:
             h = (pts[i1][0] - pts[i0][0]) / 3600
             n_waits += 1
-            edge = pts[i0][0] - day_t0 < EDGE_S or day_t0 + 86400 - pts[i1][0] < EDGE_S
-            cut += edge
+            cut += pts[i0][0] - w0 < EDGE_S or w1 - pts[i1][0] < EDGE_S
             g = groups[(tr["type"], band(tr["len"]))]
             g["h"].append(h)
             g["ships"].add(k)
             c = _cell(pts[i0][1], pts[i0][2], CELL_DEG)
             cells[c]["h"] += h
             cells[c]["ships"].add(k)
-            if pts[i0][0] - day_t0 >= EDGE_S:
-                starts[int((pts[i0][0] - day_t0) // 3600) % 24] += 1
-            # what the ship itself said in those hours (outside berths: off-berth stops only)
-            if b_all and _cell(pts[i0][1], pts[i0][2], BERTH_DEG) in b_all:
-                continue
-            for hh in _hours(pts, i0, i1):
-                s = "A" if lab.get(hh) is True else "other"
-                st_h[s] += 1
-                st_band[band(tr["len"])][s] += 1
-                st_ships[band(tr["len"])].add(k)
+            if pts[i0][0] - w0 >= EDGE_S:
+                starts[int((pts[i0][0] - w0) // 3600) % 24] += 1
+        # what the ships themselves said in the hours of their stops away from known quays
+        off = [sp for sp in spans if not (b_all and _cell(pts[sp[0]][1], pts[sp[0]][2], BERTH_DEG) in b_all)]
+        lab = hour_labels(pts)
+        for hh in hit_hours(pts, off):
+            s = {"A": "anchor", "M": "moored"}.get(lab.get(hh), "other")
+            st_h[s] += 1
+            st_band[band(tr["len"])][s] += 1
+            st_ships[band(tr["len"])].add(k)
     rows_out, hidden = [], 0
+    cap = 24.0 * len(days)
     for (typ, b), g in sorted(groups.items(), key=lambda kv: (kv[0][0], [x[2] for x in BANDS].index(kv[0][1]))):
         if len(g["ships"]) < MIN_SHIPS:
             hidden += 1
@@ -392,27 +418,30 @@ def analyse(tracks, day):
                     "ship_hours": round(v["h"], 1)})
         if len(top) == 15:
             break
-    tot = sum(st_h.values())
-    return {"schema": "tirion.dk-waits/1", "day": day,
+
+    def status_block(c):
+        sh = _share(c, ("anchor", "moored", "other"))
+        wait = c["anchor"] + c["other"]
+        return {"said_at_anchor_share": sh["anchor"], "said_moored_share": sh["moored"], "said_other_share": sh["other"],
+                "waits_without_anchor_status_share": round(c["other"] / wait, 3) if wait else None}
+    return {"schema": "tirion.dk-waits/1", "day": days[-1], "days": days,
             "made_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "source": "Danish Maritime Authority, historical AIS", "attribution": ATTRIBUTION, "terms": TERMS_URL,
             "sample": {"ships": len(keys), "min_length_m": MIN_LEN_M, "types": list(TYPES), "step_min": STEP_S // 60,
-                       "berth_cells": len(b_all)},
+                       "berth_cells": len(b_all), "berth_cells_fit": len(b_fit), "hours": round((w1 - w0) / 3600)},
             "detector": {
                 "label": "the ship's own AIS status per hour: At anchor = waiting; Moored, or under way at 3 kn+ = not",
                 "fitted_on": "even ship keys", "scored_on": "odd ship keys",
                 "chosen": {k: best[k] for k in ("sog_max_kn", "min_hours", "radius_nm", "outside_berths")},
                 "fit": {k: best[k] for k in ("precision", "recall", "f1")},
                 "held_out": held, "page_rule": rule, "grid": grid},
-            "status": {"stop_hours_outside_berths": tot,
-                       "said_at_anchor_share": round(st_h["A"] / tot, 3) if tot else None,
-                       "by_length": [{"length": b, "hours": sum(st_band[b].values()),
-                                      "said_at_anchor_share": round(st_band[b]["A"] / sum(st_band[b].values()), 3)}
+            "status": {"stop_hours_outside_berths": sum(st_h.values()), **status_block(st_h),
+                       "by_length": [{"length": b, "hours": sum(st_band[b].values()), **status_block(st_band[b])}
                                      for _, _, b in BANDS if sum(st_band[b].values()) >= 20 and len(st_ships[b]) >= MIN_SHIPS]},
-            "waits": {"total": n_waits, "cut_by_day_edge": cut, "by_type_length": rows_out,
+            "waits": {"total": n_waits, "cut_by_window_edge": cut, "longest_possible_h": cap, "by_type_length": rows_out,
                       "groups_hidden_fewer_than_3_ships": hidden, "starts_by_hour_utc": starts, "cells": top},
             "note": "Aggregates only. A group or cell is shown when at least 3 different ships are in it. "
-                    "Waits are cut at the day's edges, so the longest are counted short."}
+                    "Waits are cut at the edges of the days read, so the longest are counted short."}
 
 
 def write(res, out):
@@ -428,68 +457,89 @@ def write(res, out):
 def summary(res):
     d, s, w = res["detector"], res["status"], res["waits"]
     c, h, r = d["chosen"], d["held_out"], d["page_rule"]
-    out = [f"DK waits {res['day']}: {res['sample']['ships']} ships of {res['sample']['min_length_m']} m+, "
-           f"{res['sample']['berth_cells']} berth cells",
+    out = [f"DK waits {res['days'][0]} .. {res['days'][-1]} ({res['sample']['hours']} h): {res['sample']['ships']} ships of "
+           f"{res['sample']['min_length_m']} m+, {res['sample']['berth_cells']} berth cells ({res['sample']['berth_cells_fit']} from the fit half)",
            f"  detector: SOG <= {c['sog_max_kn']} kn, >= {c['min_hours']} h, within {c['radius_nm']} nm, "
            f"outside berths {c['outside_berths']}; held out: precision {h['precision']}, recall {h['recall']}, F1 {h['f1']} "
-           f"({h['ship_hours_waiting']} waiting / {h['ship_hours_not']} not)",
+           f"({h['ship_hours_waiting']} waiting / {h['ship_hours_not']} not; false waits at quays {h['false_waits_at_quays_share']})",
            f"  page rule (slower than 2 kn for 1 h, outside quays): precision {r['precision']}, recall {r['recall']}, F1 {r['f1']}",
-           f"  stops outside berths: {s['stop_hours_outside_berths']} ship-hours, said At anchor: {s['said_at_anchor_share']}",
-           f"  waits: {w['total']} ({w['cut_by_day_edge']} cut by the day's edge)"]
+           f"  stops outside known quays: {s['stop_hours_outside_berths']} ship-hours; said At anchor {s['said_at_anchor_share']}, "
+           f"Moored {s['said_moored_share']}, other {s['said_other_share']}; waits without the status {s['waits_without_anchor_status_share']}"]
+    out += [f"    {x['length']:>9}: {x['hours']} h, At anchor {x['said_at_anchor_share']}, without status {x['waits_without_anchor_status_share']}"
+            for x in s["by_length"]]
+    out += [f"  waits: {w['total']} ({w['cut_by_window_edge']} touch the edges of the {w['longest_possible_h']:.0f} h read)"]
     out += [f"    {x['type']:6} {x['length']:>9}: {x['ships']:3} ships, {x['waits']:3} waits, median {x['median_h']} h, "
             f"p90 {x['p90_h']} h" for x in w["by_type_length"]]
     out += [f"    near {x['near']} ({x['near_nm']} nm): {x['ships']} ships, {x['ship_hours']} ship-hours" for x in w["cells"][:6]]
     return "\n".join(out)
 
 
+def _day(name):
+    m = re.search(r"(\d{4}-\d{2}-\d{2})", os.path.basename(name))
+    if not m:
+        sys.exit(f"{name}: the zip name must hold its day (aisdk-YYYY-MM-DD.zip)")
+    return m.group(1)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Waiting at anchor in Danish waters, aggregates only.")
-    ap.add_argument("--zip", help="a downloaded aisdk-YYYY-MM-DD.zip (else the newest day on the site not yet done)")
-    ap.add_argument("--out", required=True, help="folder that gets dk/<day>.json and dk/latest.json")
-    ap.add_argument("--day", help="YYYY-MM-DD: this listed day instead of the newest")
-    ap.add_argument("--keep", action="store_true", help="keep the downloaded zip")
+    ap.add_argument("--zip", nargs="+", help="downloaded consecutive aisdk-YYYY-MM-DD.zip (else the newest days on the site)")
+    ap.add_argument("--out", required=True, help="folder that gets dk/<last day>.json and dk/latest.json")
+    ap.add_argument("--day", help="YYYY-MM-DD: the last day to read, instead of the newest listed")
+    ap.add_argument("--days", type=int, default=DAYS, help=f"consecutive days to read (default {DAYS})")
+    ap.add_argument("--keep", action="store_true", help="keep the downloaded zips")
     a = ap.parse_args()
+    t0 = time.time()
+    state = None
     if a.zip:
-        m = re.search(r"(\d{4}-\d{2}-\d{2})", os.path.basename(a.zip))
-        if not m:
-            sys.exit("the zip name must hold its day (aisdk-YYYY-MM-DD.zip)")
-        path, day = a.zip, m.group(1)
+        days = sorted(_day(z) for z in a.zip)
+        for z in sorted(a.zip, key=_day):
+            state = read_tracks(z, state)
     else:
         for host in (INDEX, LISTING):
             if not allowed(host):
                 sys.exit(f"robots.txt of {host} does not allow this reader; stopping")
         files = daily_files()
         print(f"Danish AIS: {len(files)} daily files listed, {files[0][0]} .. {files[-1][0]}", flush=True)
-        if a.day:
-            pick = [f for f in files if f[0] == a.day]
-            if not pick:
-                sys.exit(f"{a.day} is not listed; newest is {files[-1][0]}")
-            day, url = pick[0]
-        else:
-            day, url = files[-1]
-        if not a.day and os.path.exists(os.path.join(a.out, "dk", f"{day}.json")):
-            print(f"{day} is already done; nothing to do")
+        last = a.day or files[-1][0]
+        if last not in {f[0] for f in files}:
+            sys.exit(f"{last} is not listed; newest is {files[-1][0]}")
+        if not a.day and os.path.exists(os.path.join(a.out, "dk", f"{last}.json")):
+            print(f"{last} is already done; nothing to do")
             return 0
-        if not allowed(url):
-            sys.exit(f"robots.txt does not allow {url}; stopping")
-        path = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), f"aisdk-{day}.zip")
-        print(f"  {url}", flush=True)
-        try:
-            download(url, path)
-        except Exception as e:  # noqa: the same object straight from the bucket
-            alt = LISTING + url[len(INDEX):] if url.startswith(INDEX) else None
-            if not alt:
-                raise
-            print(f"  {type(e).__name__}: {e}; trying {alt}", flush=True)
-            download(alt, path)
-    t0 = time.time()
-    tracks, _ = read_tracks(path)
-    res = analyse(tracks, day)
+        want = {(datetime.strptime(last, "%Y-%m-%d") - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(a.days)}
+        pick = [f for f in files if f[0] in want]
+        if len(pick) < a.days and len(files) < 32:   # the listing covers only part of a month: ask by name
+            pick = sorted(set(pick) | {(d, urllib.parse.urljoin(INDEX, f"aisdk-{d}.zip")) for d in want})
+        days = []
+        for day, url in sorted(pick):
+            tmpdir = os.environ.get("RUNNER_TEMP") or "/tmp"
+            os.makedirs(tmpdir, exist_ok=True)
+            path = os.path.join(tmpdir, f"aisdk-{day}.zip")
+            print(f"  {url}", flush=True)
+            try:
+                download(url, path)
+            except Exception as e:  # noqa: the same object straight from the bucket
+                alt = LISTING + url[len(INDEX):] if url.startswith(INDEX) else None
+                try:
+                    if not alt:
+                        raise
+                    print(f"  {type(e).__name__}: {e}; trying {alt}", flush=True)
+                    download(alt, path)
+                except Exception as e2:  # noqa: a missing day shortens the window, it does not stop the run
+                    print(f"  {day} not read ({type(e2).__name__}: {e2})", flush=True)
+                    continue
+            state = read_tracks(path, state)
+            days.append(day)
+            if not a.keep:
+                os.remove(path)
+        if last not in days:
+            sys.exit(f"the last day {last} could not be read")
+    state.pop("ids", None)                  # the MMSI join is not needed past this point
+    res = analyse(state["tracks"], days)
     write(res, a.out)
     print(summary(res))
     print(f"  ({time.time() - t0:.0f} s)")
-    if not a.zip and not a.keep:
-        os.remove(path)
     return 0
 
 

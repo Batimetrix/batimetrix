@@ -447,11 +447,14 @@ def cq_dk_waits(site, ctx):
     rows = w.get("by_type_length") or []
     t = p(rep.get("made_utc"))
     age_d = (now_utc() - t).total_seconds() / 86400 if t else 99
-    shares = [ho.get("precision"), ho.get("recall"), ho.get("f1"), pr.get("precision"), pr.get("recall"),
-              st.get("said_at_anchor_share")] + [x.get("said_at_anchor_share") for x in st.get("by_length") or []]
+    keys_ = ("said_at_anchor_share", "said_moored_share", "said_other_share", "waits_without_anchor_status_share")
+    shares = [ho.get("precision"), ho.get("recall"), ho.get("f1"), ho.get("false_waits_at_quays_share"),
+              pr.get("precision"), pr.get("recall")] + [st.get(k) for k in keys_] + \
+        [x.get(k) for x in st.get("by_length") or [] for k in keys_]
+    cap = 24.0 * len(rep.get("days") or [rep.get("day")]) + 0.5
     bad_share = [x for x in shares if x is not None and not (0 <= x <= 1)]
     bad_rows = [f"{x.get('type')} {x.get('length')}" for x in rows
-                if not (0 <= (x.get("median_h") or 0) <= (x.get("p90_h") or 0) <= 24.5) or (x.get("ships") or 0) < 3
+                if not (0 <= (x.get("median_h") or 0) <= (x.get("p90_h") or 0) <= cap) or (x.get("ships") or 0) < 3
                 or (x.get("waits") or 0) < (x.get("ships") or 0)]
     bad_cells = [c for c in w.get("cells") or [] if (c.get("ships") or 0) < 3 or not (50 < (c.get("lat") or 0) < 62)]
     labelled = (ho.get("ship_hours_waiting") or 0) + (ho.get("ship_hours_not") or 0)
@@ -459,24 +462,26 @@ def cq_dk_waits(site, ctx):
               check("the detector was scored on ships it was not fitted on", det.get("scored_on") and det.get("fitted_on")
                     and det.get("scored_on") != det.get("fitted_on"), f"{det.get('fitted_on')} / {det.get('scored_on')}"),
               check("shares are between 0 and 1", not bad_share, str(bad_share[:3])),
-              check("by type and length: 3 ships or more, median <= 90 % <= 24 h", not bad_rows, ", ".join(bad_rows[:3])),
+              check(f"by type and length: 3 ships or more, median <= 90 % <= the {cap - 0.5:.0f} h read", not bad_rows,
+                    ", ".join(bad_rows[:3])),
               check("places: 3 ships or more, in Danish waters", not bad_cells, f"{len(w.get('cells') or [])} places")]
     thin = labelled < 200 or (ho.get("ship_hours_waiting") or 0) < 20
     st_ = "fail" if not all(c["ok"] for c in checks[1:]) else ("weak" if thin or not checks[0]["ok"] else "pass")
-    sh = st.get("said_at_anchor_share")
+    sh = st.get("waits_without_anchor_status_share")
+    span = " .. ".join(dict.fromkeys([(rep.get("days") or [rep.get("day")])[0], rep.get("day")]))
     f = lambda x: "?" if x is None else f"{x * 100:.0f} %"
     ftr = lambda x: "?" if x is None else f"%{x * 100:.0f}"
     big = next((x for x in rows if x.get("length") == "250 m+"), None) or (max(rows, key=lambda x: x["waits"]) if rows else None)
-    ans = {"en": f"Danish AIS, {rep.get('day')}: a speed rule (below {ch.get('sog_max_kn')} kn for {ch.get('min_hours')} h"
+    ans = {"en": f"Danish AIS, {span}: a speed rule (below {ch.get('sog_max_kn')} kn for {ch.get('min_hours')} h"
                  f"{', away from quays' if ch.get('outside_berths') else ''}) scored {f(ho.get('precision'))} precision and "
                  f"{f(ho.get('recall'))} recall against the ships' own status on ships it was not fitted on; "
-                 f"ships themselves said 'At anchor' for {f(sh)} of their stopped hours away from quays."
+                 f"{f(sh)} of the waits away from known quays carried no 'At anchor' status, so a status-only count misses them."
                  + (f" {big['type']} {big['length']}: median wait {big['median_h']} h, 90 % {big['p90_h']} h ({big['ships']} ships)." if big else "")
                  + (" Thin sample." if thin else ""),
-           "tr": f"Danimarka AIS, {rep.get('day')}: hız kuralı ({ch.get('min_hours')} saat {ch.get('sog_max_kn')} knotun altı"
+           "tr": f"Danimarka AIS, {span}: hız kuralı ({ch.get('min_hours')} saat {ch.get('sog_max_kn')} knotun altı"
                  f"{', rıhtımdan uzakta' if ch.get('outside_berths') else ''}) öğrenmediği gemilerde, gemilerin kendi durumuna göre "
-                 f"{ftr(ho.get('precision'))} kesinlik ve {ftr(ho.get('recall'))} duyarlılık aldı; gemiler rıhtım dışında durdukları "
-                 f"saatlerin {ftr(sh)} kadarında 'Demirde' dedi."
+                 f"{ftr(ho.get('precision'))} kesinlik ve {ftr(ho.get('recall'))} duyarlılık aldı; bilinen rıhtımlardan uzaktaki "
+                 f"beklemelerin {ftr(sh)} kadarında 'Demirde' durumu yoktu, yalnızca duruma güvenen bir sayım bunları kaçırır."
                  + (f" {big['type']} {big['length']}: medyan bekleme {big['median_h']} sa, %90 {big['p90_h']} sa ({big['ships']} gemi)." if big else "")
                  + (" Örneklem ince." if thin else "")}
     return st_, ans, checks, {"call": "/api/arrivals (dk)"}
