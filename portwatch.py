@@ -40,7 +40,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 # the two spellings of the columns: PortWatch's own export, and the datahub.io copy
 COLS = {"date": ("date",), "id": ("portid", "chokepoint_id"), "name": ("portname", "chokepoint"),
-        "tankers": ("n_tanker", "tanker_ships"), "total": ("n_total", "total_ships")}
+        "tankers": ("n_tanker", "tanker_ships"), "total": ("n_total", "total_ships"),
+        "tonnes": ("capacity_tanker", "tanker_tonnes")}
 
 
 def _pick(row, key):
@@ -69,7 +70,7 @@ def _day(v):
 
 
 def load(path):
-    """-> {chokepoint id: {date: (tankers, total)}} for the chokepoints in IDS."""
+    """-> {chokepoint id: {date: (tankers, total, tanker tonnes or None)}} for the chokepoints in IDS."""
     out = defaultdict(dict)
     with open(path, encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
@@ -86,8 +87,12 @@ def load(path):
                 tk, tot = float(_pick(row, "tankers")), float(_pick(row, "total"))
             except (TypeError, ValueError):
                 continue
+            try:
+                tn = float(_pick(row, "tonnes"))
+            except (TypeError, ValueError):
+                tn = None
             if d:
-                out[cid][d] = (tk, tot)
+                out[cid][d] = (tk, tot, tn)
     return out
 
 
@@ -123,7 +128,8 @@ def daylight(series):
     """Tanker transits per day against the hours of daylight at the strait."""
     import bosphorus as bp
     xs, ys = [], []
-    for d, (tk, _) in sorted(series.items()):
+    for d, v in sorted(series.items()):
+        tk = v[0]
         rise, set_ = bp.sun_times(d)
         xs.append((set_ - rise).total_seconds() / 3600.0)
         ys.append(tk)
@@ -131,14 +137,65 @@ def daylight(series):
         return {"days": len(xs), "note": "too few days"}
     n, mx, my = len(xs), sum(xs) / len(xs), sum(ys) / len(ys)
     slope = sum((a - mx) * (b - my) for a, b in zip(xs, ys)) / sum((a - mx) ** 2 for a in xs)
-    win = [y for (d, (y, _)) in sorted(series.items()) if d.month in (12, 1)]
-    summ = [y for (d, (y, _)) in sorted(series.items()) if d.month in (6, 7)]
+    win = [v[0] for d, v in sorted(series.items()) if d.month in (12, 1)]
+    summ = [v[0] for d, v in sorted(series.items()) if d.month in (6, 7)]
     return {"days": n, "tankers_per_day_mean": round(my, 2),
             "slope_tankers_per_daylight_hour": round(slope, 3), "pearson_r": round(_pearson(xs, ys), 3),
             "dec_jan_mean": round(statistics.mean(win), 2) if win else None,
             "jun_jul_mean": round(statistics.mean(summ), 2) if summ else None,
             "note": "seasonal demand moves with daylight too, so the slope is an upper bound on the daylight "
                     "effect, not a clean estimate of it"}
+
+
+def size_signal(series):
+    """Tonnes per tanker transit against daylight. The daylight rule binds large tankers only, and the
+    counts do not say a ship's size; the estimated tonnage does. If short winter days hold large
+    tankers back, the tonnes carried per tanker transit fall in winter."""
+    import bosphorus as bp
+    xs, ys, by = [], [], defaultdict(lambda: {"win": [], "sum": []})
+    for d, v in sorted(series.items()):
+        tk, tn = v[0], v[2]
+        if not tk or tn is None or tk <= 0:
+            continue
+        rise, set_ = bp.sun_times(d)
+        xs.append((set_ - rise).total_seconds() / 3600.0)
+        ys.append(tn / tk)
+        if d.month in (12, 1):
+            by[d.year if d.month == 12 else d.year - 1]["win"].append(tn / tk)
+        elif d.month in (6, 7):
+            by[d.year]["sum"].append(tn / tk)
+    if len(xs) < 30:
+        return {"days": len(xs), "note": "no tanker tonnage in the file"}
+    n, mx, my = len(xs), sum(xs) / len(xs), sum(ys) / len(ys)
+    slope = sum((a - mx) * (b - my) for a, b in zip(xs, ys)) / sum((a - mx) ** 2 for a in xs)
+    years = [{"year": y, "summer_t_per_tanker": round(statistics.mean(v["sum"])),
+              "winter_t_per_tanker": round(statistics.mean(v["win"])),
+              "winter_vs_summer_pct": round(100 * (statistics.mean(v["win"]) / statistics.mean(v["sum"]) - 1), 1)}
+             for y, v in sorted(by.items()) if v["win"] and v["sum"]]
+    return {"days": n, "t_per_tanker_mean": round(my), "slope_t_per_daylight_hour": round(slope),
+            "pearson_r": round(_pearson(xs, ys), 3), "years": years,
+            "note": "a positive slope means bigger tankers pass on longer days; winter_vs_summer below 0 means "
+                    "the average tanker that got through in winter was smaller"}
+
+
+def anomaly(series, months=12):
+    """Tanker transits per day in the last months against the same month in earlier years."""
+    by = defaultdict(list)
+    for d, v in series.items():
+        by[(d.year, d.month)].append(v[0])
+    last = max(by)
+    out = []
+    y, m = last
+    for _ in range(months):
+        cur = by.get((y, m))
+        base = [statistics.mean(v) for (yy, mm), v in by.items() if mm == m and yy < y and len(v) >= 20]
+        if cur and len(cur) >= 10 and base:
+            b = statistics.mean(base)
+            out.append({"month": f"{y}-{m:02d}", "tankers_per_day": round(statistics.mean(cur), 1),
+                        "earlier_years_mean": round(b, 1), "change_pct": round(100 * (statistics.mean(cur) / b - 1), 1),
+                        "earlier_years": len(base)})
+        y, m = (y, m - 1) if m > 1 else (y - 1, 12)
+    return sorted(out, key=lambda r: r["month"])
 
 
 def coverage(series):
@@ -153,7 +210,7 @@ def coverage(series):
         days = [v for d, v in series.items() if str(d.year) == y]
         if len(days) < 360:
             continue
-        pw = sum(t for _, t in days)
+        pw = sum(v[1] for v in days)
         rows.append({"year": int(y), "portwatch_total": round(pw), "official": off[y],
                      "share": round(pw / off[y], 3)})
     return rows
@@ -208,6 +265,8 @@ def analyse(data):
                           for m, vs in sorted(monthly.items())]}
         if cid == 3:
             cp["daylight"] = daylight(series)
+            cp["size"] = size_signal(series)
+            cp["anomaly"] = anomaly(series)
             cp["coverage"] = coverage(series)
             cp["ledger"] = ledger_check(series)
         out["chokepoints"][str(cid)] = cp
@@ -230,6 +289,18 @@ def main():
     print(f"Bosporus: {b['days']} days {b['first_day']}..{b['last_day']}; tankers/day {dl.get('tankers_per_day_mean')} "
           f"(Dec-Jan {dl.get('dec_jan_mean')}, Jun-Jul {dl.get('jun_jul_mean')}); "
           f"{dl.get('slope_tankers_per_daylight_hour')} per daylight hour, r={dl.get('pearson_r')}")
+    sz = b["size"]
+    if "years" in sz:
+        print(f"  size: {sz['t_per_tanker_mean']:,} t per tanker transit; {sz['slope_t_per_daylight_hour']:+,} t per "
+              f"daylight hour, r={sz['pearson_r']}")
+        for y in sz["years"]:
+            print(f"    {y['year']}/{y['year'] + 1}: summer {y['summer_t_per_tanker']:,} t, winter {y['winter_t_per_tanker']:,} t "
+                  f"({y['winter_vs_summer_pct']:+} %)")
+    else:
+        print(f"  size: {sz.get('note')}")
+    for a_ in b["anomaly"]:
+        print(f"  {a_['month']}: {a_['tankers_per_day']} tankers/day vs {a_['earlier_years_mean']} in earlier years "
+              f"({a_['change_pct']:+} %)")
     for c in b["coverage"]:
         print(f"  coverage {c['year']}: PortWatch {c['portwatch_total']:,} of official {c['official']:,} ({c['share']:.0%})")
     print(f"  ledger: {lg['n']} reports with a full window; Spearman deficit vs delay {lg['spearman_deficit_vs_delay']}")
