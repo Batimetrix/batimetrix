@@ -1,0 +1,187 @@
+{
+ "schema": "tirion.ice-charts/1",
+ "made_utc": "2026-12-26T18:52:48Z",
+ "product": "SEAICE_BAL_SEAICE_L4_NRT_OBSERVATIONS_011_004",
+ "datasets": [
+  "FMI-BAL-SEAICE_CONC-L4-NRT-OBS",
+  "FMI-BAL-SEAICE_THICK-L4-NRT-OBS"
+ ],
+ "attribution": "E.U. Copernicus Marine Service Information: Baltic Sea ice charts by the Finnish Meteorological Institute (FMI) and the Swedish Meteorological and Hydrological Institute (SMHI)",
+ "radius_km": 20.0,
+ "chart_time": "2026-12-26T00:00:00Z",
+ "in_season": true,
+ "ports": [
+  {
+   "locode": "FITOR",
+   "name": "TORNIO",
+   "lat": 65.85,
+   "lon": 24.1667,
+   "cells": 292,
+   "conc_max": 100,
+   "conc_mean": 98.5,
+   "share_ice": 1.0,
+   "thick_mean_cm": 11,
+   "thick_max_cm": 15,
+   "model_conc_mean": 98.4
+  },
+  {
+   "locode": "FIKEM",
+   "name": "KEMI",
+   "lat": 65.7167,
+   "lon": 24.5667,
+   "cells": 646,
+   "conc_max": 100,
+   "conc_mean": 97.9,
+   "share_ice": 0.997,
+   "thick_mean_cm": 9,
+   "thick_max_cm": 15,
+   "model_conc_mean": 99.0
+  },
+  {
+   "locode": "FIOUL",
+   "name": "OULU",
+   "lat": 65.0167,
+   "lon": 25.4667,
+   "cells": 408,
+   "conc_max": 100,
+   "conc_mean": 97.3,
+   "share_ice": 1.0,
+   "thick_mean_cm": 10,
+   "thick_max_cm": 15,
+   "model_conc_mean": 57.3
+  },
+  {
+   "locode": "FIMUS",
+   "name": "SAIMAAN KANAVA",
+   "lat": 61.0667,
+   "lon": 28.3,
+   "cells": 0
+  },
+  {
+   "locode": "FIJOU",
+   "name": "JOUTSENO",
+   "lat": 61.1,
+   "lon": 28.4667,
+   "cells": 0
+  },
+  {
+   "locode": "FISVL",
+   "name": "SAVONLINNA",
+   "lat": 61.8667,
+   "lon": 28.9,
+   "cells": 0
+  },
+  {
+   "locode": "FIVRK",
+   "name": "VARKAUS",
+   "lat": 62.3167,
+   "lon": 27.9,
+   "cells": 0
+  },
+  {
+   "locode": "FIPUH",
+   "name": "PUHOS",
+   "lat": 62.1,
+   "lon": 29.9167,
+   "cells": 0
+  },
+  {
+   "locode": "FIJOE",
+   "name": "JOENSUU",
+   "lat": 62.6,
+   "lon": 29.7667,
+   "cells": 0
+  },
+  {
+   "locode": "FIKUO",
+   "name": "KUOPIO",
+   "lat": 62.8667,
+   "lon": 27.6667,
+   "cells": 0
+  },
+  {
+   "locode": "FILPP",
+   "name": "LAPPEENRANTA",
+   "lat": 61.05,
+   "lon": 28.1667,
+   "cells": 0
+  },
+  {
+   "locode": "FIRIS",
+   "name": "RISTIINA",
+   "lat": 61.5,
+   "lon": 27.2667,
+   "cells": 0
+  },
+  {
+   "locode": "FISII",
+   "name": "SIILINJÄRVI",
+   "lat": 63.0667,
+   "lon": 27.6667,
+   "cells": 0
+  },
+  {
+   "locode": "FIIMA",
+   "name": "IMATRA",
+   "lat": 61.1667,
+   "lon": 28.75,
+   "cells": 0
+  },
+  {
+   "locode": "SELLA",
+   "name": "LULEÅ",
+   "lat": 65.5667,
+   "lon": 22.15,
+   "cells": 395,
+   "conc_max": 100,
+   "conc_mean": 91.1,
+   "share_ice": 0.965,
+   "thick_mean_cm": 7,
+   "thick_max_cm": 15,
+   "model_conc_mean": 82.6
+  },
+  {
+   "locode": "SEKXV",
+   "name": "KARLSBORG",
+   "lat": 65.8,
+   "lon": 23.2667,
+   "cells": 450,
+   "conc_max": 100,
+   "conc_mean": 57.0,
+   "share_ice": 0.593,
+   "thick_mean_cm": 8,
+   "thick_max_cm": 15,
+   "model_conc_mean": 56.8
+  },
+  {
+   "locode": "SEBOL",
+   "name": "ÅNGERMANÄLVEN",
+   "lat": 63.0,
+   "lon": 17.6667,
+   "cells": 0
+  },
+  {
+   "locode": "SEKOG",
+   "name": "KÖPING",
+   "lat": 59.5167,
+   "lon": 15.9667,
+   "cells": 0
+  }
+ ],
+ "agreement": {
+  "n": 5,
+  "mae_pct": 10.0,
+  "bias_pct": -9.5,
+  "same_side_of_30pct": 1.0,
+  "note": "model minus chart, in percentage points of ice concentration, port approaches with ice in either"
+ },
+ "log": [
+  "18 ports with a restriction this season; positions: {'digitraffic': 18, 'builtin': 0, 'missing': []}",
+  "FMI-BAL-SEAICE_CONC-L4-NRT-OBS: dims {'time': 4, 'latitude': 798, 'longitude': 830}, vars [np.str_('ice_concentration')]",
+  "FMI-BAL-SEAICE_THICK-L4-NRT-OBS: dims {'time': 4, 'latitude': 798, 'longitude': 830}, vars [np.str_('ice_thickness')]"
+ ],
+ "model": {
+  "dataset": "cmems_mod_bal_phy_anfc_PT1H-i",
+  "time": "2026-12-26T00:00:00Z"
+ }
+}
