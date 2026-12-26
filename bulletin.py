@@ -29,6 +29,7 @@ import json
 import os
 import threading
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
@@ -403,7 +404,96 @@ def act_data(now_wall=None):
                             lambda d: isinstance(d, dict) and d.get("schema") == "tirion.act/1")
     cal = calibration_data(now_wall)
     return {"act": data, "error": err, "calibration": cal["calibration"], "calibration_error": cal["error"],
-            "form": ACT_FORM_URL}
+            "form": ACT_FORM_URL, "site_form": ACT_SITE_PATH, "site_form_state": act_site_state(now_wall)}
+
+
+# ---------- the site's report form (/act): a reporter needs no GitHub account ----------
+# The answers are checked here with act_intake.validate(), the same rules as the GitHub issue form,
+# so a report that is incomplete or holds something like an IMO or MMSI number never reaches a public
+# page. A complete report is opened as an issue with nothing but the canonical answers, by a token
+# that may only write issues on this repository (ACT_ISSUE_TOKEN, set on the server, never in the
+# repository); act_intake.yml then checks and records it as usual. The reporter's IP address and
+# identity are not kept by Tirion (the host keeps its own standard access logs).
+ACT_SITE_PATH = "/act"
+GITHUB_API = os.environ.get("ACT_GITHUB_API", "https://api.github.com")
+ACT_REPO = os.environ.get("ACT_REPO", "Batimetrix/batimetrix")
+ACT_TOKEN_CHECK_S = 6 * 3600
+ACT_MAX_BODY = 4096
+ACT_SITE_NOTE = "_Sent through the site form (/act), with no GitHub account; act_intake.py checks it again._"
+_ACT_TOKEN = {"t": 0.0, "state": None}
+
+
+def _act_token():
+    return (os.environ.get("ACT_ISSUE_TOKEN") or "").strip()
+
+
+def _gh_api(method, path, body=None, token=None, timeout=20):
+    req = urllib.request.Request(
+        f"{GITHUB_API}{path}", method=method, data=None if body is None else json.dumps(body).encode("utf-8"),
+        headers={"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
+                 "User-Agent": "tirion-act-site", "Authorization": f"Bearer {token}",
+                 "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.status, json.loads(r.read().decode("utf-8") or "null")
+
+
+def act_site_state(now_wall=None):
+    """off: no token on the server (the GitHub form is the way in); on: GitHub accepts the token for
+    the repository; rejected: it does not (expired or revoked); unknown: GitHub did not answer."""
+    tok = _act_token()
+    if not tok:
+        return "off"
+    now_wall = time.time() if now_wall is None else now_wall
+    if _ACT_TOKEN["state"] in ("on", "rejected") and now_wall - _ACT_TOKEN["t"] < ACT_TOKEN_CHECK_S:
+        return _ACT_TOKEN["state"]
+    try:
+        st, _ = _gh_api("GET", f"/repos/{ACT_REPO}", token=tok, timeout=8)
+        state = "on" if st == 200 else "unknown"
+    except urllib.error.HTTPError as e:
+        state = "rejected" if e.code in (401, 403, 404) else "unknown"
+    except Exception:  # noqa
+        state = "unknown"
+    _ACT_TOKEN.update(t=now_wall, state=state)
+    return state
+
+
+def _act_validate(payload, now=None):
+    import act_intake as ai
+    form = ai.form_from_fields(payload if isinstance(payload, dict) else {})
+    rep, problems, kept = ai.validate(form, now or datetime.now(timezone.utc))
+    return ai, form, rep, problems, kept
+
+
+def act_check(payload, now=None):
+    """The site form's answers checked, nothing opened: {ok, problems (en), problems_tr, gate}."""
+    ai, form, rep, problems, kept = _act_validate(payload, now)
+    return {"ok": not problems, "problems": problems, "problems_tr": [ai.problem_tr(x) for x in problems],
+            "gate": rep["gate"] if rep else None}
+
+
+def act_submit(payload, now=None):
+    """-> (HTTP status, answer). Opens an issue only for a report that validate() accepts."""
+    ai, form, rep, problems, kept = _act_validate(payload, now)
+    if problems:
+        return 400, {"ok": False, "problems": problems, "problems_tr": [ai.problem_tr(x) for x in problems]}
+    tok = _act_token()
+    if not tok:
+        return 503, {"ok": False, "error": "site_form_off", "form": ACT_FORM_URL}
+    body = ai.canonical_body(form, kept, note=ACT_SITE_NOTE)
+    try:
+        _, d = _gh_api("POST", f"/repos/{ACT_REPO}/issues",
+                       {"title": ai.title_for(rep, kept), "body": body, "labels": ["act-report"]}, token=tok)
+        n = d["number"]
+        # GitHub drops labels silently when the token may not set them: the intake runs only on the label
+        if "act-report" not in [x.get("name") for x in d.get("labels") or []]:
+            _gh_api("POST", f"/repos/{ACT_REPO}/issues/{n}/labels", {"labels": ["act-report"]}, token=tok)
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403, 404):
+            _ACT_TOKEN.update(t=time.time(), state="rejected")
+        return 502, {"ok": False, "error": f"github_{e.code}", "form": ACT_FORM_URL}
+    except Exception:  # noqa
+        return 502, {"ok": False, "error": "github_unreachable", "form": ACT_FORM_URL}
+    return 201, {"ok": True, "issue": n, "url": d.get("html_url"), "gate": rep["gate"]}
 
 
 def gates_data():
@@ -431,7 +521,7 @@ def bosphorus_data(now=None):
             "queue": q, "reports": sorted(bp.REPORTS, key=lambda r: r["date"], reverse=True), "rules": bp.RULES,
             "daylight": days, "summer_hours": round((js - jr).total_seconds() / 3600.0, 2),
             "day_rates": bp.DAY_RATE_USD, "rate_source": bp.RATE_SOURCE, "approach_nm": bp.APPROACH_NM,
-            "stale_days": bp.STALE_DAYS, "transit_h": bp.TRANSIT_H, "act_form": ACT_FORM_URL}
+            "stale_days": bp.STALE_DAYS, "transit_h": bp.TRANSIT_H, "act_form": ACT_SITE_PATH}
 
 
 def ice_data(now_wall=None):
@@ -500,7 +590,7 @@ def ice_summary(now=None):
     ports.sort(key=lambda x: (x["country"] or "", x["name"] or ""))
     return {"made_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "source": d["source"], "fetched_utc": d["fetched_utc"],
             "error": d["error"], "locations": len(d["ports"]), "counts": ice_counts(d["ports"], now),
-            "ports": ports, "attribution": iw.ATTRIBUTION, "act_form": ACT_FORM_URL,
+            "ports": ports, "attribution": iw.ATTRIBUTION, "act_form": ACT_SITE_PATH,
             "classes": ["IA Super", "IA", "IB", "IC", "II", "III", "none"]}
 
 
@@ -820,6 +910,30 @@ def register(app, limiter, routes_meta):
     app.add_url_rule("/api/ice", "api_ice", limiter.limit("30 per minute")(api_ice))
     app.add_url_rule("/api/sources", "api_sources", limiter.limit("30 per minute")(api_sources))
     app.add_url_rule("/api/act", "api_act", limiter.limit("30 per minute")(api_act))
+
+    def page_act():
+        return Response(ACT_PAGE, mimetype="text/html")
+
+    def api_act_check():
+        if (request.content_length or 0) > ACT_MAX_BODY:
+            return jsonify({"ok": False, "error": "too_large"}), 413
+        ans = act_check(request.get_json(silent=True))
+        return jsonify(ans), (200 if ans["ok"] else 400)
+
+    def api_act_report():
+        if (request.content_length or 0) > ACT_MAX_BODY:
+            return jsonify({"ok": False, "error": "too_large"}), 413
+        st, ans = act_submit(request.get_json(silent=True))
+        return jsonify(ans), st
+
+    try:   # one budget for everyone: a burst of reports cannot flood the repository's issues
+        report_limit = limiter.limit("10 per hour;30 per day", key_func=lambda: "act-report")
+    except TypeError:
+        report_limit = limiter.limit("10 per hour;30 per day")
+    app.add_url_rule("/act", "page_act", limiter.limit("60 per minute")(page_act))
+    app.add_url_rule("/api/act/check", "api_act_check", limiter.limit("30 per minute")(api_act_check),
+                     methods=["POST"])
+    app.add_url_rule("/api/act/report", "api_act_report", report_limit(api_act_report), methods=["POST"])
     app.add_url_rule("/api/gates", "api_gates", limiter.limit("30 per minute")(api_gates))
     app.add_url_rule("/ice", "page_ice", limiter.limit("60 per minute")(page_ice))
     app.add_url_rule("/bosphorus", "page_bosphorus", limiter.limit("60 per minute")(page_bosphorus))
@@ -2111,7 +2225,7 @@ function render(){
   h+=`</tbody></table></div>`;
   h+=`<h2>${t("rules")}</h2><ul class="rules">${DATA.rules.map(r=>`<li>${esc(r.text[L]||r.text.en)} <a href="${esc(r.url)}" target="_blank" rel="noopener">↗</a></li>`).join("")}</ul>`;
   document.getElementById("out").innerHTML=h;
-  document.getElementById("foot").innerHTML=`<p>${esc(t("note"))}</p><p><a href="/api/bosphorus">/api/bosphorus</a> · <a href="/api/time-events?loc=tr_bosphorus">/api/time-events?loc=tr_bosphorus</a> · <a href="https://github.com/Batimetrix/batimetrix/blob/main/bosphorus.py" target="_blank" rel="noopener">bosphorus.py</a></p><p><a href="${esc(DATA.act_form||"")}" target="_blank" rel="noopener">${esc(t("act"))}</a></p>`;
+  document.getElementById("foot").innerHTML=`<p>${esc(t("note"))}</p><p><a href="/api/bosphorus">/api/bosphorus</a> · <a href="/api/time-events?loc=tr_bosphorus">/api/time-events?loc=tr_bosphorus</a> · <a href="https://github.com/Batimetrix/batimetrix/blob/main/bosphorus.py" target="_blank" rel="noopener">bosphorus.py</a></p><p><a class="btn" href="${esc((DATA.act_form||"/act")+"?lang="+L)}">${esc(t("act"))}</a></p>`;
   const e=document.getElementById("i_eta");
   if(!PLAN){const now=new Date(Date.now()+3*3600000+48*3600000);e.value=now.toISOString().slice(0,13)+":00";}
   else e.value=PLAN.etaLocal;
@@ -2236,7 +2350,7 @@ function render(){
     ports.forEach(p=>{h+=`<tr><td>${esc(p.name)}<small>${esc(p.locode)}</small></td><td>${p.now?esc(p.now):t("none")}${p.since?`<small>${fill(t("since"),{t:d16(p.since)})}</small>`:""}</td><td>${p.next.length?p.next.map(n=>`${esc(n.start.slice(0,10))}: ${esc(n.text)}`).join("<br>"):"–"}</td></tr>`;});
     h+=`</tbody></table></div>`;}
   document.getElementById("out").innerHTML=h;
-  document.getElementById("foot").innerHTML=`<p>${esc(t("note"))}</p><p>${DATA.source==="live"?esc(fill(t("src_live"),{t:d16(DATA.fetched_utc)})):""} · ${esc(DATA.attribution)} · <a href="/api/ice">/api/ice</a> · <a href="https://github.com/Batimetrix/batimetrix/blob/main/ice_window.py" target="_blank" rel="noopener">ice_window.py</a></p><p><a href="${esc(DATA.act_form||"")}" target="_blank" rel="noopener">${esc(t("act"))}</a></p>`;
+  document.getElementById("foot").innerHTML=`<p>${esc(t("note"))}</p><p>${DATA.source==="live"?esc(fill(t("src_live"),{t:d16(DATA.fetched_utc)})):""} · ${esc(DATA.attribution)} · <a href="/api/ice">/api/ice</a> · <a href="https://github.com/Batimetrix/batimetrix/blob/main/ice_window.py" target="_blank" rel="noopener">ice_window.py</a></p><p><a class="btn" href="${esc((DATA.act_form||"/act")+"?lang="+L)}">${esc(t("act"))}</a></p>`;
   const e=document.getElementById("i_eta");
   if(CHK){document.getElementById("i_port").value=CHK.port;document.getElementById("i_cls").value=CHK.cls;document.getElementById("i_dwt").value=CHK.dwt;e.value=CHK.etaLocal;showCheck();}
   else{e.value=new Date(Date.now()+48*3600000).toISOString().slice(0,13)+":00";if(ports.length)runCheck();}
@@ -2263,3 +2377,192 @@ render();load();
 </body>
 </html>
 """.replace("<!--STYLE-->", _STYLE).replace("<!--LCSS-->", _LCSS)
+
+
+ACT_PAGE = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Report an actual time | BATIMETRIX</title>
+<!--STYLE-->
+<!--LCSS-->
+<style>h2{font-size:18px;margin-top:28px;letter-spacing:-0.01em}
+.plan{margin-top:14px;border-radius:16px;background:var(--panel);padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.plan label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:4px}
+.plan input,.plan select{font:inherit;font-size:14px;padding:8px 10px;border-radius:10px;border:1px solid #D2D2D7;background:#FFFFFF;color:var(--ink)}
+.plan small{font-size:11px;color:var(--mute);min-height:14px}
+.plan .chk{flex-direction:row;align-items:flex-start;gap:8px;font-size:13px;color:var(--ink);margin-top:14px}
+.go{margin-top:14px;font-size:15px;padding:10px 18px;background:#1D1D1F;color:#FFFFFF;border-color:#1D1D1F}.go:disabled{opacity:.6}
+.msg{margin-top:14px;padding:14px 16px;border-radius:14px;font-size:14px;line-height:1.5}
+.msg.ok{background:var(--green-bg);color:#14532D}.msg.bad{background:var(--amber-bg);color:#5C3A00}
+.msg ul{margin:6px 0 0 18px}
+ul.pts{margin:8px 0 0 18px;font-size:13px}ul.pts li{margin-top:6px;line-height:1.45}
+.est{margin-top:16px;padding:14px 16px;border-radius:14px;background:var(--panel);font-size:14px}</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <a class="logo" href="/">BATIMETRIX</a>
+  <div class="hdr-r">
+    <button class="btn" id="l_en" onclick="setLang('en')">EN</button>
+    <button class="btn" id="l_tr" onclick="setLang('tr')">TR</button>
+    <a class="btn" id="nav_bos" href="/bosphorus" data-t="bos">Bosphorus window</a>
+    <a class="btn" id="nav_ice" href="/ice" data-t="ice">Ice window</a>
+    <a class="btn" href="/" data-t="back">Back to the platform</a>
+  </div>
+</header>
+<h1><span data-t="title">Report an actual time</span></h1>
+<p class="sub" data-t="intro" style="white-space:normal"></p>
+<div class="est" id="est"></div>
+<form class="plan" id="actform" onsubmit="send(event)">
+  <div class="grid">
+    <label><span data-t="f_gate"></span><select id="gate" onchange="show()"></select></label>
+    <label class="bos"><span data-t="f_dir"></span><select id="direction"></select></label>
+    <label class="win"><span data-t="f_port"></span><input id="port" maxlength="5" placeholder="FIOUL" autocapitalize="characters"><small data-t="h_port"></small></label>
+    <label><span data-t="f_zone"></span><select id="zone" onchange="preview()"></select></label>
+    <label><span data-t="f_arr"></span><input type="datetime-local" id="arrived" oninput="preview()"><small id="arr_utc"></small></label>
+    <label><span data-t="f_pass"></span><input type="datetime-local" id="passed" oninput="preview()"><small id="pass_utc"></small></label>
+    <label><span data-t="f_type"></span><select id="ship_type"></select></label>
+    <label><span data-t="f_len"></span><select id="length"></select></label>
+    <label class="win"><span data-t="f_dwt"></span><select id="dwt"></select></label>
+    <label class="win"><span data-t="f_ice"></span><select id="ice_class"></select></label>
+    <label class="win"><span data-t="f_ib"></span><select id="icebreaker"></select></label>
+    <label><span data-t="f_from"></span><select id="times_from"></select></label>
+  </div>
+  <p class="sub" id="defs" style="white-space:normal;margin-top:12px"></p>
+  <label class="chk"><input type="checkbox" id="confirm"><span data-t="f_ok"></span></label>
+  <button class="btn go" type="submit" id="go" data-t="send">Send the report</button>
+  <div id="msg"></div>
+</form>
+<h2 data-t="why_h">What happens to a report</h2>
+<ul class="pts" id="why"></ul>
+<h2 data-t="priv_h">Privacy</h2>
+<ul class="pts" id="priv"></ul>
+<div class="foot" id="foot"></div>
+</div>
+<script>
+const OPTS=/*OPTS*/;
+const T={
+ en:{title:"Report an actual time",back:"Back to the platform",bos:"Bosphorus window",ice:"Ice window",
+  intro:"Did a ship you know of pass the Istanbul Strait, or arrive at a Finnish or Swedish winter port? Two times and a few choices take about two minutes. No account, no ship name: every report checks Tirion's estimate, and once there are enough, corrects it.",
+  est:"Tirion's estimate today: about {d} days of waiting for one Bosphorus passage (latest published report: {date}). Your report tests this figure.",
+  est_stale:" The latest report is {a} days old, so a fresh actual time is especially useful.",
+  f_gate:"Gate",f_dir:"Direction",f_port:"Winter port (UN/LOCODE)",h_port:"5 letters, e.g. FIOUL (Oulu), SELLA (Luleå)",
+  f_zone:"Times entered in",f_arr:"Arrived at the gate",f_pass:"Passed the gate",f_type:"Ship type",f_len:"Length overall",
+  f_dwt:"Deadweight",f_ice:"Ice class",f_ib:"Icebreaker assistance",f_from:"Where the times come from",
+  f_ok:"I entered no ship name, IMO or MMSI number, call sign or personal name (the form has no field for them).",
+  z_utc:"UTC",z_ist:"Istanbul time (UTC+3)",z_fi:"Finland time (UTC+2)",utc:"In UTC: {t}",
+  d_bos:"Arrived = reached the anchorage or reporting point and started waiting. Passed = started the transit.",
+  d_win:"Arrived = reached the port's approach or the ice edge. Passed = berthed.",
+  send:"Send the report",sending:"Checking…",
+  ok:"Received as report #{n}. Within a few minutes Tirion compares it with what it estimated for that day and writes the result on the report's public page:",
+  bad:"Not sent yet. Please fix:",off:"The site form is not switched on yet. You can send the same report through GitHub (needs a free account):",
+  fail:"The report could not be passed on just now ({e}). Please try again later, or use the GitHub form:",
+  why_h:"What happens to a report",priv_h:"Privacy",
+  why:["The report becomes an ACT event (DCSA's word for an actual time) and is compared with the delay Tirion would have estimated that day.","Each report is public on GitHub as \"reported, not verified\", with Tirion's comparison.","From 5 Bosphorus reports in 120 days, Tirion learns the share of the reported round-trip delay that one passage takes, inside fixed bounds; if that makes any of its daily self-tests fail, the change is rolled back by itself."],
+  priv:["No ship name, IMO or MMSI number, call sign or person, and no free-text field: only the choices and times above.","A report that is incomplete, or holds something like an IMO or MMSI number, is refused here and never reaches a public page.","No account is needed and Tirion keeps neither your identity nor your IP address (the host keeps its own standard access logs)."],
+  gh:"Prefer GitHub? The same form as a GitHub issue",
+  o:{}},
+ tr:{title:"Gerçekleşen saati bildirin",back:"Platforma dön",bos:"Boğaz penceresi",ice:"Buz penceresi",
+  intro:"Bildiğiniz bir gemi İstanbul Boğazı'nı geçti mi, ya da bir Fin veya İsveç kış limanına vardı mı? İki saat ve birkaç seçim, yaklaşık iki dakika. Hesap yok, gemi adı yok: her bildirim Tirion'un tahminini sınar, yeterince birikince de onu düzeltir.",
+  est:"Tirion'un bugünkü tahmini: tek Boğaz geçişi için yaklaşık {d} gün bekleme (yayımlanan son rapor: {date}). Bildiriminiz bu rakamı sınar.",
+  est_stale:" Son rapor {a} gün önceye ait; bu yüzden taze bir gerçekleşen saat özellikle değerli.",
+  f_gate:"Kapı",f_dir:"Yön",f_port:"Kış limanı (UN/LOCODE)",h_port:"5 harf, ör. FIOUL (Oulu), SELLA (Luleå)",
+  f_zone:"Saatleri hangi saatle giriyorsunuz",f_arr:"Kapıya varış",f_pass:"Kapıdan geçiş",f_type:"Gemi tipi",f_len:"Tam boy",
+  f_dwt:"Dedveyt",f_ice:"Buz sınıfı",f_ib:"Buzkıran yardımı",f_from:"Saatlerin kaynağı",
+  f_ok:"Gemi adı, IMO veya MMSI numarası, çağrı işareti ya da kişi adı girmedim (formda bunlar için alan yok).",
+  z_utc:"UTC",z_ist:"Türkiye saati (TSİ, UTC+3)",z_fi:"Finlandiya saati (UTC+2)",utc:"UTC olarak: {t}",
+  d_bos:"Varış = demir yerine ya da rapor noktasına ulaşıp beklemeye başladığı an. Geçiş = geçişe başladığı an.",
+  d_win:"Varış = limanın yaklaşma alanına ya da buz kenarına ulaştığı an. Geçiş = rıhtıma yanaştığı an.",
+  send:"Bildirimi gönder",sending:"Kontrol ediliyor…",
+  ok:"#{n} numaralı bildirim olarak alındı. Birkaç dakika içinde Tirion bunu o gün için tahmin ettiği gecikmeyle karşılaştırıp sonucu bildirimin herkese açık sayfasına yazacak:",
+  bad:"Henüz gönderilmedi. Lütfen düzeltin:",off:"Site formu henüz açılmadı. Aynı bildirimi GitHub üzerinden gönderebilirsiniz (ücretsiz hesap gerekir):",
+  fail:"Bildirim şu an iletilemedi ({e}). Lütfen biraz sonra tekrar deneyin ya da GitHub formunu kullanın:",
+  why_h:"Bildirime ne oluyor",priv_h:"Gizlilik",
+  why:["Bildirim bir ACT olayına (DCSA dilinde gerçekleşen saat) dönüşür ve Tirion'un o gün tahmin edeceği gecikmeyle karşılaştırılır.","Her bildirim GitHub'da \"bildirildi, doğrulanmadı\" etiketiyle, Tirion'un karşılaştırmasıyla birlikte herkese açıktır.","120 gün içinde 5 Boğaz bildirimi birikince Tirion, bildirilen gidiş-dönüş gecikmesinin tek geçişe düşen payını sabit sınırlar içinde öğrenir; bu değişiklik günlük öz-testlerinden birini bozarsa kendiliğinden geri alınır."],
+  priv:["Gemi adı, IMO veya MMSI numarası, çağrı işareti ya da kişi yok; serbest metin alanı da yok: yalnızca yukarıdaki seçimler ve saatler.","Eksik ya da IMO veya MMSI numarasına benzeyen bir şey içeren bildirim burada reddedilir, hiçbir herkese açık sayfaya ulaşmaz.","Hesap gerekmez; Tirion kimliğinizi de IP adresinizi de saklamaz (barındırma hizmeti kendi standart erişim kayıtlarını tutar)."],
+  gh:"GitHub'ı mı tercih edersiniz? Aynı form GitHub issue'su olarak",
+  o:{"Istanbul Strait (Bosphorus): transit":"İstanbul Boğazı: geçiş","Finnish or Swedish winter port: arrival":"Fin veya İsveç kış limanı: varış",
+   "Southbound (Black Sea to Marmara)":"Güneye (Karadeniz'den Marmara'ya)","Northbound (Marmara to Black Sea)":"Kuzeye (Marmara'dan Karadeniz'e)",
+   "Crude oil tanker":"Ham petrol tankeri","Product or chemical tanker":"Ürün veya kimyasal tankeri","LNG or LPG carrier":"LNG veya LPG gemisi",
+   "Bulk carrier":"Dökme yük gemisi","General cargo":"Genel kargo","Container ship":"Konteyner gemisi","Other":"Diğer",
+   "Under 150 m":"150 m altı","300 m or more":"300 m ve üzeri","Under 2,000 t":"2.000 t altı","2,000-3,999 t":"2.000–3.999 t",
+   "4,000-9,999 t":"4.000–9.999 t","10,000 t or more":"10.000 t ve üzeri","III or none":"III veya yok",
+   "Yes, the ship was assisted":"Evet, gemiye yardım edildi","No, it was not needed":"Hayır, gerekmedi","No, the ship was not eligible":"Hayır, gemi uygun değildi",
+   "On board or own fleet record":"Gemideki ya da kendi filo kaydımız","Agent or operator record":"Acente ya da operatör kaydı",
+   "Public information (AIS site, press)":"Açık bilgi (AIS sitesi, basın)"}}};
+let L=(new URLSearchParams(location.search).get("lang"))||(((navigator.language||"").toLowerCase().slice(0,2))==="tr"?"tr":"en");
+if(!T[L])L="en";
+let BOS=null,SENT=null,ZONE=null;
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const t=k=>(T[L]&&T[L][k])||T.en[k]||k;
+const fill=(s,o)=>s.replace(/\{(\w+)\}/g,(m,k)=>o[k]!=null?o[k]:m);
+const on=k=>(T[L].o&&T[L].o[k])||k;
+const ZONES={utc:0,ist:3,fi:2};
+function fillSel(id,list){const e=document.getElementById(id),v=e.value;
+  e.innerHTML=(id==="gate"?"":`<option value="">–</option>`)+list.map(x=>`<option value="${esc(x)}">${esc(on(x))}</option>`).join("");
+  if(v)e.value=v;}
+function toUtc(v){if(!v)return "";const ms=Date.parse(v+":00Z");if(isNaN(ms))return "";
+  return new Date(ms-ZONES[document.getElementById("zone").value]*3600000).toISOString().slice(0,16).replace("T"," ");}
+function preview(){[["arrived","arr_utc"],["passed","pass_utc"]].forEach(([a,b])=>{const u=toUtc(document.getElementById(a).value);
+  document.getElementById(b).textContent=u?fill(t("utc"),{t:u}):"";});}
+function isBos(){return OPTS.gate.indexOf(document.getElementById("gate").value)===0;}
+function show(){const b=isBos();document.querySelectorAll(".bos").forEach(e=>e.style.display=b?"":"none");
+  document.querySelectorAll(".win").forEach(e=>e.style.display=b?"none":"");
+  document.getElementById("defs").textContent=t(b?"d_bos":"d_win");
+  if(!ZONE)document.getElementById("zone").value=b&&L==="tr"?"ist":"utc";preview();}
+function render(){
+  document.documentElement.lang=L;
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
+  ["en","tr"].forEach(x=>document.getElementById("l_"+x).classList.toggle("on",L===x));
+  document.getElementById("nav_bos").href="/bosphorus?lang="+L;document.getElementById("nav_ice").href="/ice?lang="+L;
+  ["gate","direction","ship_type","length","dwt","ice_class","icebreaker","times_from"].forEach(k=>fillSel(k,OPTS[k]));
+  const z=document.getElementById("zone"),zv=z.value;
+  z.innerHTML=["utc","ist","fi"].map(k=>`<option value="${k}">${esc(t("z_"+k))}</option>`).join("");if(zv)z.value=zv;
+  document.getElementById("why").innerHTML=t("why").map(x=>`<li>${esc(x)}</li>`).join("");
+  document.getElementById("priv").innerHTML=t("priv").map(x=>`<li>${esc(x)}</li>`).join("");
+  document.getElementById("foot").innerHTML=`<p><a href="${esc(OPTS.form)}" target="_blank" rel="noopener">${esc(t("gh"))}</a> · <a href="/api/act">/api/act</a> · <a href="https://github.com/Batimetrix/batimetrix/blob/main/act_intake.py" target="_blank" rel="noopener">act_intake.py</a></p>`;
+  const q=BOS&&BOS.queue,rt=q&&q.round_trip;
+  document.getElementById("est").style.display=rt?"":"none";
+  if(rt)document.getElementById("est").textContent=fill(t("est"),{d:Number(q.per_passage_days).toLocaleString(L==="tr"?"tr-TR":"en-GB",{maximumFractionDigits:1}),date:rt.date})+(q.stale?fill(t("est_stale"),{a:q.age_days}):"");
+  show();showMsg();
+}
+function payload(){const g=id=>document.getElementById(id).value,b=isBos();
+  return {gate:g("gate"),direction:b?g("direction"):"Not applicable",port:b?"":g("port").trim().toUpperCase(),
+    arrived:toUtc(g("arrived")),passed:toUtc(g("passed")),ship_type:g("ship_type"),length:g("length"),
+    dwt:b?"Not applicable":g("dwt"),ice_class:b?"Not applicable":g("ice_class"),icebreaker:b?"Not applicable":g("icebreaker"),
+    times_from:g("times_from"),confirm:document.getElementById("confirm").checked};}
+async function post(path,body){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  let d={};try{d=await r.json();}catch(e){}return [r.status,d];}
+async function send(ev){ev.preventDefault();const go=document.getElementById("go");go.disabled=true;go.textContent=t("sending");
+  try{const p=payload();let [s,d]=await post("/api/act/check",p);
+    if(s===200)[s,d]=await post("/api/act/report",p);SENT={s,d};}
+  catch(e){SENT={s:0,d:{error:"network"}};}
+  go.disabled=false;go.textContent=t("send");showMsg();}
+function showMsg(){const m=document.getElementById("msg");if(!SENT){m.innerHTML="";return;}const {s,d}=SENT;
+  const gh=`<a href="${esc(OPTS.form)}" target="_blank" rel="noopener">GitHub</a>`;
+  if(d.ok)m.innerHTML=`<div class="msg ok">${esc(fill(t("ok"),{n:d.issue}))} <a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.url)}</a></div>`;
+  else if(d.problems)m.innerHTML=`<div class="msg bad">${esc(t("bad"))}<ul>${(L==="tr"?d.problems_tr:d.problems).map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`;
+  else if(d.error==="site_form_off")m.innerHTML=`<div class="msg bad">${esc(t("off"))} ${gh}</div>`;
+  else m.innerHTML=`<div class="msg bad">${esc(fill(t("fail"),{e:d.error||s}))} ${gh}</div>`;}
+function setLang(l){L=l;render();}
+document.getElementById("zone").addEventListener("change",()=>{ZONE=1;});
+async function load(){try{const r=await fetch("/api/bosphorus");BOS=await r.json();}catch(e){}render();}
+render();load();
+</script>
+</body>
+</html>
+""".replace("<!--STYLE-->", _STYLE).replace("<!--LCSS-->", _LCSS)
+
+
+def _act_opts():
+    import act_intake as ai
+    return {"gate": list(ai.GATES), "direction": [x for x in ai.DIRS if x != "Not applicable"],
+            "ship_type": list(ai.TYPES), "length": list(ai.LENGTHS),
+            "dwt": [x for x in ai.DWTS if x != "Not applicable"], "ice_class": [x for x in ai.ICE if x != "Not applicable"],
+            "icebreaker": [x for x in ai.IB if x != "Not applicable"], "times_from": list(ai.FROM), "form": ai.FORM_URL}
+
+
+ACT_PAGE = ACT_PAGE.replace("/*OPTS*/", json.dumps(_act_opts(), ensure_ascii=False).replace("</", "<\\/"))

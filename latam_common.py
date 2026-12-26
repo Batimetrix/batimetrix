@@ -89,6 +89,13 @@ def http_get(url, timeout=60, tries=3, accept=None):
 def write_json(path, obj):
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(obj, f, ensure_ascii=False, indent=1, allow_nan=False)
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False, indent=1, allow_nan=False)
+    except Exception:
+        # A half-written file must not be left behind (and committed): the previous file stays,
+        # the run fails loudly, and T6 shows the source going stale.
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
     os.replace(tmp, path)

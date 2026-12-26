@@ -32,6 +32,7 @@ import json
 import os
 import re
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -95,6 +96,31 @@ class Site:
                 self.log(f"  {path}: {type(e).__name__} {e} (try {attempt + 1})")
                 time.sleep(30 if getattr(e, "code", None) == 429 else 8)
         raise RuntimeError(f"{path}: {type(last).__name__}")
+
+    def post(self, path, body):
+        """POST JSON and read the answer, whatever its status: -> (status, data). Not cached."""
+        url = f"{self.base}{path}"
+        last = None
+        for attempt in range(3):
+            req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST",
+                                         headers={"User-Agent": "tirion-competency", "Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    return r.status, json.loads(r.read().decode("utf-8") or "{}")
+            except urllib.error.HTTPError as e:
+                if e.code == 429:
+                    last = e
+                    time.sleep(30)
+                    continue
+                try:
+                    return e.code, json.loads(e.read().decode("utf-8") or "{}")
+                except ValueError:
+                    return e.code, {}
+            except Exception as e:  # noqa
+                last = e
+                self.log(f"  POST {path}: {type(e).__name__} {e} (try {attempt + 1})")
+                time.sleep(8)
+        raise RuntimeError(f"POST {path}: {type(last).__name__}")
 
     def get_text(self, path):
         """GET a public page as text (for the claims it makes), cached like get()."""
@@ -684,7 +710,7 @@ SOURCE_VOCAB = ["NASA", "NOAA", "PO.DAAC", "SWOT", "GPM", "MODIS", "VIIRS", "Sen
                 "SMAP", "ICESat", "NISAR", "Landsat", "GRACE", "GHRSST", "ESA", "EUMETSAT", "Copernicus", "CMEMS",
                 "ECMWF", "ERA5", "GFS", "HYCOM", "Fintraffic", "Digitraffic", "EMSA", "MRV", "THETIS", "GEBCO", "OSCAR",
                 "Open-Meteo", "AISHub", "aisstream", "MarineTraffic", "Spire"]
-PUBLIC_PAGES = ["/", "/bulletin", "/decisions", "/arrivals", "/chile", "/latam", "/oceania", "/bosphorus", "/ice"]
+PUBLIC_PAGES = ["/", "/bulletin", "/decisions", "/arrivals", "/chile", "/latam", "/oceania", "/bosphorus", "/ice", "/act"]
 SAT_CLAIMS = [re.compile(r"(\d+)\s+(?:NASA\s+)?(?:satellites?|satellite sources|NASA sources|uydu\w*)\b", re.I),
               re.compile(r"\+(\d+)\s*SATS?\b")]
 
@@ -797,7 +823,30 @@ def cq_act(site, ctx):
     else:
         cal_ok = used[1] in (None, "default") and (used[0] is None or abs(used[0] - 0.5) < 1e-9)
         cal_txt = f"default 0.5 ({c.get('reason') or 'no calibration yet'}); K6 used {used}"
+    # The site form (/act): its check must apply the issue form's rules. Only /api/act/check is
+    # called, which opens nothing: a report with a bad time is refused, a complete one passes.
+    sf, state = d.get("site_form") or "", d.get("site_form_state")
+    page = site.get_text(sf) if sf.startswith("/") else ""
+    day = now_utc().replace(second=0, microsecond=0)
+    good = {"gate": "Istanbul Strait (Bosphorus): transit", "direction": "Southbound (Black Sea to Marmara)",
+            "port": "", "arrived": f"{day - timedelta(days=3):%Y-%m-%d %H:%M}",
+            "passed": f"{day - timedelta(days=1):%Y-%m-%d %H:%M}", "ship_type": "Crude oil tanker",
+            "length": "250-299 m", "dwt": "Not applicable", "ice_class": "Not applicable",
+            "icebreaker": "Not applicable", "times_from": "Agent or operator record", "confirm": True}
+    s_bad, a_bad = site.post("/api/act/check", dict(good, arrived="yesterday morning"))
+    s_id, a_id = site.post("/api/act/check", dict(good, port="IMO 9876543"))
+    s_ok, a_ok = site.post("/api/act/check", good)
+    served = 'id="actform"' in page
+    form_ok = (served and "/api/act/check" in page and s_ok == 200 and a_ok.get("ok") is True
+               and s_bad == 400 and any("not YYYY-MM-DD HH:MM" in x for x in a_bad.get("problems") or [])
+               and s_id == 400 and any("IMO or MMSI" in x for x in a_id.get("problems") or []))
+    site_txt = (f"/act served: {served}; bad time -> {s_bad}, identity -> {s_id}, "
+                f"complete report -> {s_ok}; token {state}")
     checks = [check("the report form is linked", form.startswith("https://github.com/") and "act_report" in form, form),
+              check("the site form (/act) checks a report by the issue form's rules: a bad time and anything like an "
+                    "IMO number are refused, a complete report passes (nothing is opened)", form_ok, site_txt),
+              check("the site form's token is not rejected by GitHub (off is allowed: the GitHub form is then the "
+                    "way in)", state in ("on", "off", "unknown"), state),
               check("a share learned from reports is used only inside its guards (enough reports, bounds), "
                     "otherwise the default", cal_ok, cal_txt)]
     reps = (act or {}).get("reports") or []
@@ -837,8 +886,8 @@ def cq_act(site, ctx):
     else:
         en = "No reported actual times yet: the form is open, and every report will check Tirion's estimate."
         tr = "Henüz bildirilen gerçekleşen saat yok: form açık, her bildirim Tirion'un tahminini sınayacak."
-    en += f" Passage share: {cal_txt}."
-    tr += f" Geçiş payı: {cal_txt}."
+    en += f" Passage share: {cal_txt}. Site form (/act): {state}."
+    tr += f" Geçiş payı: {cal_txt}. Site formu (/act): {state}."
     return st, {"en": en, "tr": tr}, checks, {"call": "/api/act", "form": form}
 
 

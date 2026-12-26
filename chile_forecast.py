@@ -149,6 +149,12 @@ def windows(times, hs, x):
     return out
 
 
+def _fin(v, nd):
+    """A rounded number, or None where the model has no value (NaN)."""
+    v = float(v)
+    return round(v, nd) if np.isfinite(v) else None
+
+
 def port_outlook(name, ser, x, now_ts):
     t, hs, tp, dr = ser["t"], ser["VHM0"], ser["VTPK"], ser["VMDR"]
     keep = t >= now_ts - 6 * 3600
@@ -183,10 +189,12 @@ def port_outlook(name, ser, x, now_ts):
         d["status"] = "closed" if d["hours_above"] else ("watch" if d["max_hs"] >= x - WATCH_M else "open")
     return {
         "status_now": "closed" if closed_now else ("watch" if hs[i_now] >= x - WATCH_M else "open"),
-        "hs_now": round(float(hs[i_now]), 2), "next_change": nxt,
+        "hs_now": _fin(hs[i_now], 2), "next_change": nxt,
         "windows": [[_iso(a), _iso(b)] for a, b in windows(t, hs, x)],
         "days": sorted(days.values(), key=lambda d: d["date"]),
-        "steps": [[_iso(a), round(float(b), 2), round(float(c), 1), round(float(d), 0)]
+        # period and direction can be missing at the far end of a run (NaN): written as null, since
+        # JSON has no NaN and only the wave height (s[1]) is read downstream (ensemble_decisions.py)
+        "steps": [[_iso(a), round(float(b), 2), _fin(c, 1), _fin(d, 0)]
                   for a, b, c, d in zip(t, hs, tp, dr) if np.isfinite(b)],
     }
 

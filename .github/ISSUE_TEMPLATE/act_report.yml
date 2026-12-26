@@ -1,5 +1,5 @@
 name: Report an actual time (ACT)
-description: A ship passed the Istanbul Strait or arrived at a Finnish or Swedish winter port. Anonymous; no free text.
+description: "A ship passed the Istanbul Strait or arrived at a Finnish or Swedish winter port. Anonymous; no free text. / Bir gemi Boğaz'ı geçti ya da bir kış limanına vardı. Anonim; serbest metin yok."
 title: "ACT: report"
 labels: ["act-report"]
 body:
@@ -12,10 +12,24 @@ body:
 
         Bosphorus: *arrived* = reached the anchorage or reporting point and started waiting; *passed* = started the transit.
         Winter port: *arrived* = reached the port's approach or the ice edge; *passed* = berthed.
+
+        No GitHub account? The same report through the site: https://batimetrix.onrender.com/act
+
+        ---
+
+        **Türkçe.** Tirion, gemilerin dar geçitleri ne zaman geçebileceğini ve beklemenin bedelini tahmin eder. Bildirilen bir gerçekleşen saat bu tahmini sınar; yeterince birikince de onu düzeltir.
+
+        **Bu issue herkese açıktır.** Gemi adı, IMO veya MMSI numarası, çağrı işareti ya da kişi adı girmeyin. Yalnızca aşağıdaki cevaplar saklanır; geri kalan her şey kendiliğinden silinir ve başlık değiştirilir. Saatler UTC'dir (TSİ eksi 3 saat), `YYYY-AA-GG SS:DD` biçiminde.
+
+        Boğaz: *arrived* (varış) = demir yerine ya da rapor noktasına ulaşıp beklemeye başladığı an; *passed* (geçiş) = geçişe başladığı an.
+        Kış limanı: *arrived* = yaklaşma alanına ya da buz kenarına ulaştığı an; *passed* = rıhtıma yanaştığı an.
+
+        GitHub hesabınız yok mu? Aynı bildirim sitede, Türkçe: https://batimetrix.onrender.com/act?lang=tr
   - type: dropdown
     id: gate
     attributes:
       label: Gate
+      description: "Kapı"
       options:
         - "Istanbul Strait (Bosphorus): transit"
         - "Finnish or Swedish winter port: arrival"
@@ -25,6 +39,7 @@ body:
     id: direction
     attributes:
       label: Direction (Bosphorus)
+      description: "Yön: güneye = Karadeniz'den Marmara'ya, kuzeye = Marmara'dan Karadeniz'e"
       options:
         - "Southbound (Black Sea to Marmara)"
         - "Northbound (Marmara to Black Sea)"
@@ -33,11 +48,13 @@ body:
     id: port
     attributes:
       label: Winter port UN/LOCODE (winter ports only, e.g. FIOUL)
+      description: "Kış limanı kodu, 5 harf (yalnızca kış limanları)"
       placeholder: FIOUL
   - type: input
     id: arrived
     attributes:
       label: Arrived at the gate (UTC, YYYY-MM-DD HH:MM)
+      description: "Kapıya varış, UTC (TSİ eksi 3 saat)"
       placeholder: "2026-12-20 06:30"
     validations:
       required: true
@@ -45,6 +62,7 @@ body:
     id: passed
     attributes:
       label: Passed the gate (UTC, YYYY-MM-DD HH:MM)
+      description: "Kapıdan geçiş, UTC (TSİ eksi 3 saat)"
       placeholder: "2026-12-24 14:10"
     validations:
       required: true
@@ -52,6 +70,7 @@ body:
     id: ship_type
     attributes:
       label: Ship type
+      description: "Gemi tipi"
       options:
         - "Crude oil tanker"
         - "Product or chemical tanker"
@@ -66,6 +85,7 @@ body:
     id: length
     attributes:
       label: Length overall
+      description: "Tam boy"
       options:
         - "Under 150 m"
         - "150-199 m"
@@ -78,6 +98,7 @@ body:
     id: dwt
     attributes:
       label: Deadweight (winter ports)
+      description: "Dedveyt (yalnızca kış limanları)"
       options:
         - "Under 2,000 t"
         - "2,000-3,999 t"
@@ -88,6 +109,7 @@ body:
     id: ice_class
     attributes:
       label: Ice class (winter ports)
+      description: "Buz sınıfı (yalnızca kış limanları)"
       options:
         - "IA Super"
         - "IA"
@@ -100,6 +122,7 @@ body:
     id: icebreaker
     attributes:
       label: Icebreaker assistance (winter ports)
+      description: "Buzkıran yardımı (yalnızca kış limanları)"
       options:
         - "Yes, the ship was assisted"
         - "No, it was not needed"
@@ -109,6 +132,7 @@ body:
     id: times_from
     attributes:
       label: Where the times come from
+      description: "Saatlerin kaynağı"
       options:
         - "On board or own fleet record"
         - "Agent or operator record"
@@ -119,6 +143,7 @@ body:
     id: confirm
     attributes:
       label: Confirmation
+      description: "Onay: gemi adı, IMO/MMSI numarası, çağrı işareti ya da kişi adı girmedim."
       options:
         - label: "I entered no ship name, IMO or MMSI number, call sign or personal name."
           required: true
