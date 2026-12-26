@@ -1,5 +1,5 @@
 {
- "made_utc": "2026-12-26T22:21:14Z",
+ "made_utc": "2026-12-26T22:25:24Z",
  "base": "https://batimetrix.onrender.com",
  "seconds": 60,
  "method": "Gruninger & Fox (1995): an ontology is scoped and validated by the questions it must answer. Each question is asked of the live public API and its answer checked.",
@@ -1245,7 +1245,7 @@
     {
      "name": "forecast younger than 48 h",
      "ok": true,
-     "detail": "1.3 h"
+     "detail": "1.4 h"
     }
    ],
    "evidence": {

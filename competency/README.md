@@ -2,7 +2,7 @@
 
 Gruninger & Fox (1995): an ontology is scoped and validated by the questions it must answer. Each question is asked of the live public API and its answer checked.
 
-Run 2026-12-26T22:21:14Z against https://batimetrix.onrender.com: pass 19, weak 3, fail 0, gap 0, error 0
+Run 2026-12-26T22:25:24Z against https://batimetrix.onrender.com: pass 19, weak 3, fail 0, gap 0, error 0
 
 | id | sea | question | status | answer |
 |---|---|---|---|---|
