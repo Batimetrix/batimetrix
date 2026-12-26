@@ -24,7 +24,8 @@ here both can be checked.
 Only aggregates leave the machine: no MMSI, IMO, name or call sign, no track, no single wait.
 A group or a cell is shown only when at least MIN_SHIPS different ships are in it.
 
-Data: http://aisdata.ais.dk/ (daily aisdk-YYYY-MM-DD.zip). "Contains data from the Danish Maritime
+Data: http://aisdata.ais.dk/ (daily aisdk-YYYY-MM-DD.zip, about 600 MB, published about 3 days after the
+day; the page lists the files from its S3 bucket, which is asked directly). "Contains data from the Danish Maritime
 Authority that is used in accordance with the conditions for the use of Danish public data."
 (commercial and non-commercial use allowed; no suggestion that the Authority approves Tirion.)
 
@@ -35,6 +36,7 @@ Writes <out>/dk/<day>.json and <out>/dk/latest.json (schema tirion.dk-waits/1). 
 """
 import argparse
 import csv
+import html
 import io
 import json
 import math
@@ -48,9 +50,10 @@ import urllib.request
 import urllib.robotparser
 import zipfile
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 INDEX = os.environ.get("DK_AIS_INDEX", "http://aisdata.ais.dk/")
+LISTING = os.environ.get("DK_AIS_LIST", "http://aisdata.ais.dk.s3.eu-central-1.amazonaws.com/")
 ATTRIBUTION = ("Contains data from the Danish Maritime Authority that is used in accordance with the conditions "
                "for the use of Danish public data.")
 TERMS_URL = "https://dma.dk/safety-at-sea/navigational-information/download-data/conditions-for-the-use-of-data"
@@ -94,23 +97,61 @@ def allowed(url, opener=urllib.request.urlopen):
     return rp.can_fetch(UA, url)
 
 
-def daily_files(index=INDEX, opener=urllib.request.urlopen):
-    """[(day, url)] of the daily files the site lists, oldest first; one folder level deep if needed."""
-    def links(url):
-        html = _get(url, 60, opener).decode("utf-8", "replace")
-        return [urllib.parse.urljoin(url, h) for h in re.findall(r'href\s*=\s*["\']([^"\']+)["\']', html, re.I)]
+def _s3_keys(prefix, listing, opener):
+    """Keys under prefix in the bucket listing (S3 ListObjectsV2 XML, followed across pages)."""
+    keys, token = [], None
+    for _ in range(20):
+        q = {"list-type": "2", "prefix": prefix}
+        if token:
+            q["continuation-token"] = token
+        xml = _get(listing + "?" + urllib.parse.urlencode(q), 60, opener).decode("utf-8", "replace")
+        keys += [html.unescape(k) for k in re.findall(r"<Key>([^<]+)</Key>", xml)]
+        m = re.search(r"<NextContinuationToken>([^<]+)</NextContinuationToken>", xml)
+        if "<IsTruncated>true</IsTruncated>" not in xml or not m:
+            break
+        token = html.unescape(m.group(1))
+    return keys
 
-    def days(urls):
-        return [(m.group(1), u) for u in urls if (m := re.search(r"aisdk[-_](\d{4}-\d{2}-\d{2})\.zip$", u, re.I))]
-    top = links(index)
-    found = days(top)
-    if not found:                      # the days may sit in folders by year or month
-        sub = sorted({u for u in top if u.startswith(index) and u.endswith("/") and re.search(r"\d{4}", u[len(index):])})
-        for u in sub[-2:]:
-            found += days(links(u))
-    if not found:
-        raise RuntimeError(f"no daily aisdk-YYYY-MM-DD.zip at {index}; first links: {top[:15]}")
-    return sorted(set(found))
+
+def _days(names, base):
+    return [(m.group(1), urllib.parse.urljoin(base, n)) for n in names
+            if (m := re.search(r"aisdk[-_](\d{4}-\d{2}-\d{2})\.zip$", n, re.I))]
+
+
+def daily_files(index=INDEX, listing=LISTING, opener=urllib.request.urlopen, today=None):
+    """[(day, url)] of the daily files, oldest first. The archive page draws its list in the browser
+    from the S3 bucket, so the bucket listing is asked for this month and the three before it (the
+    files sit at the root, some older ones in year folders). If that gives nothing, the page's own
+    links are tried, and last the daily file names of the past three weeks are asked for one by one."""
+    today = today or datetime.now(timezone.utc).date()
+    found, tried = [], []
+    y, m = today.year, today.month
+    for _ in range(4):
+        for pre in (f"aisdk-{y}-{m:02d}-", f"{y}/aisdk-{y}-{m:02d}-"):
+            try:
+                found += _days(_s3_keys(pre, listing, opener), index)
+            except Exception as e:  # noqa: try the next way
+                tried.append(f"{pre}: {type(e).__name__}")
+        if found:
+            return sorted(set(found))
+        y, m = (y, m - 1) if m > 1 else (y - 1, 12)
+    try:
+        page = _get(index, 60, opener).decode("utf-8", "replace")
+        found = _days(re.findall(r'href\s*=\s*["\']([^"\']+)["\']', page, re.I), index)
+    except Exception as e:  # noqa
+        tried.append(f"page: {type(e).__name__}")
+    if found:
+        return sorted(set(found))
+    for back in range(2, 22):
+        day = (today - timedelta(days=back)).isoformat()
+        url = urllib.parse.urljoin(index, f"aisdk-{day}.zip")
+        try:
+            with opener(urllib.request.Request(url, method="HEAD", headers={"User-Agent": UA}), timeout=30) as r:
+                if r.status == 200:
+                    return [(day, url)]
+        except Exception:  # noqa: not there (yet)
+            pass
+    raise RuntimeError(f"no daily aisdk-YYYY-MM-DD.zip found via {listing}, {index} or by name; tried {tried[:6]}")
 
 
 def download(url, path, opener=urllib.request.urlopen):
@@ -128,7 +169,10 @@ def _f(v):
     try:
         x = float(v)
     except (TypeError, ValueError):
-        return None
+        try:
+            x = float(str(v).replace(",", "."))      # decimal commas in ;-separated files
+        except ValueError:
+            return None
     return x if math.isfinite(x) else None
 
 
@@ -144,8 +188,11 @@ def read_tracks(zip_path, min_len=MIN_LEN_M, step_s=STEP_S):
     with zipfile.ZipFile(zip_path) as z:
         name = next(n for n in z.namelist() if n.lower().endswith(".csv"))
         with z.open(name) as raw:
-            rd = csv.reader(io.TextIOWrapper(raw, encoding="utf-8", errors="replace", newline=""))
-            head = [h.strip().lstrip("#").strip().lower() for h in next(rd)]
+            txt = io.TextIOWrapper(raw, encoding="utf-8-sig", errors="replace", newline="")
+            first = txt.readline()
+            delim = ";" if first.count(";") > first.count(",") else ","
+            head = [h.strip().lstrip("#").strip().lower() for h in next(csv.reader([first], delimiter=delim))]
+            rd = csv.reader(txt, delimiter=delim)
             ix = {k: head.index(k) for k in ("timestamp", "type of mobile", "mmsi", "latitude", "longitude",
                                                "navigational status", "sog", "ship type", "length")}
             need = max(ix.values())
@@ -408,8 +455,9 @@ def main():
             sys.exit("the zip name must hold its day (aisdk-YYYY-MM-DD.zip)")
         path, day = a.zip, m.group(1)
     else:
-        if not allowed(INDEX):
-            sys.exit(f"robots.txt of {INDEX} does not allow this reader; stopping")
+        for host in (INDEX, LISTING):
+            if not allowed(host):
+                sys.exit(f"robots.txt of {host} does not allow this reader; stopping")
         files = daily_files()
         print(f"Danish AIS: {len(files)} daily files listed, {files[0][0]} .. {files[-1][0]}", flush=True)
         if a.day:
@@ -426,7 +474,14 @@ def main():
             sys.exit(f"robots.txt does not allow {url}; stopping")
         path = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), f"aisdk-{day}.zip")
         print(f"  {url}", flush=True)
-        download(url, path)
+        try:
+            download(url, path)
+        except Exception as e:  # noqa: the same object straight from the bucket
+            alt = LISTING + url[len(INDEX):] if url.startswith(INDEX) else None
+            if not alt:
+                raise
+            print(f"  {type(e).__name__}: {e}; trying {alt}", flush=True)
+            download(alt, path)
     t0 = time.time()
     tracks, _ = read_tracks(path)
     res = analyse(tracks, day)
