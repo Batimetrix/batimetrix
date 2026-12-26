@@ -1,11 +1,11 @@
 {
- "made_utc": "2026-12-26T21:40:07Z",
+ "made_utc": "2026-12-26T22:21:14Z",
  "base": "https://batimetrix.onrender.com",
- "seconds": 61,
+ "seconds": 60,
  "method": "Gruninger & Fox (1995): an ontology is scoped and validated by the questions it must answer. Each question is asked of the live public API and its answer checked.",
  "counts": {
-  "pass": 17,
-  "weak": 5,
+  "pass": 19,
+  "weak": 3,
   "fail": 0,
   "gap": 0,
   "error": 0
@@ -200,7 +200,7 @@
     {
      "name": "forecast younger than 48 h",
      "ok": true,
-     "detail": "10.7 h"
+     "detail": "11.4 h"
     }
    ],
    "evidence": {
@@ -218,8 +218,8 @@
    },
    "status": "weak",
    "answer": {
-    "en": "Last report (2026-12-04, Riverlake via Reuters (Baird Maritime)): 12 days round trip → about 6 days per passage. An Aframax with ETA 12-28 21:00 UTC: REQ arrival 12-29 15:01, transit 01-04 05:29 (daylight), delay 6.4 days ≈ $1,588,383; a slower approach spends 18 h at sea and saves 22.5 t fuel. Daylight today 9.22 h. The report is 22 days old: the figure may be out of date.",
-    "tr": "Son rapor (2026-12-04, Riverlake via Reuters (Baird Maritime)): gidiş-dönüş 12 gün → geçiş başına yaklaşık 6,0 gün. 12-28 21:00 UTC ETA'lı bir Aframax: REQ varış 12-29 15:01, geçiş 01-04 05:29 (gündüz), gecikme 6,4 gün ≈ 1.588.383 $; yavaş yaklaşma 18 saati denizde geçirir, 22,5 t yakıt kurtarır. Bugün gün ışığı 9,22 sa. Rapor 22 gün önceye ait: rakam eski olabilir."
+    "en": "Last report (2026-12-04, Riverlake via Reuters (Baird Maritime)): 12 days round trip → about 6 days per passage. An Aframax with ETA 12-28 22:00 UTC: REQ arrival 12-29 16:01, transit 01-04 05:29 (daylight), delay 6.3 days ≈ $1,577,966; a slower approach spends 18 h at sea and saves 22.5 t fuel. Daylight today 9.22 h. The report is 22 days old: the figure may be out of date.",
+    "tr": "Son rapor (2026-12-04, Riverlake via Reuters (Baird Maritime)): gidiş-dönüş 12 gün → geçiş başına yaklaşık 6,0 gün. 12-28 22:00 UTC ETA'lı bir Aframax: REQ varış 12-29 16:01, geçiş 01-04 05:29 (gündüz), gecikme 6,3 gün ≈ 1.577.966 $; yavaş yaklaşma 18 saati denizde geçirir, 22,5 t yakıt kurtarır. Bugün gün ışığı 9,22 sa. Rapor 22 gün önceye ait: rakam eski olabilir."
    },
    "checks": [
     {
@@ -245,7 +245,7 @@
     {
      "name": "ETA <= REQ arrival <= transit start",
      "ok": true,
-     "detail": "2026-12-28T21:00:00Z / 2026-12-29T15:01:26Z / 2027-01-04T05:29:05Z"
+     "detail": "2026-12-28T22:00:00Z / 2026-12-29T16:01:26Z / 2027-01-04T05:29:05Z"
     },
     {
      "name": "a large ship's transit starts in daylight, 2 h before sunset",
@@ -255,16 +255,16 @@
     {
      "name": "delay cost = delay days x day rate",
      "ok": true,
-     "detail": "1588383.0 vs 1588542"
+     "detail": "1577966.0 vs 1578125"
     },
     {
      "name": "hours at sea + hours at anchor = delay",
      "ok": true,
-     "detail": "18.0 + 134.5 vs 152.5"
+     "detail": "18.0 + 133.5 vs 151.5"
     }
    ],
    "evidence": {
-    "call": "/api/time-events?loc=tr_bosphorus&eta=2026-12-28T21%3A00%3A00Z&ship=aframax"
+    "call": "/api/time-events?loc=tr_bosphorus&eta=2026-12-28T22%3A00%3A00Z&ship=aframax"
    }
   },
   {
@@ -1210,7 +1210,7 @@
     {
      "name": "report younger than 8 days",
      "ok": true,
-     "detail": "5.2 d"
+     "detail": "5.3 d"
     },
     {
      "name": "waiting hours (total, median)",
@@ -1245,7 +1245,7 @@
     {
      "name": "forecast younger than 48 h",
      "ok": true,
-     "detail": "0.6 h"
+     "detail": "1.3 h"
     }
    ],
    "evidence": {
@@ -1263,8 +1263,8 @@
    },
    "status": "pass",
    "answer": {
-    "en": "OULU: an IA ship of 3,000 t qualifies for icebreaker assistance at ETA 12-28 21:00 (in force: II 2000); no stricter restriction announced. Now 18 winter ports have a restriction in force, 0 only an announced one, and 100 list only last winter's, all ended (live). Ice chart of 2026-12-26 (FMI/SMHI): 97 % ice within 20 km, 10 cm thick; the model shows 57.3 %.",
-    "tr": "OULU: IA sınıfı 3.000 t'luk bir gemi 12-28 21:00 ETA'sında buzkıran yardımı alabilir (yürürlükte: II 2000); daha sıkı bir kısıtlama duyurulmadı. Şu an 18 kış limanında yürürlükte kısıtlama var, 0 limanda yalnızca duyurulmuş bir kısıtlama var, 100 liman ise yalnızca geçen kışın bitmiş kısıtlamalarını listeliyor (canlı). 2026-12-26 tarihli buz haritası (FMI/SMHI): 20 km çevrede %97 buz, 10 cm kalınlık; model %57.3 gösteriyor."
+    "en": "OULU: an IA ship of 3,000 t qualifies for icebreaker assistance at ETA 12-28 22:00 (in force: II 2000); no stricter restriction announced. Now 18 winter ports have a restriction in force, 0 only an announced one, and 100 list only last winter's, all ended (live). Ice chart of 2026-12-26 (FMI/SMHI): 97 % ice within 20 km, 10 cm thick; the model shows 57.3 %.",
+    "tr": "OULU: IA sınıfı 3.000 t'luk bir gemi 12-28 22:00 ETA'sında buzkıran yardımı alabilir (yürürlükte: II 2000); daha sıkı bir kısıtlama duyurulmadı. Şu an 18 kış limanında yürürlükte kısıtlama var, 0 limanda yalnızca duyurulmuş bir kısıtlama var, 100 liman ise yalnızca geçen kışın bitmiş kısıtlamalarını listeliyor (canlı). 2026-12-26 tarihli buz haritası (FMI/SMHI): 20 km çevrede %97 buz, 10 cm kalınlık; model %57.3 gösteriyor."
    },
    "checks": [
     {
@@ -1280,7 +1280,7 @@
     {
      "name": "qualifies at ETA → REQ = ETA, window closes after it",
      "ok": true,
-     "detail": "REQ 2026-12-28T21:00:00Z, until None"
+     "detail": "REQ 2026-12-28T22:00:00Z, until None"
     },
     {
      "name": "axiom: a higher ice class never qualifies less (IA Super ≥ IA ≥ IC ≥ II)",
@@ -1309,7 +1309,7 @@
     }
    ],
    "evidence": {
-    "call": "/api/time-events?ice=FIOUL&ice_class=IA&dwt=3000&eta=2026-12-28T21%3A00%3A00Z"
+    "call": "/api/time-events?ice=FIOUL&ice_class=IA&dwt=3000&eta=2026-12-28T22%3A00%3A00Z"
    }
   },
   {
@@ -1321,16 +1321,36 @@
     "tr": "Bir geminin beklediğini kendi 'Demirde' durumu mu yoksa hızı mı daha iyi gösteriyor; büyük gemiler Danimarka sularında boylarına göre ne kadar bekliyor?",
     "en": "Does a ship's own 'At anchor' status or its speed better show that it is waiting, and how long do large ships wait in Danish waters, by size?"
    },
-   "status": "weak",
+   "status": "pass",
    "answer": {
-    "en": "No day of Danish AIS has been read yet (not_published_yet).",
-    "tr": "Henüz hiçbir Danimarka AIS günü okunmadı (not_published_yet)."
+    "en": "Danish AIS, 2026-12-23: a speed rule (below 0.5 kn for 2.0 h, away from quays) scored 43 % precision and 96 % recall against the ships' own status on ships it was not fitted on; ships themselves said 'At anchor' for 71 % of their stopped hours away from quays. Tanker 250 m+: median wait 23.5 h, 90 % 23.9 h (5 ships).",
+    "tr": "Danimarka AIS, 2026-12-23: hız kuralı (2.0 saat 0.5 knotun altı, rıhtımdan uzakta) öğrenmediği gemilerde, gemilerin kendi durumuna göre %43 kesinlik ve %96 duyarlılık aldı; gemiler rıhtım dışında durdukları saatlerin %71 kadarında 'Demirde' dedi. Tanker 250 m+: medyan bekleme 23.5 sa, %90 23.9 sa (5 gemi)."
    },
    "checks": [
     {
-     "name": "a Danish AIS day",
-     "ok": false,
-     "detail": "not_published_yet"
+     "name": "read within 9 days",
+     "ok": true,
+     "detail": "0.0 d"
+    },
+    {
+     "name": "the detector was scored on ships it was not fitted on",
+     "ok": true,
+     "detail": "even ship keys / odd ship keys"
+    },
+    {
+     "name": "shares are between 0 and 1",
+     "ok": true,
+     "detail": "[]"
+    },
+    {
+     "name": "by type and length: 3 ships or more, median <= 90 % <= 24 h",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "places: 3 ships or more, in Danish waters",
+     "ok": true,
+     "detail": "6 places"
     }
    ],
    "evidence": {
@@ -1486,10 +1506,10 @@
     "tr": "Aksiyom: kamuya açık sayfalarda adı geçen her veri kaynağının okunduğu kanıtıyla gösterilir ve yakın zamanda okunmuştur.",
     "en": "Axiom: every data source the public pages name is shown to be read, with evidence, and recently."
    },
-   "status": "weak",
+   "status": "pass",
    "answer": {
-    "en": "The public pages name 9 sources (Copernicus, Danish Maritime Authority, ECMWF, EMSA MRV, Fintraffic, GEBCO, OSCAR, NASA-SSH, NOAA); each is on the site's list of sources it reads, with evidence, and no page claims more satellite sources than the 2 listed. Oldest data: OSCAR surface currents up to 2026-12-02, read 2026-12-22. Not read within its interval: dma: Danish AIS, one day a week read None h ago (max 216 h), data None d old (max 45 d).",
-    "tr": "Kamuya açık sayfalar 9 kaynağın adını veriyor (Copernicus, Danish Maritime Authority, ECMWF, EMSA MRV, Fintraffic, GEBCO, OSCAR, NASA-SSH, NOAA); her biri sitenin okuduğu kaynaklar listesinde, kanıtıyla; hiçbir sayfa listelenen 2 uydu kaynağından fazlasını iddia etmiyor. En eski veri: OSCAR surface currents, 2026-12-02 tarihine kadar; 2026-12-22 tarihinde okundu. Zamanında okunmayan: dma: Danish AIS, one day a week read None h ago (max 216 h), data None d old (max 45 d)."
+    "en": "The public pages name 9 sources (Copernicus, Danish Maritime Authority, ECMWF, EMSA MRV, Fintraffic, GEBCO, OSCAR, NASA-SSH, NOAA); each is on the site's list of sources it reads, with evidence, and no page claims more satellite sources than the 2 listed. Oldest data: OSCAR surface currents up to 2026-12-02, read 2026-12-22.",
+    "tr": "Kamuya açık sayfalar 9 kaynağın adını veriyor (Copernicus, Danish Maritime Authority, ECMWF, EMSA MRV, Fintraffic, GEBCO, OSCAR, NASA-SSH, NOAA); her biri sitenin okuduğu kaynaklar listesinde, kanıtıyla; hiçbir sayfa listelenen 2 uydu kaynağından fazlasını iddia etmiyor. En eski veri: OSCAR surface currents, 2026-12-02 tarihine kadar; 2026-12-22 tarihinde okundu."
    },
    "checks": [
     {
@@ -1519,8 +1539,8 @@
     },
     {
      "name": "every live source was read within its interval, and its newest data is not too old",
-     "ok": false,
-     "detail": "dma: Danish AIS, one day a week read None h ago (max 216 h), data None d old (max 45 d)"
+     "ok": true,
+     "detail": ""
     }
    ],
    "evidence": {
