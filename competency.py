@@ -471,7 +471,9 @@ def cq_dk_waits(site, ctx):
     span = " .. ".join(dict.fromkeys([(rep.get("days") or [rep.get("day")])[0], rep.get("day")]))
     f = lambda x: "?" if x is None else f"{x * 100:.0f} %"
     ftr = lambda x: "?" if x is None else f"%{x * 100:.0f}"
-    big = next((x for x in rows if x.get("length") == "250 m+"), None) or (max(rows, key=lambda x: x["waits"]) if rows else None)
+    # the largest ships, the group with the most ships among them (tankers before cargo on a tie)
+    top_band = [x for x in rows if x.get("length") == "250 m+"]
+    big = max(top_band or rows, key=lambda x: (x.get("ships") or 0, x.get("type") == "Tanker")) if rows else None
     ans = {"en": f"Danish AIS, {span}: a speed rule (below {ch.get('sog_max_kn')} kn for {ch.get('min_hours')} h"
                  f"{', away from quays' if ch.get('outside_berths') else ''}) scored {f(ho.get('precision'))} precision and "
                  f"{f(ho.get('recall'))} recall against the ships' own status on ships it was not fitted on; "

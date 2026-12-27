@@ -1344,6 +1344,7 @@ ul.big li{margin-bottom:6px}
 <div class="foot">
   <p data-t="m1"></p>
   <p data-t="m2"></p>
+  <p id="dkcheck"></p>
   <p>Sources: Fintraffic / digitraffic.fi, license CC 4.0 BY (AIS, port calls); EMSA THETIS-MRV (fuel per ship).</p>
   <p>Danish waters: Contains data from the Danish Maritime Authority that is used in accordance with the <a href="https://dma.dk/safety-at-sea/navigational-information/download-data/conditions-for-the-use-of-data" target="_blank" rel="noopener">conditions for the use of Danish public data</a>. The Authority does not approve or recommend this site.</p>
 </div>
@@ -1363,7 +1364,7 @@ const T={
   nreach:"The report could not be read right now.",
   m1:"Method: the ship's own AIS track is read back from each arrival (ATA). Waiting = at anchor or slower than 2 kn within 25 nm of the port. The last up to 24 h of sailing are slowed to arrive just in time, never below 70 % of the speed sailed; propulsion fuel per mile grows with the square of speed, and 80 % of the ship's MRV fuel is taken as propulsion. ETS: 100 % between EEA ports, 50 % with one port outside.",
   m2:"Limits: AIS snapshots are minutes to hours apart, so waits are estimates; passenger ships and ro-pax are not in the sample. A wait can have causes speed cannot change (ice, weather, orders, inspection), and charter terms often reward arriving first.",
-  dk_h:"Check in Danish waters: every AIS position of three days",
+  dk_h:"Check in Danish waters: full AIS tracks of three days",
   dk_i:"The Danish Maritime Authority publishes every AIS position, one file a day. Once a week Tirion reads three consecutive days for tankers and cargo ships of 100 m and more, to test how a wait is found: by the ship's own status \"At anchor\", or by speed alone. The rule is fitted on half of the ships and scored on the other half.",
   dk_day:"Day",dk_days:"Days",dk_ships:"ships",
   dk_rule:(c,f)=>`Speed rule: below ${f(c.sog_max_kn)} kn for ${f(c.min_hours)} h or more, within ${f(c.radius_nm)} nm`+(c.outside_berths?", away from quays":""),
@@ -1371,7 +1372,9 @@ const T={
   dk_k3:"of the waits away from known quays had no \"At anchor\" status",
   dk_page:(r,f)=>`The rule on this page (slower than 2 kn, before the quay) scores ${f(r.precision*100,0)} % precision and ${f(r.recall*100,0)} % recall on the same ships.`,
   dk_stat:"A count that trusts the status alone would miss those; the rule on this page also uses speed, so it does not depend on the status.",
-  dk_quay:(x,c)=>`Ships said \"Moored\" for ${x} of the stopped hours away from known quays: quays not yet on Tirion's map (${c} cells, learned from the ships that said \"Moored\"). They are most of the speed rule's false waits.`,
+  dk_stat_ok:x=>`Ships set the status well: a count that trusts it alone would miss only ${x} of the waits.`,
+  dk_quay:(x,c,dd)=>`Ships said \"Moored\" for ${x} of the stopped hours away from known quays: quays not yet on Tirion's map (${c} cells, learned over ${dd} days from the ships that said \"Moored\"; the map grows every week). They are most of the speed rule's false waits.`,
+  dk_check:(r,wo,ds)=>`Checked on full AIS tracks in Danish waters (${ds}, below): the 2 kn rule found ${r} of the waits ships reported as \"At anchor\"`+(wo!=null?`, and ${wo} of the waits away from quays had no such status.`:"."),
   dk_len:"By length, waits without the status:",
   dk_tab:"Waits by type and length",typ:"Type",len:"Length",shp:"Ships",wts:"Waits",med:"Median (h)",p90:"90 % (h)",
   dk_where:"Where they waited",near:(x,f)=>`near ${x.near} (${f(x.near_nm,0)} nm)`,shh:"ship-hours",
@@ -1391,7 +1394,7 @@ const T={
   nreach:"Rapor şu an okunamadı.",
   m1:"Yöntem: her varıştan (ATA) geriye geminin kendi AIS izi okunur. Bekleme = limana 25 mil içinde demirde ya da 2 knottan yavaş. Seferin son en fazla 24 saati tam zamanında varacak şekilde yavaşlatılır, gidilen hızın %70'inin altına inilmez; mil başına sevk yakıtı hızın karesiyle artar ve geminin MRV yakıtının %80'i sevk kabul edilir. ETS: iki AEA limanı arası %100, bir ucu dışarıdaysa %50.",
   m2:"Sınırlar: AIS anlık görüntüleri dakikalar ile saatler arası aralıklı, bu yüzden beklemeler tahmindir; yolcu ve ro-pax gemileri örnekte yok. Beklemenin hızla değişmeyen nedenleri olabilir (buz, hava, talimat, denetim) ve sözleşmeler çoğu zaman önce varmayı ödüllendirir.",
-  dk_h:"Danimarka sularında sınama: üç günün bütün AIS konumları",
+  dk_h:"Danimarka sularında sınama: üç günün tam AIS izleri",
   dk_i:"Danimarka Denizcilik İdaresi bütün AIS konumlarını, günde bir dosya olarak yayımlıyor. Tirion haftada bir art arda üç günü, 100 m ve üzeri tanker ve kuru yük gemileri için okuyup beklemenin nasıl bulunacağını sınıyor: geminin kendi \"Demirde\" durumuyla mı, yalnızca hızla mı. Kural gemilerin yarısında öğrenilip öbür yarısında puanlanıyor.",
   dk_day:"Gün",dk_days:"Günler",dk_ships:"gemi",
   dk_rule:(c,f)=>`Hız kuralı: ${f(c.min_hours)} saat ya da daha uzun, ${f(c.sog_max_kn)} knotun altında, ${f(c.radius_nm)} mil içinde`+(c.outside_berths?", rıhtımlardan uzakta":""),
@@ -1399,7 +1402,9 @@ const T={
   dk_k3:"bilinen rıhtımlardan uzaktaki beklemelerin \"Demirde\" durumu olmayan payı",
   dk_page:(r,f)=>`Bu sayfadaki kural (rıhtımdan önce 2 knottan yavaş) aynı gemilerde %${f(r.precision*100,0)} kesinlik ve %${f(r.recall*100,0)} duyarlılık alıyor.`,
   dk_stat:"Yalnızca duruma güvenen bir sayım bunları kaçırırdı; bu sayfadaki kural hızı da kullandığı için duruma bağlı değil.",
-  dk_quay:(x,c)=>`Gemiler bilinen rıhtımlardan uzakta durdukları saatlerin ${x} kadarında \"Bağlı\" (Moored) dedi: bunlar Tirion'un haritasında henüz olmayan rıhtımlar (\"Bağlı\" diyen gemilerden öğrenilen ${c} hücre). Hız kuralının yanlış beklemelerinin çoğu bunlar.`,
+  dk_stat_ok:x=>`Gemiler durumu iyi giriyor: yalnızca duruma güvenen bir sayım beklemelerin sadece ${x} kadarını kaçırır.`,
+  dk_quay:(x,c,dd)=>`Gemiler bilinen rıhtımlardan uzakta durdukları saatlerin ${x} kadarında \"Bağlı\" (Moored) dedi: bunlar Tirion'un haritasında henüz olmayan rıhtımlar (\"Bağlı\" diyen gemilerden ${dd} günde öğrenilen ${c} hücre; harita her hafta büyüyor). Hız kuralının yanlış beklemelerinin çoğu bunlar.`,
+  dk_check:(r,wo,ds)=>`Danimarka sularındaki tam AIS izleriyle sınandı (${ds}, aşağıda): 2 knot kuralı gemilerin \"Demirde\" bildirdiği beklemelerin ${r} kadarını buldu`+(wo!=null?`; rıhtımlardan uzaktaki beklemelerin ${wo} kadarında bu durum yoktu.`:"."),
   dk_len:"Boya göre, durumu olmayan beklemeler:",
   dk_tab:"Gemi tipine ve boyuna göre beklemeler",typ:"Tip",len:"Boy",shp:"Gemi",wts:"Bekleme",med:"Medyan (sa)",p90:"%90 (sa)",
   dk_where:"Nerede beklediler",near:(x,f)=>`${x.near} yakını (${f(x.near_nm,0)} mil)`,shh:"gemi-saat",
@@ -1448,10 +1453,10 @@ function dkBody(){
   const pc=x=>L==="tr"?"%"+n(x*100,0):n(x*100,0)+" %";
   const wo=st.waits_without_anchor_status_share;
   h+=`<div class="kpis">`+kpi(pc(ho.precision),t("dk_k1"))+kpi(pc(ho.recall),t("dk_k2"))
-    +(wo!=null?kpi(pc(wo),t("dk_k3"),"warn"):"")+`</div>`;
+    +(wo!=null?kpi(pc(wo),t("dk_k3"),wo<0.1?"good":wo>=0.25?"warn":""):"")+`</div>`;
   let ex=det.page_rule?t("dk_page")(det.page_rule,n):"";
-  if(wo!=null&&wo>0.05)ex+=" "+t("dk_stat");
-  if(st.said_moored_share!=null&&ho.false_waits_at_quays_share!=null&&ho.false_waits_at_quays_share>=0.5)ex+=" "+t("dk_quay")(pc(st.said_moored_share),n(s.berth_cells,0));
+  if(wo!=null)ex+=" "+(wo>0.05?t("dk_stat"):t("dk_stat_ok")(pc(wo)));
+  if(st.said_moored_share!=null&&ho.false_waits_at_quays_share!=null&&ho.false_waits_at_quays_share>=0.5)ex+=" "+t("dk_quay")(pc(st.said_moored_share),n(s.berth_cells,0),n(s.quay_map_days||(d.days||[]).length||1,0));
   if(ex)h+=`<p class="sub" style="margin-top:12px;max-width:900px">${esc(ex)}</p>`;
   const bl=(st.by_length||[]).filter(x=>x.waits_without_anchor_status_share!=null);
   if(bl.length)h+=`<p class="sub" style="margin-top:6px;max-width:900px">${t("dk_len")} ${bl.map(x=>esc(x.length)+" "+pc(x.waits_without_anchor_status_share)).join(" · ")}</p>`;
@@ -1476,6 +1481,11 @@ function render(){
   document.getElementById("l_tr").classList.toggle("on",L==="tr");
   document.getElementById("nav_other").href="/bulletin?lang="+L;
   if(DATA)document.getElementById("out").innerHTML=body()+dkBody();
+  const dr=DATA&&DATA.dk&&DATA.dk.report,pr=dr&&dr.detector&&dr.detector.page_rule;
+  const pcx=x=>L==="tr"?"%"+n(x*100,0):n(x*100,0)+" %";
+  document.getElementById("dkcheck").textContent=pr&&pr.recall!=null?t("dk_check")(pcx(pr.recall),
+    dr.status&&dr.status.waits_without_anchor_status_share!=null?pcx(dr.status.waits_without_anchor_status_share):null,
+    dr.days&&dr.days.length>1?dr.days[0]+" – "+dr.days[dr.days.length-1]:dr.day):"";
 }
 function setLang(l){L=l;render();}
 async function load(){

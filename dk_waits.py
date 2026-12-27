@@ -10,8 +10,10 @@ both can be checked. Three days are read together, joined per ship, because most
   1. Labels    per ship-hour, from the ship's own status: "At anchor" (most reports in the hour)
                = waiting; "Moored", or "Under way using engine" at 3 kn or more = not waiting;
                anything else is left out (the status is what is in doubt).
-  2. Berths    cells of 0.02 degree where ships said "Moored" more often than "At anchor":
-               a stop there is at a quay, not a wait at anchor.
+  2. Quays     cells of 0.02 degree where ships said "Moored" more than twice as often as "At anchor",
+               kept day by day in dk/quays.json and added up over the runs (2 ship-days make a quay):
+               a stop there is at a quay, not a wait at anchor. The days being scored never draw their
+               own map: it comes from earlier runs and from the ships the rule is fitted on.
   3. Detector  speed and position only: below SOG_MAX knots, within RADIUS_NM of where it
                stopped, for at least MIN_H hours, optionally outside the berth cells. Every
                setting on a small grid is fitted on half of the ships (even keys) and the chosen
@@ -65,6 +67,8 @@ GAP_S = 7200                  # a gap of more than 2 h in a ship's reports ends 
 BERTH_DEG = 0.02
 CELL_DEG = 0.1
 MIN_SHIPS = 3
+QUAYS_SCHEMA = "tirion.dk-quays/1"
+QUAY_KEEP_D = 400             # quays move rarely; a day older than this leaves the map
 EDGE_S = 1800                 # a stop within 30 min of the window's start or end may be cut by it
 DAYS = 3                      # consecutive days read per run: most waits are longer than one day
 GRID = [(s, h, r, b) for s in (0.3, 0.5, 1.0, 2.0) for h in (1.0, 2.0) for r in (0.5, 1.0) for b in (False, True)]
@@ -247,20 +251,63 @@ def _cell(lat, lon, deg):
     return (math.floor(lat / deg), math.floor(lon / deg))
 
 
-def berth_cells(tracks, keys=None):
-    """Cells where at least 2 ships said Moored, and Moored was reported more often than At anchor."""
-    m, a, ships = Counter(), Counter(), defaultdict(set)
+def day_quays(tracks, keys=None):
+    """{day: {cell: ships}} of the 0.02-degree cells where, on that day, ships said Moored more than twice
+    as often as At anchor (ships: how many different ships said Moored there that day)."""
+    m, a, ships = defaultdict(Counter), defaultdict(Counter), defaultdict(lambda: defaultdict(set))
     for k, tr in tracks.items():
         if keys is not None and k not in keys:
             continue
-        for _, lat, lon, _, st in tr["pts"]:
-            c = _cell(lat, lon, BERTH_DEG)
+        for t, lat, lon, _, st in tr["pts"]:
+            if st not in ("A", "M"):
+                continue
+            d, c = int(t // 86400), _cell(lat, lon, BERTH_DEG)
             if st == "M":
-                m[c] += 1
-                ships[c].add(k)
-            elif st == "A":
-                a[c] += 1
-    return {c for c in m if len(ships[c]) >= 2 and m[c] > a[c]}
+                m[d][c] += 1
+                ships[d][c].add(k)
+            else:
+                a[d][c] += 1
+    iso = lambda d: datetime.fromtimestamp(d * 86400, timezone.utc).strftime("%Y-%m-%d")
+    return {iso(d): {c: len(ships[d][c]) for c in m[d] if m[d][c] > 2 * a[d][c]} for d in m}
+
+
+def quay_cells(days_map):
+    """A quay: a cell with at least 2 ship-days of Moored over all the days in the map."""
+    tot = Counter()
+    for cells in days_map.values():
+        for c, n in cells.items():
+            tot[c] += n
+    return {c for c, n in tot.items() if n >= 2}
+
+
+def load_quays(path):
+    """The quay map of earlier runs ({day: {cell: ships}}); empty if there is none."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        if d.get("schema") != QUAYS_SCHEMA:
+            return {}
+        return {day: {(int(i), int(j)): int(n) for i, j, n in cells} for day, cells in d.get("days", {}).items()}
+    except (OSError, ValueError, TypeError, KeyError):
+        return {}
+
+
+def save_quays(path, days_map):
+    """Writes the map, keeping the QUAY_KEEP_D days before the newest."""
+    if not days_map:
+        return
+    newest = max(days_map)
+    lim = (datetime.strptime(newest, "%Y-%m-%d") - timedelta(days=QUAY_KEEP_D)).strftime("%Y-%m-%d")
+    keep = {d: v for d, v in sorted(days_map.items()) if d >= lim}
+    out = {"schema": QUAYS_SCHEMA, "deg": BERTH_DEG,
+           "rule": "cell i,j covers lat i*deg..(i+1)*deg, lon j*deg..(j+1)*deg; listed for a day when ships said "
+                   "Moored there more than twice as often as At anchor; a quay when its ship-days add up to 2 or more",
+           "attribution": ATTRIBUTION, "quays": len(quay_cells(keep)),
+           "days": {d: sorted([i, j, n] for (i, j), n in v.items()) for d, v in keep.items()}}
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, path)
 
 
 def stops(pts, sog_max, min_h, radius_nm, berths=None):
@@ -357,17 +404,23 @@ def _share(c, keys):
     return {k: round(c[k] / n, 3) for k in keys} if n else {k: None for k in keys}
 
 
-def analyse(tracks, days):
-    """days: the consecutive days read (YYYY-MM-DD), or one day."""
+def analyse(tracks, days, history=None):
+    """days: the consecutive days read (YYYY-MM-DD), or one day. history: the quay map of earlier runs
+    ({day: {cell: ships}}); its entries for the days read now are left out, so the ships scored here
+    never helped draw the map they are scored with. Returns the result; res["_quays"] is the new map."""
     days = sorted([days] if isinstance(days, str) else days)
     keys = sorted(tracks)
     fit, test = [k for k in keys if k % 2 == 0], [k for k in keys if k % 2 == 1]
-    b_fit, b_all = berth_cells(tracks, set(fit)), berth_cells(tracks)
+    hist = {d: v for d, v in (history or {}).items() if d not in days}
+    q_fit, q_all = day_quays(tracks, set(fit)), day_quays(tracks)
+    b_hist, b_run = quay_cells(hist), quay_cells(q_fit)
+    b_fit, b_all = quay_cells({**hist, **q_fit}), quay_cells({**hist, **q_all})
     grid = [score(tracks, fit, s, b_fit) for s in GRID]
     best = max(grid, key=lambda g: (g["f1"], g["precision"]))
     chosen = (best["sog_max_kn"], best["min_hours"], best["radius_nm"], best["outside_berths"])
     held = score(tracks, test, chosen, b_fit)
     rule = score(tracks, test, PAGE_RULE, b_fit)
+    held_run = score(tracks, test, chosen, b_run) if hist else None
 
     # the waits, with the chosen setting and the berth cells of all ships
     w0 = datetime.strptime(days[0], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
@@ -428,25 +481,30 @@ def analyse(tracks, days):
             "made_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "source": "Danish Maritime Authority, historical AIS", "attribution": ATTRIBUTION, "terms": TERMS_URL,
             "sample": {"ships": len(keys), "min_length_m": MIN_LEN_M, "types": list(TYPES), "step_min": STEP_S // 60,
-                       "berth_cells": len(b_all), "berth_cells_fit": len(b_fit), "hours": round((w1 - w0) / 3600)},
+                       "berth_cells": len(b_all), "berth_cells_fit": len(b_fit), "berth_cells_history": len(b_hist),
+                       "quay_map_days": len(set(hist) | set(q_all)), "hours": round((w1 - w0) / 3600)},
             "detector": {
                 "label": "the ship's own AIS status per hour: At anchor = waiting; Moored, or under way at 3 kn+ = not",
                 "fitted_on": "even ship keys", "scored_on": "odd ship keys",
                 "chosen": {k: best[k] for k in ("sog_max_kn", "min_hours", "radius_nm", "outside_berths")},
                 "fit": {k: best[k] for k in ("precision", "recall", "f1")},
-                "held_out": held, "page_rule": rule, "grid": grid},
+                "held_out": held, "page_rule": rule,
+                "held_out_this_run_map_only": {k: held_run[k] for k in ("precision", "recall", "f1")} if held_run else None,
+                "grid": grid},
             "status": {"stop_hours_outside_berths": sum(st_h.values()), **status_block(st_h),
                        "by_length": [{"length": b, "hours": sum(st_band[b].values()), **status_block(st_band[b])}
                                      for _, _, b in BANDS if sum(st_band[b].values()) >= 20 and len(st_ships[b]) >= MIN_SHIPS]},
             "waits": {"total": n_waits, "cut_by_window_edge": cut, "longest_possible_h": cap, "by_type_length": rows_out,
                       "groups_hidden_fewer_than_3_ships": hidden, "starts_by_hour_utc": starts, "cells": top},
             "note": "Aggregates only. A group or cell is shown when at least 3 different ships are in it. "
-                    "Waits are cut at the edges of the days read, so the longest are counted short."}
+                    "Waits are cut at the edges of the days read, so the longest are counted short.",
+            "_quays": {**hist, **q_all}}
 
 
 def write(res, out):
     d = os.path.join(out, "dk")
     os.makedirs(d, exist_ok=True)
+    save_quays(os.path.join(d, "quays.json"), res.pop("_quays", None) or {})
     for p in (os.path.join(d, f"{res['day']}.json"), os.path.join(d, "latest.json")):
         tmp = p + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -458,10 +516,13 @@ def summary(res):
     d, s, w = res["detector"], res["status"], res["waits"]
     c, h, r = d["chosen"], d["held_out"], d["page_rule"]
     out = [f"DK waits {res['days'][0]} .. {res['days'][-1]} ({res['sample']['hours']} h): {res['sample']['ships']} ships of "
-           f"{res['sample']['min_length_m']} m+, {res['sample']['berth_cells']} berth cells ({res['sample']['berth_cells_fit']} from the fit half)",
+           f"{res['sample']['min_length_m']} m+; quay cells {res['sample']['berth_cells']} ({res['sample']['berth_cells_fit']} for scoring, "
+           f"{res['sample']['berth_cells_history']} from earlier runs; map {res['sample']['quay_map_days']} days)",
            f"  detector: SOG <= {c['sog_max_kn']} kn, >= {c['min_hours']} h, within {c['radius_nm']} nm, "
            f"outside berths {c['outside_berths']}; held out: precision {h['precision']}, recall {h['recall']}, F1 {h['f1']} "
            f"({h['ship_hours_waiting']} waiting / {h['ship_hours_not']} not; false waits at quays {h['false_waits_at_quays_share']})",
+           (f"  with this run's quays only: precision {d['held_out_this_run_map_only']['precision']}, "
+            f"recall {d['held_out_this_run_map_only']['recall']}" if d.get("held_out_this_run_map_only") else "  (no earlier quay map yet)"),
            f"  page rule (slower than 2 kn for 1 h, outside quays): precision {r['precision']}, recall {r['recall']}, F1 {r['f1']}",
            f"  stops outside known quays: {s['stop_hours_outside_berths']} ship-hours; said At anchor {s['said_at_anchor_share']}, "
            f"Moored {s['said_moored_share']}, other {s['said_other_share']}; waits without the status {s['waits_without_anchor_status_share']}"]
@@ -536,7 +597,7 @@ def main():
         if last not in days:
             sys.exit(f"the last day {last} could not be read")
     state.pop("ids", None)                  # the MMSI join is not needed past this point
-    res = analyse(state["tracks"], days)
+    res = analyse(state["tracks"], days, load_quays(os.path.join(a.out, "dk", "quays.json")))
     write(res, a.out)
     print(summary(res))
     print(f"  ({time.time() - t0:.0f} s)")
