@@ -1,9 +1,9 @@
 {
 "note": "links already looked at by ledger_discovery.py (GDELT list only)",
 "first_checked_utc": "2026-12-22T21:26:09Z",
-"checked_utc": "2026-12-27T08:20:04Z",
+"checked_utc": "2026-12-27T13:50:47Z",
 "last_ok_utc": "2026-12-27T08:20:04Z",
-"last_error": null,
-"tries": 1,
+"last_error": "RuntimeError: GDELT did not answer after 4 tries (HTTP 429)",
+"tries": null,
 "seen": {}
 }
