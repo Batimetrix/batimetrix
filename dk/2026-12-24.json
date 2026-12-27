@@ -1,0 +1,684 @@
+{
+ "schema": "tirion.dk-waits/1",
+ "day": "2026-12-24",
+ "days": [
+  "2026-12-22",
+  "2026-12-23",
+  "2026-12-24"
+ ],
+ "made_utc": "2026-12-27T22:42:03Z",
+ "source": "Danish Maritime Authority, historical AIS",
+ "attribution": "Contains data from the Danish Maritime Authority that is used in accordance with the conditions for the use of Danish public data.",
+ "terms": "https://dma.dk/safety-at-sea/navigational-information/download-data/conditions-for-the-use-of-data",
+ "sample": {
+  "ships": 691,
+  "min_length_m": 100,
+  "types": [
+   "Tanker",
+   "Cargo"
+  ],
+  "step_min": 5,
+  "berth_cells": 46,
+  "berth_cells_fit": 27,
+  "berth_cells_history": 0,
+  "quay_map_days": 3,
+  "hours": 72
+ },
+ "detector": {
+  "label": "the ship's own AIS status per hour: At anchor = waiting; Moored, or under way at 3 kn+ = not",
+  "fitted_on": "even ship keys",
+  "scored_on": "odd ship keys",
+  "chosen": {
+   "sog_max_kn": 0.5,
+   "min_hours": 1.0,
+   "radius_nm": 0.5,
+   "outside_berths": true
+  },
+  "fit": {
+   "precision": 0.858,
+   "recall": 0.966,
+   "f1": 0.909
+  },
+  "held_out": {
+   "sog_max_kn": 0.5,
+   "min_hours": 1.0,
+   "radius_nm": 0.5,
+   "outside_berths": true,
+   "precision": 0.678,
+   "recall": 0.939,
+   "f1": 0.788,
+   "ship_hours_waiting": 1553,
+   "ship_hours_not": 8480,
+   "false_waits_at_quays_share": 0.999
+  },
+  "page_rule": {
+   "sog_max_kn": 2.0,
+   "min_hours": 1.0,
+   "radius_nm": 1.0,
+   "outside_berths": true,
+   "precision": 0.67,
+   "recall": 0.958,
+   "f1": 0.788,
+   "ship_hours_waiting": 1553,
+   "ship_hours_not": 8480,
+   "false_waits_at_quays_share": 0.992
+  },
+  "held_out_this_run_map_only": null,
+  "grid": [
+   {
+    "sog_max_kn": 0.3,
+    "min_hours": 1.0,
+    "radius_nm": 0.5,
+    "outside_berths": false,
+    "precision": 0.368,
+    "recall": 0.945,
+    "f1": 0.53,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.998
+   },
+   {
+    "sog_max_kn": 0.3,
+    "min_hours": 1.0,
+    "radius_nm": 0.5,
+    "outside_berths": true,
+    "precision": 0.857,
+    "recall": 0.94,
+    "f1": 0.896,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.994
+   },
+   {
+    "sog_max_kn": 0.3,
+    "min_hours": 1.0,
+    "radius_nm": 1.0,
+    "outside_berths": false,
+    "precision": 0.368,
+    "recall": 0.945,
+    "f1": 0.53,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.998
+   },
+   {
+    "sog_max_kn": 0.3,
+    "min_hours": 1.0,
+    "radius_nm": 1.0,
+    "outside_berths": true,
+    "precision": 0.857,
+    "recall": 0.94,
+    "f1": 0.896,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.994
+   },
+   {
+    "sog_max_kn": 0.3,
+    "min_hours": 2.0,
+    "radius_nm": 0.5,
+    "outside_berths": false,
+    "precision": 0.362,
+    "recall": 0.919,
+    "f1": 0.52,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.998
+   },
+   {
+    "sog_max_kn": 0.3,
+    "min_hours": 2.0,
+    "radius_nm": 0.5,
+    "outside_berths": true,
+    "precision": 0.855,
+    "recall": 0.914,
+    "f1": 0.883,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.994
+   },
+   {
+    "sog_max_kn": 0.3,
+    "min_hours": 2.0,
+    "radius_nm": 1.0,
+    "outside_berths": false,
+    "precision": 0.362,
+    "recall": 0.919,
+    "f1": 0.52,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.998
+   },
+   {
+    "sog_max_kn": 0.3,
+    "min_hours": 2.0,
+    "radius_nm": 1.0,
+    "outside_berths": true,
+    "precision": 0.855,
+    "recall": 0.914,
+    "f1": 0.883,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.994
+   },
+   {
+    "sog_max_kn": 0.5,
+    "min_hours": 1.0,
+    "radius_nm": 0.5,
+    "outside_berths": false,
+    "precision": 0.374,
+    "recall": 0.971,
+    "f1": 0.54,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.998
+   },
+   {
+    "sog_max_kn": 0.5,
+    "min_hours": 1.0,
+    "radius_nm": 0.5,
+    "outside_berths": true,
+    "precision": 0.858,
+    "recall": 0.966,
+    "f1": 0.909,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.988
+   },
+   {
+    "sog_max_kn": 0.5,
+    "min_hours": 1.0,
+    "radius_nm": 1.0,
+    "outside_berths": false,
+    "precision": 0.374,
+    "recall": 0.971,
+    "f1": 0.54,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.998
+   },
+   {
+    "sog_max_kn": 0.5,
+    "min_hours": 1.0,
+    "radius_nm": 1.0,
+    "outside_berths": true,
+    "precision": 0.858,
+    "recall": 0.966,
+    "f1": 0.909,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.988
+   },
+   {
+    "sog_max_kn": 0.5,
+    "min_hours": 2.0,
+    "radius_nm": 0.5,
+    "outside_berths": false,
+    "precision": 0.371,
+    "recall": 0.956,
+    "f1": 0.535,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.998
+   },
+   {
+    "sog_max_kn": 0.5,
+    "min_hours": 2.0,
+    "radius_nm": 0.5,
+    "outside_berths": true,
+    "precision": 0.858,
+    "recall": 0.95,
+    "f1": 0.902,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.988
+   },
+   {
+    "sog_max_kn": 0.5,
+    "min_hours": 2.0,
+    "radius_nm": 1.0,
+    "outside_berths": false,
+    "precision": 0.371,
+    "recall": 0.956,
+    "f1": 0.535,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.998
+   },
+   {
+    "sog_max_kn": 0.5,
+    "min_hours": 2.0,
+    "radius_nm": 1.0,
+    "outside_berths": true,
+    "precision": 0.858,
+    "recall": 0.95,
+    "f1": 0.902,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.988
+   },
+   {
+    "sog_max_kn": 1.0,
+    "min_hours": 1.0,
+    "radius_nm": 0.5,
+    "outside_berths": false,
+    "precision": 0.375,
+    "recall": 0.977,
+    "f1": 0.542,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.996
+   },
+   {
+    "sog_max_kn": 1.0,
+    "min_hours": 1.0,
+    "radius_nm": 0.5,
+    "outside_berths": true,
+    "precision": 0.833,
+    "recall": 0.971,
+    "f1": 0.897,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.975
+   },
+   {
+    "sog_max_kn": 1.0,
+    "min_hours": 1.0,
+    "radius_nm": 1.0,
+    "outside_berths": false,
+    "precision": 0.375,
+    "recall": 0.977,
+    "f1": 0.542,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.996
+   },
+   {
+    "sog_max_kn": 1.0,
+    "min_hours": 1.0,
+    "radius_nm": 1.0,
+    "outside_berths": true,
+    "precision": 0.833,
+    "recall": 0.971,
+    "f1": 0.897,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.975
+   },
+   {
+    "sog_max_kn": 1.0,
+    "min_hours": 2.0,
+    "radius_nm": 0.5,
+    "outside_berths": false,
+    "precision": 0.373,
+    "recall": 0.964,
+    "f1": 0.538,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.996
+   },
+   {
+    "sog_max_kn": 1.0,
+    "min_hours": 2.0,
+    "radius_nm": 0.5,
+    "outside_berths": true,
+    "precision": 0.833,
+    "recall": 0.958,
+    "f1": 0.891,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.975
+   },
+   {
+    "sog_max_kn": 1.0,
+    "min_hours": 2.0,
+    "radius_nm": 1.0,
+    "outside_berths": false,
+    "precision": 0.373,
+    "recall": 0.964,
+    "f1": 0.538,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.996
+   },
+   {
+    "sog_max_kn": 1.0,
+    "min_hours": 2.0,
+    "radius_nm": 1.0,
+    "outside_berths": true,
+    "precision": 0.833,
+    "recall": 0.958,
+    "f1": 0.891,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.975
+   },
+   {
+    "sog_max_kn": 2.0,
+    "min_hours": 1.0,
+    "radius_nm": 0.5,
+    "outside_berths": false,
+    "precision": 0.375,
+    "recall": 0.977,
+    "f1": 0.542,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.994
+   },
+   {
+    "sog_max_kn": 2.0,
+    "min_hours": 1.0,
+    "radius_nm": 0.5,
+    "outside_berths": true,
+    "precision": 0.772,
+    "recall": 0.971,
+    "f1": 0.861,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.973
+   },
+   {
+    "sog_max_kn": 2.0,
+    "min_hours": 1.0,
+    "radius_nm": 1.0,
+    "outside_berths": false,
+    "precision": 0.375,
+    "recall": 0.977,
+    "f1": 0.542,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.994
+   },
+   {
+    "sog_max_kn": 2.0,
+    "min_hours": 1.0,
+    "radius_nm": 1.0,
+    "outside_berths": true,
+    "precision": 0.772,
+    "recall": 0.971,
+    "f1": 0.861,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.973
+   },
+   {
+    "sog_max_kn": 2.0,
+    "min_hours": 2.0,
+    "radius_nm": 0.5,
+    "outside_berths": false,
+    "precision": 0.372,
+    "recall": 0.964,
+    "f1": 0.537,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.994
+   },
+   {
+    "sog_max_kn": 2.0,
+    "min_hours": 2.0,
+    "radius_nm": 0.5,
+    "outside_berths": true,
+    "precision": 0.77,
+    "recall": 0.958,
+    "f1": 0.854,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.973
+   },
+   {
+    "sog_max_kn": 2.0,
+    "min_hours": 2.0,
+    "radius_nm": 1.0,
+    "outside_berths": false,
+    "precision": 0.372,
+    "recall": 0.964,
+    "f1": 0.537,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.994
+   },
+   {
+    "sog_max_kn": 2.0,
+    "min_hours": 2.0,
+    "radius_nm": 1.0,
+    "outside_berths": true,
+    "precision": 0.77,
+    "recall": 0.958,
+    "f1": 0.854,
+    "ship_hours_waiting": 1048,
+    "ship_hours_not": 8360,
+    "false_waits_at_quays_share": 0.973
+   }
+  ]
+ },
+ "status": {
+  "stop_hours_outside_berths": 2854,
+  "said_at_anchor_share": 0.884,
+  "said_moored_share": 0.081,
+  "said_other_share": 0.035,
+  "waits_without_anchor_status_share": 0.038,
+  "by_length": [
+   {
+    "length": "100-149 m",
+    "hours": 1360,
+    "said_at_anchor_share": 0.826,
+    "said_moored_share": 0.136,
+    "said_other_share": 0.038,
+    "waits_without_anchor_status_share": 0.044
+   },
+   {
+    "length": "150-199 m",
+    "hours": 820,
+    "said_at_anchor_share": 0.929,
+    "said_moored_share": 0.048,
+    "said_other_share": 0.023,
+    "waits_without_anchor_status_share": 0.024
+   },
+   {
+    "length": "200-249 m",
+    "hours": 322,
+    "said_at_anchor_share": 0.941,
+    "said_moored_share": 0.025,
+    "said_other_share": 0.034,
+    "waits_without_anchor_status_share": 0.035
+   },
+   {
+    "length": "250 m+",
+    "hours": 352,
+    "said_at_anchor_share": 0.952,
+    "said_moored_share": 0.0,
+    "said_other_share": 0.048,
+    "waits_without_anchor_status_share": 0.048
+   }
+  ]
+ },
+ "waits": {
+  "total": 224,
+  "cut_by_window_edge": 84,
+  "longest_possible_h": 72.0,
+  "by_type_length": [
+   {
+    "type": "Cargo",
+    "length": "100-149 m",
+    "ships": 38,
+    "waits": 45,
+    "median_h": 9.0,
+    "p90_h": 26.6,
+    "ship_hours": 555.7
+   },
+   {
+    "type": "Cargo",
+    "length": "150-199 m",
+    "ships": 34,
+    "waits": 50,
+    "median_h": 5.3,
+    "p90_h": 26.9,
+    "ship_hours": 458.7
+   },
+   {
+    "type": "Cargo",
+    "length": "200-249 m",
+    "ships": 11,
+    "waits": 16,
+    "median_h": 8.7,
+    "p90_h": 45.6,
+    "ship_hours": 250.2
+   },
+   {
+    "type": "Cargo",
+    "length": "250 m+",
+    "ships": 8,
+    "waits": 8,
+    "median_h": 2.4,
+    "p90_h": 47.0,
+    "ship_hours": 67.1
+   },
+   {
+    "type": "Tanker",
+    "length": "100-149 m",
+    "ships": 37,
+    "waits": 69,
+    "median_h": 6.4,
+    "p90_h": 27.8,
+    "ship_hours": 780.3
+   },
+   {
+    "type": "Tanker",
+    "length": "150-199 m",
+    "ships": 13,
+    "waits": 16,
+    "median_h": 13.8,
+    "p90_h": 66.1,
+    "ship_hours": 340.2
+   },
+   {
+    "type": "Tanker",
+    "length": "200-249 m",
+    "ships": 3,
+    "waits": 3,
+    "median_h": 23.8,
+    "p90_h": 32.1,
+    "ship_hours": 69.1
+   },
+   {
+    "type": "Tanker",
+    "length": "250 m+",
+    "ships": 10,
+    "waits": 17,
+    "median_h": 5.0,
+    "p90_h": 65.8,
+    "ship_hours": 277.0
+   }
+  ],
+  "groups_hidden_fewer_than_3_ships": 0,
+  "starts_by_hour_utc": [
+   7,
+   5,
+   11,
+   2,
+   5,
+   8,
+   6,
+   8,
+   10,
+   7,
+   13,
+   5,
+   4,
+   8,
+   12,
+   8,
+   9,
+   7,
+   9,
+   10,
+   9,
+   11,
+   7,
+   7
+  ],
+  "cells": [
+   {
+    "lat": 57.65,
+    "lon": 10.65,
+    "near": "Skagen",
+    "near_nm": 5,
+    "ships": 26,
+    "ship_hours": 700.2
+   },
+   {
+    "lat": 57.55,
+    "lon": 11.65,
+    "near": "Gothenburg",
+    "near_nm": 12,
+    "ships": 28,
+    "ship_hours": 303.0
+   },
+   {
+    "lat": 54.05,
+    "lon": 14.25,
+    "near": "Swinoujscie",
+    "near_nm": 8,
+    "ships": 9,
+    "ship_hours": 149.7
+   },
+   {
+    "lat": 57.65,
+    "lon": 10.75,
+    "near": "Skagen",
+    "near_nm": 7,
+    "ships": 8,
+    "ship_hours": 148.4
+   },
+   {
+    "lat": 54.25,
+    "lon": 11.95,
+    "near": "Rostock",
+    "near_nm": 7,
+    "ships": 4,
+    "ship_hours": 118.0
+   },
+   {
+    "lat": 57.65,
+    "lon": 10.55,
+    "near": "Skagen",
+    "near_nm": 4,
+    "ships": 4,
+    "ship_hours": 99.6
+   },
+   {
+    "lat": 55.95,
+    "lon": 12.65,
+    "near": "Helsingør",
+    "near_nm": 6,
+    "ships": 3,
+    "ship_hours": 64.9
+   },
+   {
+    "lat": 54.55,
+    "lon": 10.35,
+    "near": "Kiel",
+    "near_nm": 13,
+    "ships": 3,
+    "ship_hours": 59.6
+   },
+   {
+    "lat": 57.65,
+    "lon": 11.65,
+    "near": "Gothenburg",
+    "near_nm": 9,
+    "ships": 4,
+    "ship_hours": 41.0
+   },
+   {
+    "lat": 54.05,
+    "lon": 7.75,
+    "near": "Kiel",
+    "near_nm": 87,
+    "ships": 3,
+    "ship_hours": 6.6
+   }
+  ]
+ },
+ "note": "Aggregates only. A group or cell is shown when at least 3 different ships are in it. Waits are cut at the edges of the days read, so the longest are counted short."
+}
