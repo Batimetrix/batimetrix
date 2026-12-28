@@ -17,6 +17,7 @@ on:
 permissions:
   contents: write
   actions: write      # heartbeat.py starts runs that GitHub's scheduler skipped
+  issues: write       # ice_rules.py opens, refreshes or withdraws rule proposals
 
 concurrency:
   group: baltic-forecast
@@ -64,6 +65,17 @@ jobs:
           COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUS_USERNAME }}
           COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUS_PASSWORD }}
         run: python baltic_ice.py --snapshot aisbranch/winter
+
+      # Tirion proposes, a person approves: the chart-versus-model log (winter/charts_log.json) and,
+      # when the model stays far under the observed ice at a port for days, a proposal issue labelled
+      # "tirion-proposal". Nothing changes until a maintainer adds "proposal-approved" (proposal_approve.yml).
+      - name: Ice chart log and rule proposals
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python ice_rules.py log --winter aisbranch/winter
+          python ice_rules.py propose --winter aisbranch/winter --rules rules.json
 
       - name: Save it on the ais-baltic branch
         run: |

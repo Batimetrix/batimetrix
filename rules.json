@@ -1,0 +1,5 @@
+{
+ "schema": "tirion.rules/1",
+ "note": "Rules that change a decision. Each was proposed by Tirion from evidence and approved by a maintainer on its GitHub issue (ice_rules.py). The site applies ice_chart_floor only while the ice chart is fresh (3 days) and in season.",
+ "rules": []
+}

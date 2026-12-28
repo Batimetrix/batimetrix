@@ -1,0 +1,49 @@
+# Applies a rule change Tirion proposed (ice_rules.py apply). Runs when the label "proposal-approved"
+# is added to an issue - only maintainers (triage or write access) can add labels. The script checks
+# that Tirion opened the issue, that it is open and that it names a known rule and port; then rules.json
+# is committed to main, the site redeploys and the issue is closed with a note. B4 and T9 check daily
+# that the rule is applied exactly as approved. To undo a rule, remove its entry from rules.json.
+name: Proposal approve
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: rules-main
+  cancel-in-progress: false
+  queue: max          # runs wait their turn (up to 100); the default keeps only one pending run and cancels the rest
+
+jobs:
+  apply:
+    if: github.event.label.name == 'proposal-approved'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check the proposal and write rules.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          SENDER: ${{ github.event.sender.login }}
+        run: python3 ice_rules.py apply --issue "$ISSUE" --rules rules.json
+
+      - name: Commit to main
+        env:
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rules.json
+          git commit -q -m "Rule approved on issue #$ISSUE (proposal-approved)" || exit 0
+          for i in 1 2 3; do
+            git push -q origin HEAD:main && exit 0
+            git pull -q --rebase origin main || true
+            sleep 5
+          done
+          exit 1

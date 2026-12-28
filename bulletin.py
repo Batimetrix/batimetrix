@@ -77,6 +77,9 @@ WINDOW_H = 24
 MEANINGFUL_PTS = 1.0          # a smaller difference is inside the model's error: "any time"
 FAR_GAIN_PTS = 3.0            # worth mentioning a later OTD when it saves at least this much
 ICE_LIMIT = 0.15              # sea-ice cover the model does not handle
+RULES_PATH = os.environ.get("RULES_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "rules.json"))
+CHART_RULE_MAX_D = 3          # an ice chart older than this is not used by a rule (the model stays)
+PROPOSALS_URL = "https://github.com/Batimetrix/batimetrix/issues?q=label%3Atirion-proposal"
 STALE_H = 30                  # a Baltic feed older than this is shown with a warning
 SKIP_ROUTES = {"karadeniz_sakin"}   # demo route, not a port pair
 # Reference ship fuel: EU MRV 2025 median for general cargo ships, 34.9 kg/nm at their median
@@ -300,6 +303,44 @@ def dk_waits(now_wall=None):
     return {"report": rep, "error": None}
 
 
+_rules_cache = {"mtime": None, "data": {"rules": []}}
+
+
+def rules_in_force():
+    """rules.json: the rule changes a maintainer approved on a Tirion proposal (ice_rules.py)."""
+    try:
+        mt = os.path.getmtime(RULES_PATH)
+        if mt != _rules_cache["mtime"]:
+            with open(RULES_PATH, encoding="utf-8") as f:
+                d = json.load(f)
+            ok = [r for r in d.get("rules") or [] if isinstance(r, dict) and r.get("rule") and r.get("locode")
+                  and r.get("issue") and r.get("approved_by") and r.get("approved_utc")]
+            _rules_cache.update(mtime=mt, data={"rules": ok, "note": d.get("note")})
+    except (OSError, ValueError):
+        _rules_cache.update(mtime=None, data={"rules": []})
+    return _rules_cache["data"]
+
+
+def chart_floors(now_ts=None):
+    """{locode: {...}} for the ports where an approved ice_chart_floor rule applies now: the ice chart
+    is in season, at most CHART_RULE_MAX_D days old and has a value for the port."""
+    now_ts = time.time() if now_ts is None else now_ts
+    rs = [r for r in rules_in_force()["rules"] if r["rule"] == "ice_chart_floor"]
+    if not rs:
+        return {}
+    ch, _ = ice_charts()
+    ct = _ts((ch or {}).get("chart_time"))
+    fresh = bool(ch and ch.get("in_season") and ct is not None and now_ts - ct <= CHART_RULE_MAX_D * 86400)
+    by = {p.get("locode"): p for p in (ch or {}).get("ports") or []}
+    out = {}
+    for r in rs:
+        p = by.get(r["locode"])
+        if fresh and p and p.get("conc_mean") is not None:
+            out[r["locode"]] = {"pct": float(p["conc_mean"]), "chart_time": ch.get("chart_time"),
+                                "issue": r["issue"], "rule": r["id"] if r.get("id") else f"ice_chart_floor:{r['locode']}"}
+    return out
+
+
 def baltic(now_ts, feed=None):
     if feed is None:
         feed, err = _baltic_feed(time.time())
@@ -309,6 +350,7 @@ def baltic(now_ts, feed=None):
         return {"sea": "baltic", "routes": [], "error": err or "no Baltic feed yet"}
     issued = _ts(feed.get("issued_utc"))
     age_h = None if issued is None else round((now_ts - issued) / 3600.0, 1)
+    floors = chart_floors(time.time())
     out = []
     for r in feed.get("routes", []):
         first = _ts(r.get("first_dep_utc"))
@@ -321,14 +363,22 @@ def baltic(now_ts, feed=None):
         if s is None:
             continue
         notes = []
-        if (_f(r.get("ice_max")) or 0) > ICE_LIMIT:
+        ice_model = _f(r.get("ice_max"))
+        ice_eff, ice_rule = ice_model, None
+        for code in (r.get("from"), r.get("to")):          # an approved rule: the chart is the floor at this port
+            fl = floors.get(code)
+            if fl and fl["pct"] / 100.0 > (ice_eff or 0):
+                ice_eff = round(fl["pct"] / 100.0, 3)
+                ice_rule = {"rule": fl["rule"], "locode": code, "issue": fl["issue"], "chart_time": fl["chart_time"],
+                            "chart_pct": fl["pct"]}
+        if (ice_eff or 0) > ICE_LIMIT:
             notes.append("ice")
         if r.get("cut_at_model_edge"):
             notes.append("cut")
         out.append(dict(_iso_fields(s), key=r.get("key"), direction="out",
                         from_name=r.get("from_name") or r.get("from"), to_name=r.get("to_name") or r.get("to"),
                         from_code=r.get("from"), to_code=r.get("to"), route_nm=_f(r.get("route_nm")),
-                        ice_max=_f(r.get("ice_max")), warnings=[], notes=notes,
+                        ice_max=ice_model, ice_eff=ice_eff, ice_rule=ice_rule, warnings=[], notes=notes,
                         fuel_calm_t=round(REF_KG_NM * _f(r.get("route_nm")) / 1000.0, 2) if _f(r.get("route_nm")) else None,
                         ets_share=ets_share(r.get("from"), r.get("to")), co2_per_fuel=CO2_PER_FUEL))
     out.sort(key=lambda r: (-r["gain24"] if "ice" not in r["notes"] else 99, r["from_name"]))
@@ -689,9 +739,15 @@ def ice_summary(now=None):
     by = {r["locode"]: {k: r[k] for k in ("conc_mean", "conc_max", "share_ice", "thick_mean_cm", "thick_max_cm",
                                           "model_conc_mean", "cells") if k in r}
           for r in (ch or {}).get("ports") or []}
+    floors = chart_floors()
+    in_force = {r["locode"]: r for r in rules_in_force()["rules"] if r["rule"] == "ice_chart_floor"}
     for x in ports:
         if x["locode"] in by:
             x["chart"] = by[x["locode"]]
+        if x["locode"] in in_force:
+            r = in_force[x["locode"]]
+            x["rule"] = {"rule": r.get("id"), "issue": r["issue"], "approved_utc": r["approved_utc"],
+                         "applies_now": x["locode"] in floors}
     charts = {"error": ch_err, "chart_time": (ch or {}).get("chart_time"), "in_season": (ch or {}).get("in_season"),
               "made_utc": (ch or {}).get("made_utc"), "agreement": (ch or {}).get("agreement"),
               "model": (ch or {}).get("model"), "radius_km": (ch or {}).get("radius_km"),
@@ -1014,6 +1070,18 @@ def register(app, limiter, routes_meta):
 
     app.add_url_rule("/api/bosphorus", "api_bosphorus", limiter.limit("30 per minute")(api_bosphorus))
 
+    def api_rules():
+        rs = rules_in_force()
+        fl = chart_floors()
+        b = baltic(time.time())
+        applied = [{"key": r["key"], "rule": r["ice_rule"]["rule"], "locode": r["ice_rule"]["locode"],
+                    "issue": r["ice_rule"]["issue"], "ice_model": r.get("ice_max"), "ice_eff": r.get("ice_eff")}
+                   for r in b.get("routes") or [] if r.get("ice_rule")]
+        resp = jsonify({"rules": rs["rules"], "note": rs.get("note"), "applies_now": fl, "applied_routes": applied,
+                        "chart_max_days": CHART_RULE_MAX_D, "proposals": PROPOSALS_URL})
+        resp.headers["Cache-Control"] = "public, max-age=600"
+        return resp
+
     def api_ice():
         resp = jsonify(ice_summary())
         resp.headers["Cache-Control"] = "public, max-age=600"
@@ -1038,6 +1106,8 @@ def register(app, limiter, routes_meta):
         return resp
 
     app.add_url_rule("/api/ice", "api_ice", limiter.limit("30 per minute")(api_ice))
+
+    app.add_url_rule("/api/rules", "api_rules", limiter.limit("30 per minute")(api_rules))
     app.add_url_rule("/api/sources", "api_sources", limiter.limit("30 per minute")(api_sources))
     app.add_url_rule("/api/act", "api_act", limiter.limit("30 per minute")(api_act))
 
@@ -1173,7 +1243,7 @@ const T={
   bs:"Black Sea",bal:"Baltic Sea",route:"Route",now:"Leave now",bsl:"Best within slack",gain:"Saves",adv:"Advice",
   otd:"Best in forecast",curve:"Next days",notes:"Notes",wait:"Wait until",nowa:"Leave now / any time",
   pts:"pts",fc:"forecast",wind:"wind run",gen:"Updated",age:"h old",stale:"This Baltic forecast is older than 30 hours; the next run will replace it.",
-  ice:"sea ice",cut:"route partly outside model",warn:"NAVAREA",none:"No routes with forecast data right now.",
+  ice:"sea ice",ice_chart:"(ice chart)",ice_rule_t:(p,n)=>`At ${p} the observed ice chart is used as the floor for ice (rule approved on issue #${n}).`,cut:"route partly outside model",warn:"NAVAREA",none:"No routes with forecast data right now.",
   src:"Sources",hs:"max wave",slot:"slot",nofeed:"Baltic forecast not available right now.",gw:"In force in the area:",
   noslack:(h,c,b)=>`Without slack: ${h} h of ship time ≈ ${c}; pays only below ${b}/day`,more:"More slack would help:"},
  tr:{title:"Kalkış bülteni",back:"Platforma dön",arr:"Erken varışlar",bos:"Boğaz penceresi",ice:"Buz penceresi",loading:"Yükleniyor…",
@@ -1186,7 +1256,7 @@ const T={
   bs:"Karadeniz",bal:"Baltık Denizi",route:"Rota",now:"Şimdi kalkış",bsl:"Pay içinde en iyi",gain:"Kazanç",adv:"Öneri",
   otd:"Tahmindeki en iyi",curve:"Önümüzdeki günler",notes:"Notlar",wait:"Bekle:",nowa:"Şimdi / her saat uygun",
   pts:"puan",fc:"tahmin",wind:"rüzgâr",gen:"Güncellendi",age:"saat önce",stale:"Bu Baltık tahmini 30 saatten eski; bir sonraki çalışma yenileyecek.",
-  ice:"deniz buzu",cut:"rota kısmen model dışında",warn:"NAVAREA",none:"Şu an tahmin verisi olan rota yok.",
+  ice:"deniz buzu",ice_chart:"(buz haritası)",ice_rule_t:(p,n)=>`${p} limanında gözlenen buz haritası, buz için alt sınır olarak kullanılıyor (kural #${n} numaralı issue'da onaylandı).`,cut:"rota kısmen model dışında",warn:"NAVAREA",none:"Şu an tahmin verisi olan rota yok.",
   src:"Kaynaklar",hs:"maks. dalga",slot:"saat",nofeed:"Baltık tahmini şu an alınamıyor.",gw:"Bölgede yürürlükte:",
   noslack:(h,c,b)=>`Pay yoksa: ${h} saatlik gemi zamanı ≈ ${c}; ancak günlük ${b} altındaysa kârlı`,more:"Daha fazla pay olsa:"}};
 let L=(new URLSearchParams(location.search).get("lang"))||((navigator.language||"").toLowerCase().startsWith("tr")?"tr":"en");
@@ -1229,7 +1299,7 @@ function advice(r,e){
 }
 function notes(r,sea){
   let h="";
-  (r.notes||[]).forEach(n=>h+=`<span class="tag ${n==="ice"?"ice":""}">${t(n)}${n==="ice"&&r.ice_max!=null?" "+Math.round(r.ice_max*100)+"%":""}</span>`);
+  (r.notes||[]).forEach(n=>{const iv=r.ice_eff!=null?r.ice_eff:r.ice_max;h+=`<span class="tag ${n==="ice"?"ice":""}"${n==="ice"&&r.ice_rule?` title="${esc(t("ice_rule_t")(r.ice_rule.locode,r.ice_rule.issue))}"`:""}>${t(n)}${n==="ice"&&iv!=null?" "+Math.round(iv*100)+"%":""}${n==="ice"&&r.ice_rule?" "+esc(t("ice_chart")):""}</span>`;});
   (r.warnings||[]).forEach(w=>h+=`<a class="tag w" href="${esc(sea.warnings_url||"#")}" target="_blank" rel="noopener" title="${esc(w.subject)}">${t("warn")} ${esc(w.id)}</a>`);
   if(r.best24&&r.best24.max_hs!=null)h+=`<span class="tag">${t("hs")} ${r.best24.max_hs} m</span>`;
   return h;
@@ -2508,7 +2578,7 @@ const T={
   check:"Check a ship",port:"Port",cls:"Ice class",dwt:"Deadweight (t)",eta:"ETA (UTC)",go:"Check",
   yes:"Qualifies for icebreaker assistance at its ETA.",until:"The window closes {t}: a stricter restriction ({r}) starts then; arrive before it.",open:"No stricter restriction is announced.",
   no:"Does not qualify at its ETA (in force: {r}).",from:"It qualifies again from {t}.",never:"No easing is announced.",
-  ports:"Ports with a restriction in force or announced",col_p:"Port",col_n:"In force now",col_x:"Announced",col_c:"Observed ice at the approach",open_w:"open water",chart_h:"Observed ice: FMI and SMHI ice chart of {t} (Copernicus Marine), within {r} km of each port. The Baltic model Tirion uses for its routes showed {m} on average, {b} points {dir} the chart (mean difference {a} points, {n} ports with ice).",chart_off:"The FMI and SMHI ice charts are drawn in the ice season only; none in the last days.",above:"above",below:"below",model_k:"model",none:"none",since:"since {t}",
+  ports:"Ports with a restriction in force or announced",col_p:"Port",col_n:"In force now",col_x:"Announced",col_c:"Observed ice at the approach",rule_on:"Used for Tirion's decisions here (rule approved on issue #{n})",rule_wait:"Rule approved on issue #{n}; not used now: no fresh ice chart",open_w:"open water",chart_h:"Observed ice: FMI and SMHI ice chart of {t} (Copernicus Marine), within {r} km of each port. The Baltic model Tirion uses for its routes showed {m} on average, {b} points {dir} the chart (mean difference {a} points, {n} ports with ice).",chart_off:"The FMI and SMHI ice charts are drawn in the ice season only; none in the last days.",above:"above",below:"below",model_k:"model",none:"none",since:"since {t}",
   cnt:"{a} ports have a restriction in force now and {b} only an announced one; {c} list only last winter's restrictions, all ended (not shown).",
   nodata:"No restrictions are in force or announced right now.",src_live:"read live from Digitraffic {t}",src_snap:"from the last snapshot ({t}): the live source did not answer",
   err:"The restrictions could not be read right now.",
@@ -2519,7 +2589,7 @@ const T={
   check:"Bir gemiyi kontrol et",port:"Liman",cls:"Buz sınıfı",dwt:"Tonaj (t)",eta:"ETA (UTC)",go:"Kontrol et",
   yes:"ETA'sında buzkıran yardımı alabilir.",until:"Pencere {t} tarihinde kapanıyor: o gün daha sıkı bir kısıtlama ({r}) başlıyor; ondan önce var.",open:"Daha sıkı bir kısıtlama duyurulmadı.",
   no:"ETA'sında yardım alamaz (yürürlükte: {r}).",from:"{t} tarihinden itibaren yeniden alabilir.",never:"Duyurulmuş bir gevşeme yok.",
-  ports:"Kısıtlaması yürürlükte ya da duyurulmuş limanlar",col_p:"Liman",col_n:"Şu an yürürlükte",col_x:"Duyurulan",col_c:"Yaklaşmada gözlenen buz",open_w:"açık su",chart_h:"Gözlenen buz: FMI ve SMHI'nin {t} tarihli buz haritası (Copernicus Marine), her limanın {r} km çevresi. Tirion'un rotalarda kullandığı Baltık modeli ortalama {m} gösterdi; haritanın {b} puan {dir} (ortalama fark {a} puan, buzlu {n} liman).",chart_off:"FMI ve SMHI buz haritaları yalnızca buz sezonunda çizilir; son günlerde harita yok.",above:"üstünde",below:"altında",model_k:"model",none:"yok",since:"{t} tarihinden beri",
+  ports:"Kısıtlaması yürürlükte ya da duyurulmuş limanlar",col_p:"Liman",col_n:"Şu an yürürlükte",col_x:"Duyurulan",col_c:"Yaklaşmada gözlenen buz",rule_on:"Burada Tirion'un kararlarında kullanılıyor (kural #{n} numaralı issue'da onaylandı)",rule_wait:"Kural #{n} numaralı issue'da onaylandı; şu an kullanılmıyor: taze buz haritası yok",open_w:"açık su",chart_h:"Gözlenen buz: FMI ve SMHI'nin {t} tarihli buz haritası (Copernicus Marine), her limanın {r} km çevresi. Tirion'un rotalarda kullandığı Baltık modeli ortalama {m} gösterdi; haritanın {b} puan {dir} (ortalama fark {a} puan, buzlu {n} liman).",chart_off:"FMI ve SMHI buz haritaları yalnızca buz sezonunda çizilir; son günlerde harita yok.",above:"üstünde",below:"altında",model_k:"model",none:"yok",since:"{t} tarihinden beri",
   cnt:"{a} limanda şu an yürürlükte kısıtlama var, {b} limanda yalnızca duyurulmuş bir kısıtlama var; {c} liman yalnızca geçen kışın bitmiş kısıtlamalarını listeliyor (gösterilmiyor).",
   nodata:"Şu an yürürlükte ya da duyurulmuş bir kısıtlama yok.",src_live:"Digitraffic'ten canlı okundu {t}",src_snap:"son kayıttan ({t}): canlı kaynak cevap vermedi",
   err:"Kısıtlamalar şu an okunamadı.",
@@ -2534,16 +2604,18 @@ const fill=(s,o)=>s.replace(/\{(\w+)\}/g,(m,k)=>o[k]!=null?o[k]:m);
 const d16=s=>s?s.slice(0,16).replace("T"," "):"";
 function chartCell(c){
   if(!c||!c.cells)return "–";
-  if(!c.share_ice)return esc(t("open_w"))+(c.model_conc_mean>=5?`<small>${esc(t("model_k"))} %${Math.round(c.model_conc_mean)}</small>`:"");
-  return `%${Math.round(c.conc_mean)}${c.thick_mean_cm?` · ${c.thick_mean_cm} cm`:""}<small>${esc(t("model_k"))} ${c.model_conc_mean!=null?"%"+Math.round(c.model_conc_mean):"–"}</small>`;}
+  if(!c.share_ice)return esc(t("open_w"))+(c.model_conc_mean>=5?`<small>${esc(t("model_k"))} ${pct(c.model_conc_mean)}</small>`:"");
+  return `${pct(c.conc_mean)}${c.thick_mean_cm?` · ${c.thick_mean_cm} cm`:""}<small>${esc(t("model_k"))} ${c.model_conc_mean!=null?pct(c.model_conc_mean):"–"}</small>`;}
+function ruleCell(r){if(!r)return "";return `<small class="${r.applies_now?"":"mut"}">${esc(fill(t(r.applies_now?"rule_on":"rule_wait"),{n:r.issue}))}</small>`;}
 function chartLine(){
   const C=DATA.charts||{};
   if(!C.in_season)return C.made_utc?`<p class="sub" style="white-space:normal;margin-top:10px">${esc(t("chart_off"))}</p>`:"";
   const A=C.agreement||{};if(!A.n)return "";
   const iced=(DATA.ports||[]).filter(p=>p.chart&&p.chart.share_ice);
   const m=iced.length?iced.reduce((s,p)=>s+(p.chart.model_conc_mean||0),0)/iced.length:0;
-  return `<p class="sub" style="white-space:normal;margin-top:10px">${esc(fill(t("chart_h"),{t:d16(C.chart_time),r:C.radius_km,m:"%"+Math.round(m),b:dn(Math.abs(A.bias_pct)),dir:t(A.bias_pct>=0?"above":"below"),a:dn(A.mae_pct),n:A.n}))}</p>`;}
+  return `<p class="sub" style="white-space:normal;margin-top:10px">${esc(fill(t("chart_h"),{t:d16(C.chart_time),r:C.radius_km,m:pct(m),b:dn(Math.abs(A.bias_pct)),dir:t(A.bias_pct>=0?"above":"below"),a:dn(A.mae_pct),n:A.n}))}</p>`;}
 function dn(x){return Number(x).toLocaleString(L==="tr"?"tr-TR":"en-GB",{maximumFractionDigits:1});}
+function pct(x){return L==="tr"?"%"+Math.round(x):Math.round(x)+" %";}
 function render(){
   document.documentElement.lang=L;
   document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
@@ -2564,7 +2636,7 @@ function render(){
   if(C.with_any)h+=`<p class="sub" style="white-space:normal">${fill(t("cnt"),{a:C.in_force,b:C.announced,c:C.last_season})}</p>`;
   if(!ports.length)h+=`<p class="sub">${t("nodata")}</p>`;
   else{h+=`<div class="tw"><table><thead><tr><th>${t("col_p")}</th><th>${t("col_n")}</th><th>${t("col_x")}</th><th>${t("col_c")}</th></tr></thead><tbody>`;
-    ports.forEach(p=>{h+=`<tr><td>${esc(p.name)}<small>${esc(p.locode)}</small></td><td>${p.now?esc(p.now):t("none")}${p.since?`<small>${fill(t("since"),{t:d16(p.since)})}</small>`:""}</td><td>${p.next.length?p.next.map(n=>`${esc(n.start.slice(0,10))}: ${esc(n.text)}`).join("<br>"):"–"}</td><td>${chartCell(p.chart)}</td></tr>`;});
+    ports.forEach(p=>{h+=`<tr><td>${esc(p.name)}<small>${esc(p.locode)}</small></td><td>${p.now?esc(p.now):t("none")}${p.since?`<small>${fill(t("since"),{t:d16(p.since)})}</small>`:""}</td><td>${p.next.length?p.next.map(n=>`${esc(n.start.slice(0,10))}: ${esc(n.text)}`).join("<br>"):"–"}</td><td>${chartCell(p.chart)}${ruleCell(p.rule)}</td></tr>`;});
     h+=`</tbody></table></div>`;h+=chartLine();}
   document.getElementById("out").innerHTML=h;
   document.getElementById("foot").innerHTML=`<p>${esc(t("note"))}</p><p>${DATA.source==="live"?esc(fill(t("src_live"),{t:d16(DATA.fetched_utc)})):""} · ${esc(DATA.attribution)} · <a href="/api/ice">/api/ice</a> · <a href="https://github.com/Batimetrix/batimetrix/blob/main/ice_window.py" target="_blank" rel="noopener">ice_window.py</a></p><p><a class="btn" href="${esc((DATA.act_form||"/act")+"?lang="+L)}">${esc(t("act"))}</a></p>`;

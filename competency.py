@@ -44,6 +44,8 @@ WINDOW_H = 24
 MEANINGFUL = 1.0
 FAR_GAIN = 3.0
 ICE_LIMIT = 0.15
+KNOWN_RULES = {"ice_chart_floor"}
+CHART_RULE_MAX_D = 3
 FRESH_H, STALE_H = 30, 48
 ETS_CO2 = 3.151
 BS_ROUTE = "istanbul_trabzon"
@@ -394,17 +396,72 @@ def cq_fresh(site, ctx, sea_name):
     return st, ans, checks, {"call": "/api/bulletin"}
 
 
+def _rules(site, ctx):
+    if "rules" not in ctx:
+        try:
+            ctx["rules"] = site.get("/api/rules")
+        except Exception:  # noqa: an older site without the rules object
+            ctx["rules"] = {}
+    return ctx["rules"] or {}
+
+
 def cq_ice(site, ctx):
     s = sea(ctx["bulletin"], "baltic") or {}
     rs = [r for r in s.get("routes") or [] if r.get("ice_max") is not None]
-    bad = [r["key"] for r in rs if ("ice" in (r.get("notes") or [])) != (r["ice_max"] > ICE_LIMIT)]
+    in_force = {r.get("id") for r in _rules(site, ctx).get("rules") or []}
+    used = lambda r: r["ice_eff"] if r.get("ice_eff") is not None else r["ice_max"]
+    bad = [r["key"] for r in rs if ("ice" in (r.get("notes") or [])) != (used(r) > ICE_LIMIT)]
+    changed = [r for r in rs if abs(used(r) - r["ice_max"]) > 1e-6]
+    unexplained = [r["key"] for r in changed if not (r.get("ice_rule") or {}).get("rule") in in_force]
+    lowered = [r["key"] for r in changed if used(r) < r["ice_max"]]
     checks = [check("routes with an ice value", bool(rs), f"{len(rs)}"),
-              check(f"'ice' flag exactly where ice cover > {ICE_LIMIT}", not bad, ", ".join(bad))]
-    n = sum(1 for r in rs if r["ice_max"] > ICE_LIMIT)
-    mx = max((r["ice_max"] for r in rs), default=0)
-    ans = {"en": f"{n} of {len(rs)} Baltic routes cross ice the model cannot handle (max cover {mx:.0%}).",
-           "tr": f"{len(rs)} Baltık rotasından {n} tanesi modelin taşıyamayacağı buzdan geçiyor (en yüksek örtü %{mx * 100:.0f})."}
-    return status_of(checks), ans, checks, {"call": "/api/bulletin"}
+              check(f"'ice' flag exactly where the ice used is > {ICE_LIMIT}", not bad, ", ".join(bad)),
+              check("the ice used differs from the model only through a rule in force", not unexplained, ", ".join(unexplained)),
+              check("a rule only raises the ice, never lowers it", not lowered, ", ".join(lowered))]
+    n = sum(1 for r in rs if used(r) > ICE_LIMIT)
+    mx = max((used(r) for r in rs), default=0)
+    by_rule = f" {len(changed)} of them through an approved rule (observed ice chart as the floor)." if changed else ""
+    by_rule_tr = f" Bunların {len(changed)} tanesi onaylı bir kuralla (gözlenen buz haritası alt sınır)." if changed else ""
+    ans = {"en": f"{n} of {len(rs)} Baltic routes cross ice the model cannot handle (max cover {mx:.0%}).{by_rule}",
+           "tr": f"{len(rs)} Baltık rotasından {n} tanesi modelin taşıyamayacağı buzdan geçiyor (en yüksek örtü %{mx * 100:.0f}).{by_rule_tr}"}
+    return status_of(checks), ans, checks, {"call": "/api/bulletin, /api/rules"}
+
+
+def cq_rules(site, ctx):
+    """T9: a rule that changes a decision is in force only with a person's approval on record, and is
+    applied only as approved (ice_chart_floor: only while the ice chart is fresh)."""
+    body = _rules(site, ctx)
+    if "rules" not in body:
+        return "gap", {"en": "No rules object yet.", "tr": "Henüz kural nesnesi yok."}, \
+            [check("/api/rules answers", False, "")], {"call": "/api/rules"}
+    rs = body.get("rules") or []
+    ids = {r.get("id") for r in rs}
+    no_appr = [r.get("id") or "?" for r in rs if not (r.get("issue") and r.get("approved_by") and r.get("approved_utc"))]
+    unknown = [r.get("id") or "?" for r in rs if r.get("rule") not in KNOWN_RULES]
+    order = [r.get("id") for r in rs if r.get("proposed_utc") and p(r.get("approved_utc")) and p(r["proposed_utc"])
+             and p(r["approved_utc"]) < p(r["proposed_utc"])]
+    max_d = CHART_RULE_MAX_D            # our own limit, not the one the site reports
+    stale = [lc for lc, f in (body.get("applies_now") or {}).items()
+             if not p(f.get("chart_time")) or (now_utc() - p(f["chart_time"])).total_seconds() > max_d * 86400]
+    s = sea(ctx.get("bulletin") or {}, "baltic") or {}
+    cited = [r for r in s.get("routes") or [] if r.get("ice_rule")] + list(body.get("applied_routes") or [])
+    orphan = sorted({x.get("key") for x in cited if (x.get("ice_rule") or x).get("rule") not in ids})
+    checks = [check("every rule in force carries its approval (issue, who, when)", not no_appr, ", ".join(no_appr)),
+              check("every rule is a known kind", not unknown, ", ".join(unknown)),
+              check("approved after it was proposed", not order, ", ".join(order)),
+              check(f"applied only with an ice chart at most {max_d} days old", not stale, ", ".join(stale)),
+              check("every changed value cites a rule in force", not orphan, ", ".join(orphan))]
+    names = ", ".join(f"{r.get('port') or r.get('locode')} (#{r.get('issue')}, {str(r.get('approved_utc'))[:10]})" for r in rs)
+    napp = len(body.get("applied_routes") or [])
+    ans = {"en": (f"{len(rs)} rule change(s) in force, each proposed by Tirion and approved by a person: {names}; "
+                  f"{napp} route value(s) changed by them now." if rs else
+                  "No rule change in force: Tirion proposes one on a GitHub issue when the evidence holds, and nothing "
+                  "changes before a person approves it."),
+           "tr": (f"Yürürlükte {len(rs)} kural değişikliği var; her biri Tirion'un önerisi ve bir insanın onayı: {names}; "
+                  f"şu an {napp} rota değeri bunlarla değişti." if rs else
+                  "Yürürlükte kural değişikliği yok: kanıt yeterli olunca Tirion GitHub'da öneri açar; bir insan onaylamadan "
+                  "hiçbir şey değişmez.")}
+    return status_of(checks), ans, checks, {"call": "/api/rules"}
 
 
 def cq_arrivals(site, ctx):
@@ -1109,6 +1166,10 @@ QUESTIONS = [
            "en": "Axiom: reported actual times (ACT) are well-formed, anonymous and checked, and a calibration learned "
                  "from them stays inside its guards."},
      "run": lambda s, c: cq_act(s, c)},
+    {"id": "T9", "sea": "core", "branch": "axiom", "kind": "axiom",
+     "q": {"tr": "Aksiyom: bir kararı değiştiren her kural, bir insanın onayıyla yürürlükte ve yalnızca onaylandığı gibi uygulanıyor.",
+           "en": "Axiom: every rule that changes a decision is in force only with a person's approval, and is applied only as approved."},
+     "run": lambda s, c: cq_rules(s, c)},
     {"id": "T8", "sea": "core", "branch": "axiom", "kind": "axiom",
      "q": {"tr": "Aksiyom: kayıt defterindeki her odak kapıyı bugün cevap veren bir soru kapsıyor.",
            "en": "Axiom: every focus gate in the registry is covered by a question that answered today."},
