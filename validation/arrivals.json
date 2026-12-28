@@ -1,31 +1,31 @@
 {
- "generated_utc": "2026-12-28T07:25:04Z",
+ "generated_utc": "2026-12-28T16:58:34Z",
  "coverage": {
-  "snapshots": 335,
+  "snapshots": 340,
   "from": "2026-12-18T12:45Z",
-  "to": "2026-12-28T07:17Z",
+  "to": "2026-12-28T15:05Z",
   "median_gap_h": 0.33,
-  "max_gap_h": 6.2
+  "max_gap_h": 6.5
  },
- "arrivals": 692,
- "in_ais_period": 592,
- "no_port_position": 71,
- "not_sampled": 292,
- "tracked": 229,
- "seen_near_port": 178,
- "waits": 23,
+ "arrivals": 713,
+ "in_ais_period": 614,
+ "no_port_position": 72,
+ "not_sampled": 303,
+ "tracked": 239,
+ "seen_near_port": 184,
+ "waits": 24,
  "wait_h": {
-  "median": 28.6,
-  "total": 592.0,
-  "per_tracked_arrival": 2.59
+  "median": 29.1,
+  "total": 622.0,
+  "per_tracked_arrival": 2.6
  },
- "priced": 16,
+ "priced": 17,
  "outside_ice_area": {
-  "waits": 20,
-  "wait_h_total": 508.0,
-  "fuel_saved_t": 104.4,
-  "co2_saved_t": 332.4,
-  "ets_eur": 28447.0
+  "waits": 21,
+  "wait_h_total": 538.0,
+  "fuel_saved_t": 107.1,
+  "co2_saved_t": 341.1,
+  "ets_eur": 29199.0
  },
  "ice_area": {
   "waits": 3,
@@ -43,11 +43,11 @@
    "ets_eur": 308.0
   },
   "tramp": {
-   "waits": 14,
-   "wait_h_total": 333.0,
-   "fuel_saved_t": 103.2,
-   "co2_saved_t": 328.9,
-   "ets_eur": 28140.0
+   "waits": 15,
+   "wait_h_total": 362.0,
+   "fuel_saved_t": 106.0,
+   "co2_saved_t": 337.6,
+   "ets_eur": 28891.0
   },
   "unknown": {
    "waits": 5,
@@ -62,19 +62,19 @@
    "waits": 12,
    "wait_h_total": 318.0,
    "fuel_saved_t": 94.4,
-   "co2_saved_t": 300.4,
-   "ets_eur": 25899.0,
+   "co2_saved_t": 300.5,
+   "ets_eur": 25907.0,
    "port": "FISKV",
    "median_wait_h": 29.1
   },
   {
-   "waits": 3,
-   "wait_h_total": 110.0,
-   "fuel_saved_t": 2.1,
-   "co2_saved_t": 6.6,
-   "ets_eur": 570.0,
+   "waits": 4,
+   "wait_h_total": 140.0,
+   "fuel_saved_t": 4.8,
+   "co2_saved_t": 15.2,
+   "ets_eur": 1314.0,
    "port": "FIUKI",
-   "median_wait_h": 42.6
+   "median_wait_h": 36.1
   },
   {
    "waits": 3,
