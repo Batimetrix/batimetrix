@@ -1,112 +1,164 @@
 {
- "generated_utc": "2026-12-21T15:44:04Z",
+ "generated_utc": "2026-12-28T07:25:04Z",
  "coverage": {
-  "snapshots": 95,
+  "snapshots": 335,
   "from": "2026-12-18T12:45Z",
-  "to": "2026-12-21T13:44Z",
+  "to": "2026-12-28T07:17Z",
   "median_gap_h": 0.33,
-  "max_gap_h": 5.8
+  "max_gap_h": 6.2
  },
- "arrivals": 294,
- "in_ais_period": 194,
- "no_port_position": 26,
- "not_sampled": 98,
- "tracked": 70,
- "seen_near_port": 54,
- "waits": 4,
+ "arrivals": 692,
+ "in_ais_period": 592,
+ "no_port_position": 71,
+ "not_sampled": 292,
+ "tracked": 229,
+ "seen_near_port": 178,
+ "waits": 23,
  "wait_h": {
-  "median": 4.5,
-  "total": 30.0,
-  "per_tracked_arrival": 0.43
+  "median": 28.6,
+  "total": 592.0,
+  "per_tracked_arrival": 2.59
  },
- "priced": 4,
+ "priced": 16,
  "outside_ice_area": {
-  "waits": 4,
-  "wait_h_total": 30.0,
-  "fuel_saved_t": 24.9,
-  "co2_saved_t": 79.6,
-  "ets_eur": 6863.0
+  "waits": 20,
+  "wait_h_total": 508.0,
+  "fuel_saved_t": 104.4,
+  "co2_saved_t": 332.4,
+  "ets_eur": 28447.0
  },
  "ice_area": {
-  "waits": 0,
-  "wait_h_total": 0.0,
-  "fuel_saved_t": 0.0,
-  "co2_saved_t": 0.0,
-  "ets_eur": 0.0
+  "waits": 3,
+  "wait_h_total": 84.0,
+  "fuel_saved_t": 1.4,
+  "co2_saved_t": 4.2,
+  "ets_eur": 366.0
  },
  "by_segment": {
+  "liner": {
+   "waits": 1,
+   "wait_h_total": 9.0,
+   "fuel_saved_t": 1.1,
+   "co2_saved_t": 3.6,
+   "ets_eur": 308.0
+  },
   "tramp": {
-   "waits": 4,
-   "wait_h_total": 30.0,
-   "fuel_saved_t": 24.9,
-   "co2_saved_t": 79.6,
-   "ets_eur": 6863.0
+   "waits": 14,
+   "wait_h_total": 333.0,
+   "fuel_saved_t": 103.2,
+   "co2_saved_t": 328.9,
+   "ets_eur": 28140.0
+  },
+  "unknown": {
+   "waits": 5,
+   "wait_h_total": 167.0,
+   "fuel_saved_t": 0.0,
+   "co2_saved_t": 0.0,
+   "ets_eur": 0.0
   }
  },
  "ports": [
   {
-   "waits": 2,
-   "wait_h_total": 21.0,
-   "fuel_saved_t": 6.0,
-   "co2_saved_t": 19.4,
-   "ets_eur": 1670.0,
-   "port": "FIKTK",
-   "median_wait_h": 10.4
+   "waits": 12,
+   "wait_h_total": 318.0,
+   "fuel_saved_t": 94.4,
+   "co2_saved_t": 300.4,
+   "ets_eur": 25899.0,
+   "port": "FISKV",
+   "median_wait_h": 29.1
+  },
+  {
+   "waits": 3,
+   "wait_h_total": 110.0,
+   "fuel_saved_t": 2.1,
+   "co2_saved_t": 6.6,
+   "ets_eur": 570.0,
+   "port": "FIUKI",
+   "median_wait_h": 42.6
+  },
+  {
+   "waits": 3,
+   "wait_h_total": 84.0,
+   "fuel_saved_t": 1.4,
+   "co2_saved_t": 4.2,
+   "ets_eur": 366.0,
+   "port": "FIRAA",
+   "median_wait_h": 36.9
   },
   {
    "waits": 2,
-   "wait_h_total": 9.0,
-   "fuel_saved_t": 18.8,
-   "co2_saved_t": 60.2,
-   "ets_eur": 5192.0,
-   "port": "FISKV",
-   "median_wait_h": 4.5
+   "wait_h_total": 41.0,
+   "fuel_saved_t": 1.1,
+   "co2_saved_t": 3.6,
+   "ets_eur": 308.0,
+   "port": "FIRAU",
+   "median_wait_h": 20.6
+  },
+  {
+   "waits": 3,
+   "wait_h_total": 39.0,
+   "fuel_saved_t": 6.8,
+   "co2_saved_t": 21.9,
+   "ets_eur": 1670.0,
+   "port": "FIKTK",
+   "median_wait_h": 17.8
   }
  ],
  "largest": [
+  {
+   "port": "FISKV",
+   "prev_port": "BEANR",
+   "ata": "2026-12-25T07:00:00Z",
+   "wait_h": 46.6,
+   "speed_kn": 12.2,
+   "jit_speed_kn": 8.5,
+   "fuel_saved_t": 15.563,
+   "ets_eur": 4228.9,
+   "mrv_type": "Oil tanker"
+  },
+  {
+   "port": "FISKV",
+   "prev_port": "SESTE",
+   "ata": "2026-12-25T17:20:00Z",
+   "wait_h": 29.6,
+   "speed_kn": 14.8,
+   "jit_speed_kn": 10.4,
+   "fuel_saved_t": 14.262,
+   "ets_eur": 3851.2,
+   "mrv_type": "Gas carrier"
+  },
+  {
+   "port": "FISKV",
+   "prev_port": "NLRTM",
+   "ata": "2026-12-27T05:10:00Z",
+   "wait_h": 34.8,
+   "speed_kn": 11.7,
+   "jit_speed_kn": 8.2,
+   "fuel_saved_t": 12.762,
+   "ets_eur": 3527.8,
+   "mrv_type": "Oil tanker"
+  },
   {
    "port": "FISKV",
    "prev_port": "SEBER",
    "ata": "2026-12-21T06:40:00Z",
    "wait_h": 4.8,
    "speed_kn": 12.9,
-   "jit_speed_kn": 10.2,
-   "fuel_saved_t": 11.101,
-   "ets_eur": 3055.3,
+   "jit_speed_kn": 10.4,
+   "fuel_saved_t": 11.435,
+   "ets_eur": 3147.3,
    "mrv_type": "Chemical tanker"
   },
   {
    "port": "FISKV",
-   "prev_port": "NLRTM",
-   "ata": "2026-12-19T16:30:00Z",
-   "wait_h": 4.2,
-   "speed_kn": 12.9,
-   "jit_speed_kn": 11.0,
-   "fuel_saved_t": 7.737,
-   "ets_eur": 2137.0,
+   "prev_port": "FIOUL",
+   "ata": "2026-12-21T13:40:00Z",
+   "wait_h": 21.0,
+   "speed_kn": 12.3,
+   "jit_speed_kn": 8.6,
+   "fuel_saved_t": 10.974,
+   "ets_eur": 3033.4,
    "mrv_type": "Chemical tanker"
-  },
-  {
-   "port": "FIKTK",
-   "prev_port": "SEGOT",
-   "ata": "2026-12-20T14:15:00Z",
-   "wait_h": 18.4,
-   "speed_kn": 11.6,
-   "jit_speed_kn": 8.1,
-   "fuel_saved_t": 5.26,
-   "ets_eur": 1453.9,
-   "mrv_type": "Chemical tanker"
-  },
-  {
-   "port": "FIKTK",
-   "prev_port": "LVVNT",
-   "ata": "2026-12-19T11:00:00Z",
-   "wait_h": 2.5,
-   "speed_kn": 9.2,
-   "jit_speed_kn": 8.3,
-   "fuel_saved_t": 0.784,
-   "ets_eur": 216.6,
-   "mrv_type": "General cargo ship"
   }
  ],
  "assumptions": {

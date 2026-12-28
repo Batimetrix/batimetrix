@@ -1,7 +1,7 @@
 {
- "generated_utc": "2026-12-21T15:41:08Z",
- "snapshots": 95,
- "positions_raw": 13832,
+ "generated_utc": "2026-12-28T07:18:03Z",
+ "snapshots": 335,
+ "positions_raw": 47891,
  "model": "wave_model.py (site model)",
  "sources": [
   "Source: Fintraffic / digitraffic.fi, license CC 4.0 BY",
@@ -21,106 +21,106 @@
    "cmems_obs-wind_glo_phy_nrt_l4_0.125deg_PT1H"
   ]
  },
- "ice_dropped": 21,
+ "ice_dropped": 47,
  "wind_used": true,
- "obs": 5399,
- "legs": 776,
- "ships": 293,
+ "obs": 20839,
+ "legs": 2897,
+ "ships": 616,
  "coef": {
   "waves": {
-   "b": 0.46,
+   "b": 0.16,
    "ci95": [
-    0.03,
-    0.82
+    -0.13,
+    0.41
    ],
-   "spread_kn": 0.063
+   "spread_kn": 0.067
   },
   "wind": {
-   "b": 1.06,
+   "b": 1.1,
    "ci95": [
-    0.25,
-    1.8
+    0.77,
+    1.42
    ],
-   "spread_kn": 0.041
+   "spread_kn": 0.04
   },
   "current": {
-   "b": 0.44,
+   "b": 0.37,
    "ci95": [
-    0.25,
-    0.61
+    0.27,
+    0.47
    ],
-   "spread_kn": 0.087
+   "spread_kn": 0.088
   }
  },
  "total": {
-  "b": 0.57,
+  "b": 0.44,
   "ci95": [
-   0.36,
-   0.74
+   0.32,
+   0.53
   ]
  },
- "skill_pct": 1.5,
- "r2_fit_pct": 3.9,
- "n_used": 5396,
- "n_trimmed": 3,
- "sd_dsog_kn": 0.411,
+ "skill_pct": -1.5,
+ "r2_fit_pct": 2.6,
+ "n_used": 20831,
+ "n_trimmed": 8,
+ "sd_dsog_kn": 0.4,
  "period": [
   "2026-12-18T12:36Z",
-  "2026-12-21T00:23Z"
+  "2026-12-26T22:07Z"
  ],
  "conditions": {
-  "hs_max_m": 2.3,
-  "hs_p90_m": 1.3,
-  "share_hs_over_2m_pct": 1.0,
+  "hs_max_m": 2.8,
+  "hs_p90_m": 1.4,
+  "share_hs_over_2m_pct": 2.6,
   "cur_max_kn": 1.16,
-  "wind_max_kn": 26.3
+  "wind_max_kn": 26.9
  },
  "bins": [
   {
-   "pred_kn": -0.147,
-   "obs_kn": -0.076,
-   "n": 675
+   "pred_kn": -0.15,
+   "obs_kn": -0.074,
+   "n": 2604
   },
   {
-   "pred_kn": -0.041,
-   "obs_kn": -0.039,
-   "n": 675
+   "pred_kn": -0.036,
+   "obs_kn": -0.024,
+   "n": 2604
   },
   {
-   "pred_kn": -0.015,
-   "obs_kn": -0.007,
-   "n": 675
+   "pred_kn": -0.012,
+   "obs_kn": -0.002,
+   "n": 2604
   },
   {
-   "pred_kn": -0.003,
-   "obs_kn": 0.021,
-   "n": 675
+   "pred_kn": -0.002,
+   "obs_kn": 0.007,
+   "n": 2604
   },
   {
-   "pred_kn": 0.003,
-   "obs_kn": 0.006,
-   "n": 674
+   "pred_kn": 0.004,
+   "obs_kn": 0.008,
+   "n": 2604
   },
   {
-   "pred_kn": 0.015,
-   "obs_kn": 0.026,
-   "n": 674
-  },
-  {
-   "pred_kn": 0.041,
+   "pred_kn": 0.014,
    "obs_kn": 0.013,
-   "n": 674
+   "n": 2604
   },
   {
-   "pred_kn": 0.147,
-   "obs_kn": 0.078,
-   "n": 674
+   "pred_kn": 0.038,
+   "obs_kn": 0.025,
+   "n": 2604
+  },
+  {
+   "pred_kn": 0.145,
+   "obs_kn": 0.061,
+   "n": 2603
   }
  ],
  "verdict": [
-  "waves: model too strong, real effect ~0.46 x model (95% 0.03..0.82)",
-  "wind: size confirmed (b=1.06, 95% 0.25..1.8)",
-  "current: model too strong, real effect ~0.44 x model (95% 0.25..0.61)",
-  "whole model as it is: explains 1.5% of within-leg speed changes (b=0.57, 95% 0.36..0.74)"
+  "waves: no clear effect yet (b=0.16, 95% -0.13..0.41)",
+  "wind: size confirmed (b=1.1, 95% 0.77..1.42)",
+  "current: model too strong, real effect ~0.37 x model (95% 0.27..0.47)",
+  "whole model as it is: does not explain within-leg speed changes yet (skill -1.5%, b=0.44, 95% 0.32..0.53)"
  ]
 }
