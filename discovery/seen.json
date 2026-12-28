@@ -1,10 +1,10 @@
 {
 "note": "links already looked at by ledger_discovery.py (GDELT list only)",
 "first_checked_utc": "2026-12-22T21:26:09Z",
-"checked_utc": "2026-12-28T07:17:40Z",
+"checked_utc": "2026-12-28T17:08:51Z",
 "last_ok_utc": "2026-12-28T07:17:40Z",
-"last_error": null,
-"tries": 3,
+"last_error": "RuntimeError: GDELT did not answer after 4 tries (HTTP 429)",
+"tries": null,
 "seen": {
 "https://www.periodistadigital.com/pd-america/20261227/trump-ofrece-turquia-retiro-dorado-tiranos-venezuela-cuba-noticia-689405280369/": "2026-12-28"
 }
