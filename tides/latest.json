@@ -1,5 +1,5 @@
 {
- "issued_utc": "2026-12-29T22:31:04Z",
+ "issued_utc": "2026-12-29T23:30:45Z",
  "days": 14,
  "stations": {
   "hay_point": {
@@ -16,14 +16,6 @@
     "below_10cm_share": 0.2745
    },
    "curve": [
-    [
-     "2026-12-29T19:30Z",
-     4.38
-    ],
-    [
-     "2026-12-29T20:00Z",
-     4.09
-    ],
     [
      "2026-12-29T20:30Z",
      3.76
@@ -2899,6 +2891,14 @@
     [
      "2027-01-13T19:30Z",
      3.28
+    ],
+    [
+     "2027-01-13T20:00Z",
+     3.0
+    ],
+    [
+     "2027-01-13T20:30Z",
+     2.75
     ]
    ]
   },
@@ -2916,14 +2916,6 @@
     "below_10cm_share": 0.0465
    },
    "curve": [
-    [
-     "2026-12-29T19:30Z",
-     1.95
-    ],
-    [
-     "2026-12-29T20:00Z",
-     1.85
-    ],
     [
      "2026-12-29T20:30Z",
      1.74
@@ -5799,6 +5791,14 @@
     [
      "2027-01-13T19:30Z",
      1.59
+    ],
+    [
+     "2027-01-13T20:00Z",
+     1.54
+    ],
+    [
+     "2027-01-13T20:30Z",
+     1.51
     ]
    ]
   }
@@ -5966,11 +5966,11 @@
      "tide_needed_m": 0.4,
      "windows": [
       [
-       "2026-12-29T19:30Z",
-       "2027-01-13T17:40Z"
+       "2026-12-29T20:30Z",
+       "2027-01-13T18:40Z"
       ]
      ],
-     "next_open": "2026-12-29T22:31Z",
+     "next_open": "2026-12-29T23:30Z",
      "wait_now_h": 0.0,
      "always_ok": true,
      "share_of_time_ok": 1.0,
@@ -5981,7 +5981,7 @@
      "tide_needed_m": 1.4,
      "windows": [
       [
-       "2026-12-29T19:30Z",
+       "2026-12-29T20:30Z",
        "2027-01-04T15:00Z"
       ],
       [
@@ -6006,10 +6006,10 @@
       ],
       [
        "2027-01-09T20:10Z",
-       "2027-01-13T17:40Z"
+       "2027-01-13T18:40Z"
       ]
      ],
-     "next_open": "2026-12-29T22:31Z",
+     "next_open": "2026-12-29T23:30Z",
      "wait_now_h": 0.0,
      "always_ok": false,
      "share_of_time_ok": 0.862,
@@ -6133,11 +6133,11 @@
       ],
       [
        "2027-01-13T11:50Z",
-       "2027-01-13T17:40Z"
+       "2027-01-13T18:40Z"
       ]
      ],
      "next_open": "2026-12-30T01:10Z",
-     "wait_now_h": 2.6,
+     "wait_now_h": 1.7,
      "always_ok": false,
      "share_of_time_ok": 0.581,
      "mean_wait_h": 1.25
@@ -6264,7 +6264,7 @@
       ]
      ],
      "next_open": "2026-12-30T02:40Z",
-     "wait_now_h": 4.1,
+     "wait_now_h": 3.2,
      "always_ok": false,
      "share_of_time_ok": 0.344,
      "mean_wait_h": 2.73
@@ -6391,7 +6391,7 @@
       ]
      ],
      "next_open": "2026-12-30T04:00Z",
-     "wait_now_h": 5.5,
+     "wait_now_h": 4.5,
      "always_ok": false,
      "share_of_time_ok": 0.144,
      "mean_wait_h": 6.51
@@ -6560,11 +6560,11 @@
      "tide_needed_m": 0.6,
      "windows": [
       [
-       "2026-12-29T19:30Z",
-       "2027-01-13T17:40Z"
+       "2026-12-29T20:30Z",
+       "2027-01-13T18:40Z"
       ]
      ],
-     "next_open": "2026-12-29T22:31Z",
+     "next_open": "2026-12-29T23:30Z",
      "wait_now_h": 0.0,
      "always_ok": false,
      "share_of_time_ok": 0.993,
@@ -6575,7 +6575,7 @@
      "tide_needed_m": 1.6,
      "windows": [
       [
-       "2026-12-29T19:30Z",
+       "2026-12-29T20:30Z",
        "2026-12-30T10:20Z"
       ],
       [
@@ -6632,10 +6632,10 @@
       ],
       [
        "2027-01-10T21:00Z",
-       "2027-01-13T17:40Z"
+       "2027-01-13T18:40Z"
       ]
      ],
-     "next_open": "2026-12-29T22:31Z",
+     "next_open": "2026-12-29T23:30Z",
      "wait_now_h": 0.0,
      "always_ok": false,
      "share_of_time_ok": 0.808,
@@ -6759,11 +6759,11 @@
       ],
       [
        "2027-01-13T12:10Z",
-       "2027-01-13T17:40Z"
+       "2027-01-13T18:40Z"
       ]
      ],
      "next_open": "2026-12-30T01:40Z",
-     "wait_now_h": 3.1,
+     "wait_now_h": 2.2,
      "always_ok": false,
      "share_of_time_ok": 0.527,
      "mean_wait_h": 1.51
@@ -6890,7 +6890,7 @@
       ]
      ],
      "next_open": "2026-12-30T03:00Z",
-     "wait_now_h": 4.5,
+     "wait_now_h": 3.5,
      "always_ok": false,
      "share_of_time_ok": 0.302,
      "mean_wait_h": 3.14
@@ -6969,7 +6969,7 @@
       ]
      ],
      "next_open": "2026-12-30T04:10Z",
-     "wait_now_h": 5.6,
+     "wait_now_h": 4.7,
      "always_ok": false,
      "share_of_time_ok": 0.109,
      "mean_wait_h": 9.05
@@ -7239,11 +7239,11 @@
       ],
       [
        "2027-01-13T11:00Z",
-       "2027-01-13T18:10Z"
+       "2027-01-13T19:10Z"
       ]
      ],
      "next_open": "2026-12-30T00:20Z",
-     "wait_now_h": 1.8,
+     "wait_now_h": 0.8,
      "always_ok": false,
      "share_of_time_ok": 0.712,
      "mean_wait_h": 0.69
@@ -7366,11 +7366,11 @@
       ],
       [
        "2027-01-13T13:00Z",
-       "2027-01-13T18:10Z"
+       "2027-01-13T18:20Z"
       ]
      ],
      "next_open": "2026-12-30T02:20Z",
-     "wait_now_h": 3.8,
+     "wait_now_h": 2.8,
      "always_ok": false,
      "share_of_time_ok": 0.447,
      "mean_wait_h": 1.95
@@ -7497,10 +7497,10 @@
       ]
      ],
      "next_open": "2026-12-30T03:40Z",
-     "wait_now_h": 5.1,
+     "wait_now_h": 4.2,
      "always_ok": false,
      "share_of_time_ok": 0.229,
-     "mean_wait_h": 4.36
+     "mean_wait_h": 4.37
     },
     {
      "draft_m": 18.0,
@@ -7560,10 +7560,10 @@
       ]
      ],
      "next_open": "2026-12-30T05:20Z",
-     "wait_now_h": 6.8,
+     "wait_now_h": 5.8,
      "always_ok": false,
      "share_of_time_ok": 0.057,
-     "mean_wait_h": 28.36
+     "mean_wait_h": 28.34
     },
     {
      "draft_m": 18.5,
@@ -7595,10 +7595,10 @@
       ]
      ],
      "next_open": "2027-01-04T22:40Z",
-     "wait_now_h": 144.1,
+     "wait_now_h": 143.2,
      "always_ok": false,
      "share_of_time_ok": 0.016,
-     "mean_wait_h": 81.5
+     "mean_wait_h": 81.48
     }
    ]
   },
@@ -7764,11 +7764,11 @@
      "tide_needed_m": 0.23,
      "windows": [
       [
-       "2026-12-29T19:30Z",
-       "2027-01-13T18:10Z"
+       "2026-12-29T20:30Z",
+       "2027-01-13T19:10Z"
       ]
      ],
-     "next_open": "2026-12-29T22:31Z",
+     "next_open": "2026-12-29T23:30Z",
      "wait_now_h": 0.0,
      "always_ok": false,
      "share_of_time_ok": 0.997,
@@ -7779,7 +7779,7 @@
      "tide_needed_m": 0.76,
      "windows": [
       [
-       "2026-12-29T19:30Z",
+       "2026-12-29T20:30Z",
        "2027-01-01T12:20Z"
       ],
       [
@@ -7812,14 +7812,14 @@
       ],
       [
        "2027-01-08T18:10Z",
-       "2027-01-13T18:10Z"
+       "2027-01-13T19:10Z"
       ]
      ],
-     "next_open": "2026-12-29T22:31Z",
+     "next_open": "2026-12-29T23:30Z",
      "wait_now_h": 0.0,
      "always_ok": false,
      "share_of_time_ok": 0.914,
-     "mean_wait_h": 0.17
+     "mean_wait_h": 0.18
     },
     {
      "draft_m": 16.5,
@@ -7903,11 +7903,11 @@
       ],
       [
        "2027-01-12T20:30Z",
-       "2027-01-13T18:10Z"
+       "2027-01-13T19:10Z"
       ]
      ],
      "next_open": "2026-12-29T23:50Z",
-     "wait_now_h": 1.3,
+     "wait_now_h": 0.3,
      "always_ok": false,
      "share_of_time_ok": 0.638,
      "mean_wait_h": 1.05
@@ -8034,7 +8034,7 @@
       ]
      ],
      "next_open": "2026-12-30T02:10Z",
-     "wait_now_h": 3.6,
+     "wait_now_h": 2.7,
      "always_ok": false,
      "share_of_time_ok": 0.326,
      "mean_wait_h": 3.5
@@ -8105,10 +8105,10 @@
       ]
      ],
      "next_open": "2026-12-30T03:50Z",
-     "wait_now_h": 5.3,
+     "wait_now_h": 4.3,
      "always_ok": false,
      "share_of_time_ok": 0.12,
-     "mean_wait_h": 12.13
+     "mean_wait_h": 12.12
     },
     {
      "draft_m": 18.0,
@@ -8140,10 +8140,10 @@
       ]
      ],
      "next_open": "2027-01-02T21:10Z",
-     "wait_now_h": 94.6,
+     "wait_now_h": 93.7,
      "always_ok": false,
      "share_of_time_ok": 0.017,
-     "mean_wait_h": 148.82
+     "mean_wait_h": 148.79
     }
    ]
   }
