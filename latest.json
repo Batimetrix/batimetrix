@@ -1,5 +1,5 @@
 {
- "issued_utc": "2026-12-28T21:27:18Z",
+ "issued_utc": "2026-12-28T23:34:13Z",
  "ens_run": "2026-12-28T12:00Z",
  "ens_source": "azure",
  "members_max": 50,
@@ -4590,7 +4590,7 @@
      "hs_max_p50": 1.48,
      "hs_max_p90": 1.56,
      "det": false,
-     "det_hs_max": 1.63,
+     "det_hs_max": 1.47,
      "n_steps": 3
     },
     {
@@ -4694,7 +4694,7 @@
      "n_steps": 1
     }
    ],
-   "copernicus_issued": "2026-12-28T19:59:56Z",
+   "copernicus_issued": "2026-12-28T21:53:55Z",
    "ens_cell": [
     -41.5,
     174.5
@@ -4704,7 +4704,7 @@
  "verification": {
   "cases": 960,
   "events": 44,
-  "archive_runs": 34
+  "archive_runs": 35
  },
  "log": [
   "Chile: 12 ports",
