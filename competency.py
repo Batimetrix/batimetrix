@@ -427,6 +427,106 @@ def cq_ice(site, ctx):
     return status_of(checks), ans, checks, {"call": "/api/bulletin, /api/rules"}
 
 
+WINDOW_LOCS = ("bs_istanbul", "bs_trabzon", "bs_batumi", "bs_constanta")
+
+
+def _win(site, **q):
+    from urllib.parse import urlencode
+    return site.get("/api/window?" + urlencode(q))
+
+
+def cq_window(site, ctx):
+    """K7: the operation window. Every step inside the REQ start..end is within the limits (checked again
+    here from the steps), the start is not before the ETA, the operation fits before the window closes,
+    and the events speak the DCSA classifiers."""
+    eta = iso((now_utc() + timedelta(hours=2)).replace(minute=0, second=0, microsecond=0))
+    b = _win(site, loc="bs_istanbul", op="pilot", dur=2, eta=eta, rate=25000)
+    ctx["window"] = b
+    if b.get("error"):
+        return "fail", None, [check("/api/window answers", False, b["error"])], {"call": "/api/window"}
+    lim, r, steps = b.get("limits") or {}, b.get("req"), b.get("steps") or []
+    hs_max, wind_max, strict = lim.get("hs_max_m"), lim.get("wind_max_kn"), lim.get("strict")
+    ok = lambda v, m: m is None or (v is not None and (v < m if strict else v <= m))
+    inside, bad = [], []
+    if r:
+        rs, re_ = p(r["start"]), p(r["end"])
+        sh = timedelta(hours=b.get("step_h") or 3)
+        inside = [x for x in steps if p(x[0]) + sh > rs and p(x[0]) < re_]
+        bad = [x[0] for x in inside if not (ok(x[1], hs_max) and ok(x[2], wind_max))]
+    # our own earliest start from the steps (no daylight in this query): each step holds until the next
+    sh = timedelta(hours=b.get("step_h") or 3)
+    dur = timedelta(hours=lim.get("duration_h") or 2)
+    eta_t = p(b.get("eta"))
+    mine, run_a = None, None
+    for k, x in enumerate(steps):
+        t0 = p(x[0])
+        t1 = p(steps[k + 1][0]) if k + 1 < len(steps) else t0 + sh
+        if ok(x[1], hs_max) and ok(x[2], wind_max):
+            run_a = t0 if run_a is None else run_a
+            st0 = max(run_a, eta_t)
+            if mine is None and st0 + dur <= t1:
+                mine = st0
+        else:
+            run_a = None
+    site_start = p(r["start"]) if r else None
+    same = (mine is None and site_start is None) or (mine is not None and site_start is not None
+                                                     and abs((mine - site_start).total_seconds()) <= 1)
+    issued = p(b.get("issued"))
+    age = (now_utc() - issued).total_seconds() / 3600 if issued else 99
+    cls = {e.get("eventClassifierCode") for e in b.get("events") or []}
+    checks = [check("a forecast with steps", len(steps) >= 8, f"{len(steps)} steps"),
+              check(f"forecast younger than {STALE_H} h", age <= STALE_H, f"{age:.1f} h"),
+              check("every step of the operation is within the limits (checked from the steps)", not bad, ", ".join(bad[:3])),
+              check("the start is not before the ETA", not r or p(r["start"]) >= p(b["eta"]) - timedelta(seconds=1), r and r["start"]),
+              check("the start is the earliest the steps allow (worked out again here)", same,
+                    f"site {r['start'] if r else 'none'}, here {iso(mine) if mine else 'none'}"),
+              check("the operation ends before the window closes", not r or p(r["end"]) <= p(r["window_end"]), r and r["window_end"]),
+              check("events use the DCSA classifiers", cls <= {"EST", "REQ", "PLN", "ACT"} and "REQ" in cls, ",".join(sorted(cls)))]
+    st = status_of(checks, weak=age > FRESH_H)
+    if r:
+        wait = r["wait_h"]
+        en = (f"At the Bosphorus north approach a 2-hour pilot transfer (Hs <= {hs_max} m, wind <= {wind_max} kn) can start "
+              f"{iso(p(r['start']))}, {wait:.1f} h after an arrival at {iso(p(b['eta']))}" +
+              (f" (about ${r['cost']:,} of waiting at $25,000 a day)" if r.get("cost") else "") +
+              (f"; the window stays open until {iso(p(r['window_end']))}." if not r["open_end"] else "; the window is open to the end of the forecast."))
+        tr = (f"Boğaz kuzey girişinde 2 saatlik bir kılavuz kaptan transferi (Hs <= {hs_max} m, rüzgâr <= {wind_max} knot) "
+              f"{iso(p(b['eta']))} varışından {wait:.1f} saat sonra, {iso(p(r['start']))} saatinde başlayabilir" +
+              (f" (günde 25.000 $ ile yaklaşık {r['cost']:,} $ bekleme)".replace(",", ".") if r.get("cost") else "") +
+              (f"; pencere {iso(p(r['window_end']))} saatine kadar açık." if not r["open_end"] else "; pencere tahminin sonuna kadar açık."))
+    else:
+        en = f"No window in the forecast holds a 2-hour pilot transfer at the Bosphorus north approach (forecast to {b.get('horizon')})."
+        tr = f"Tahmin içinde Boğaz kuzey girişinde 2 saatlik bir kılavuz kaptan transferini taşıyan pencere yok (tahmin {b.get('horizon')} saatine kadar)."
+    return st, {"en": en, "tr": tr}, checks, {"call": "/api/window"}
+
+
+def cq_window_axiom(site, ctx):
+    """T10: a stricter limit or a longer operation never gives an earlier operation window (four approaches)."""
+    eta = iso((now_utc() + timedelta(hours=1)).replace(minute=0, second=0, microsecond=0))
+    inf = "9999-12-31T00:00:00Z"
+    start = lambda b: (b.get("req") or {}).get("start") or inf
+    bad, n = [], 0
+    for loc in WINDOW_LOCS:
+        base = _win(site, loc=loc, op="custom", hs=1.5, wind=25, dur=3, eta=eta)
+        if base.get("error"):
+            bad.append(f"{loc}: {base['error']}")
+            continue
+        for name, q in (("lower waves", dict(hs=0.8, wind=25, dur=3)), ("lower wind", dict(hs=1.5, wind=12, dur=3)),
+                        ("longer", dict(hs=1.5, wind=25, dur=12)), ("daylight", dict(hs=1.5, wind=25, dur=3, daylight=1))):
+            other = _win(site, loc=loc, op="custom", eta=eta, **q)
+            n += 1
+            if start(other) < start(base):
+                bad.append(f"{loc} {name}: {start(other)} before {start(base)}")
+    checks = [check("compared windows", n >= 12, str(n)),
+              check("no stricter limit or longer operation starts earlier", not bad, "; ".join(bad[:3]))]
+    ans = ({"en": f"{n} pairs over {len(WINDOW_LOCS)} approaches: a stricter limit, a longer operation or daylight only "
+                  "never gave an earlier start.",
+            "tr": f"{len(WINDOW_LOCS)} yaklaşmada {n} çift: daha sıkı bir sınır, daha uzun bir işlem ya da yalnızca gündüz "
+                  "hiçbir zaman daha erken bir başlangıç vermedi."} if not bad else
+           {"en": f"A stricter or longer operation started earlier: {'; '.join(bad[:2])}.",
+            "tr": f"Daha sıkı ya da daha uzun bir işlem daha erken başladı: {'; '.join(bad[:2])}."})
+    return status_of(checks), ans, checks, {"call": "/api/window"}
+
+
 def cq_rules(site, ctx):
     """T9: a rule that changes a decision is in force only with a person's approval on record, and is
     applied only as approved (ice_chart_floor: only while the ice chart is fresh)."""
@@ -854,7 +954,7 @@ SOURCE_VOCAB = ["NASA", "NOAA", "PO.DAAC", "SWOT", "GPM", "MODIS", "VIIRS", "Sen
                 "SMAP", "ICESat", "NISAR", "Landsat", "GRACE", "GHRSST", "ESA", "EUMETSAT", "Copernicus", "CMEMS",
                 "ECMWF", "ERA5", "GFS", "HYCOM", "Fintraffic", "Digitraffic", "EMSA", "MRV", "THETIS", "GEBCO", "OSCAR",
                 "Open-Meteo", "AISHub", "aisstream", "MarineTraffic", "Spire", "FMI", "SMHI", "Danish Maritime Authority"]
-PUBLIC_PAGES = ["/", "/bulletin", "/decisions", "/arrivals", "/chile", "/latam", "/oceania", "/bosphorus", "/ice", "/act"]
+PUBLIC_PAGES = ["/", "/bulletin", "/decisions", "/arrivals", "/chile", "/latam", "/oceania", "/bosphorus", "/ice", "/act", "/window"]
 SAT_CLAIMS = [re.compile(r"(\d+)\s+(?:NASA\s+)?(?:satellites?|satellite sources|NASA sources|uydu\w*)\b", re.I),
               re.compile(r"\+(\d+)\s*SATS?\b")]
 
@@ -1098,6 +1198,10 @@ QUESTIONS = [
      "q": {"tr": "Karadeniz tahmini ne zaman üretildi ve taze mi?",
            "en": "When was the Black Sea forecast issued, and is it fresh?"},
      "run": lambda s, c: cq_fresh(s, c, "black_sea")},
+    {"id": "K7", "sea": "black_sea", "branch": "windows", "kind": "question",
+     "q": {"tr": "Boğaz kuzey girişine gelen bir gemi için 2 saatlik bir kılavuz kaptan transferi ne zaman başlayabilir, pencere ne kadar açık kalır ve beklemenin bedeli ne?",
+           "en": "For a ship arriving at the Bosphorus north approach, when can a 2-hour pilot transfer start, how long does the window stay open, and what does waiting cost?"},
+     "run": lambda s, c: cq_window(s, c)},
     {"id": "K6", "sea": "black_sea", "branch": "windows", "kind": "question",
      "q": {"tr": "İstanbul Boğazı'nı geçecek bir tanker bugün kaç gün bekler, ne zaman varmalı ve bunun bedeli ne?",
            "en": "How long will a tanker wait for the Bosphorus today, when should it arrive, and what does the wait cost?"},
@@ -1166,6 +1270,10 @@ QUESTIONS = [
            "en": "Axiom: reported actual times (ACT) are well-formed, anonymous and checked, and a calibration learned "
                  "from them stays inside its guards."},
      "run": lambda s, c: cq_act(s, c)},
+    {"id": "T10", "sea": "core", "branch": "axiom", "kind": "axiom",
+     "q": {"tr": "Aksiyom: daha sıkı bir sınır ya da daha uzun bir işlem, operasyon penceresini hiçbir zaman öne çekmez.",
+           "en": "Axiom: a stricter limit or a longer operation never gives an earlier operation window."},
+     "run": lambda s, c: cq_window_axiom(s, c)},
     {"id": "T9", "sea": "core", "branch": "axiom", "kind": "axiom",
      "q": {"tr": "Aksiyom: bir kararı değiştiren her kural, bir insanın onayıyla yürürlükte ve yalnızca onaylandığı gibi uygulanıyor.",
            "en": "Axiom: every rule that changes a decision is in force only with a person's approval, and is applied only as approved."},

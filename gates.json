@@ -77,6 +77,18 @@
    }
   },
   {
+   "id": "window:BS",
+   "kind": "operation_window",
+   "focus": false,
+   "name": "Operation window at four Black Sea approaches: the earliest start for a pilot transfer or ship-to-ship operation within its wave, wind and daylight limits",
+   "region": "Black Sea",
+   "served_by": "opwindow.py, /api/window, /window",
+   "questions": [
+    "K7",
+    "T10"
+   ]
+  },
+  {
    "id": "route:*",
    "kind": "departure_route",
    "focus": true,

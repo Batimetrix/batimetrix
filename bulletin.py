@@ -821,7 +821,7 @@ def sources_data(now=None):
          "satellite": False, "kind": "live",
          "provides": "wave, current and sea-ice analyses and forecasts; the FMI/SMHI Baltic ice charts",
          "read_by": "refresh_forecast.yml, baltic_forecast.yml, chile_forecast.yml, oceania_data.yml",
-         "used_by": ["/bulletin", "/decisions", "/chile", "/oceania", "/ice"],
+         "used_by": ["/bulletin", "/decisions", "/chile", "/oceania", "/ice", "/window"],
          "parts": [part("Black Sea waves and currents", bs.get("generated_utc"), 36),
                    part("Baltic waves, currents and sea ice", bal.get("issued_utc"), 36),
                    part("Chile coast waves", chi.get("issued_utc"), 36),
@@ -832,7 +832,7 @@ def sources_data(now=None):
                         in_season=chs.get("in_season"))]},
         {"id": "ecmwf", "short": "ECMWF", "name": "ECMWF open data (IFS winds, ENS wave ensemble)", "aliases": ["ECMWF"],
          "satellite": False, "kind": "live", "provides": "winds for the Black Sea log; the 50-member wave ensemble",
-         "read_by": "refresh_forecast.yml, ensemble_decisions.yml", "used_by": ["/bulletin", "/decisions"],
+         "read_by": "refresh_forecast.yml, ensemble_decisions.yml", "used_by": ["/bulletin", "/decisions", "/window"],
          "parts": [part("IFS winds", bs.get("wind_run"), 36),
                    part("ENS wave ensemble", dec.get("issued_utc"), 36, dec.get("ens_run"))]},
         {"id": "fintraffic", "short": "Fintraffic", "name": "Fintraffic Digitraffic", "aliases": ["Fintraffic", "Digitraffic"],
@@ -1082,6 +1082,46 @@ def register(app, limiter, routes_meta):
         resp.headers["Cache-Control"] = "public, max-age=600"
         return resp
 
+    def api_window():
+        import opwindow as ow
+        a = request.args
+
+        def num(k, lo, hi):
+            try:
+                v = float(a.get(k, ""))
+            except ValueError:
+                return None
+            return v if lo <= v <= hi else None
+        loc = (a.get("loc") or "bs_istanbul").strip()
+        op = (a.get("op") or "pilot").strip()
+        if loc not in ow.LOCATIONS or op not in ow.PRESETS:
+            return jsonify({"error": "unknown loc or op", "locations": sorted(ow.LOCATIONS), "operations": sorted(ow.PRESETS)}), 400
+        eta = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+        if a.get("eta"):
+            try:
+                eta = datetime.fromisoformat(a["eta"].strip().replace("Z", "+00:00"))
+                eta = eta if eta.tzinfo else eta.replace(tzinfo=timezone.utc)
+            except ValueError:
+                return jsonify({"error": "eta must be ISO 8601"}), 400
+        day = a.get("daylight")
+        lim = ow.limits_from(op, hs=num("hs", 0.1, 10), wind=num("wind", 1, 80), duration=num("dur", 0.25, 240),
+                             daylight=None if day is None else day in ("1", "true", "yes"))
+        try:
+            with open(WAVES_FILE, encoding="utf-8") as f:
+                waves = json.load(f)
+        except (OSError, ValueError):
+            return jsonify({"error": "no Black Sea forecast"}), 503
+        body = ow.answer(waves, loc, lim, eta, rate_per_day=num("rate", 0, 1e7))
+        body.update(locations=[dict(id=k, name=v["name"], name_tr=v["name_tr"]) for k, v in ow.LOCATIONS.items()],
+                    presets={k: {x: v[x] for x in ("hs_m", "wind_kn", "strict", "duration_h", "daylight", "source", "source_url")}
+                             for k, v in ow.PRESETS.items()})
+        resp = jsonify(body)
+        resp.headers["Cache-Control"] = "public, max-age=300"
+        return resp
+
+    def page_window():
+        return Response(WINDOW_PAGE, mimetype="text/html")
+
     def api_ice():
         resp = jsonify(ice_summary())
         resp.headers["Cache-Control"] = "public, max-age=600"
@@ -1108,6 +1148,10 @@ def register(app, limiter, routes_meta):
     app.add_url_rule("/api/ice", "api_ice", limiter.limit("30 per minute")(api_ice))
 
     app.add_url_rule("/api/rules", "api_rules", limiter.limit("30 per minute")(api_rules))
+
+    app.add_url_rule("/api/window", "api_window", limiter.limit("60 per minute")(api_window))
+
+    app.add_url_rule("/window", "page_window", limiter.limit("60 per minute")(page_window))
     app.add_url_rule("/api/sources", "api_sources", limiter.limit("30 per minute")(api_sources))
     app.add_url_rule("/api/act", "api_act", limiter.limit("30 per minute")(api_act))
 
@@ -1209,6 +1253,7 @@ td.advcell .adv{white-space:nowrap}
     <a class="btn" id="nav_other" href="/arrivals" data-t="arr">Early arrivals</a>
     <a class="btn" id="nav_bos" href="/bosphorus" data-t="bos">Bosphorus window</a>
     <a class="btn" id="nav_ice" href="/ice" data-t="ice">Ice window</a>
+    <a class="btn" id="nav_win" href="/window" data-t="win">Operation window</a>
     <a class="btn" href="/" data-t="back">Back to the platform</a>
   </div>
 </header>
@@ -1233,7 +1278,7 @@ td.advcell .adv{white-space:nowrap}
 </div>
 <script>
 const T={
- en:{title:"Departure bulletin",back:"Back to the platform",arr:"Early arrivals",bos:"Bosphorus window",ice:"Ice window",loading:"Loading…",
+ en:{title:"Departure bulletin",back:"Back to the platform",arr:"Early arrivals",bos:"Bosphorus window",ice:"Ice window",win:"Operation window",loading:"Loading…",
   intro:"For each route: what leaving now costs, the best departure inside your slack, and what that is worth. The figures are extra voyage time against calm water at a constant engine setting, which is also extra fuel; a negative figure means currents or following weather help.",
   s_slack:"Slack: hours the ship can wait at no cost",s_day:"Ship time, EUR/day",s_fuel_bs:"Fuel, Black Sea, EUR/t",s_fuel_bal:"Fuel, Baltic (0.1 % S), EUR/t",
   key:"Waiting is only free inside the ship's slack: hours it would otherwise spend waiting at the destination (berth or cargo not ready, laycan later). Outside it, ship time usually costs far more than the fuel saved, so set the slack you really have. The prices are examples; enter your own.",
@@ -1246,7 +1291,7 @@ const T={
   ice:"sea ice",ice_chart:"(ice chart)",ice_rule_t:(p,n)=>`At ${p} the observed ice chart is used as the floor for ice (rule approved on issue #${n}).`,cut:"route partly outside model",warn:"NAVAREA",none:"No routes with forecast data right now.",
   src:"Sources",hs:"max wave",slot:"slot",nofeed:"Baltic forecast not available right now.",gw:"In force in the area:",
   noslack:(h,c,b)=>`Without slack: ${h} h of ship time ≈ ${c}; pays only below ${b}/day`,more:"More slack would help:"},
- tr:{title:"Kalkış bülteni",back:"Platforma dön",arr:"Erken varışlar",bos:"Boğaz penceresi",ice:"Buz penceresi",loading:"Yükleniyor…",
+ tr:{title:"Kalkış bülteni",back:"Platforma dön",arr:"Erken varışlar",bos:"Boğaz penceresi",ice:"Buz penceresi",win:"Operasyon penceresi",loading:"Yükleniyor…",
   intro:"Her rota için: şimdi kalkmanın maliyeti, zaman payınız içindeki en iyi kalkış saati ve bunun parasal değeri. Rakamlar sakin denize göre ekstra sefer süresidir; sabit makine ayarında bu aynı zamanda ekstra yakıttır. Eksi değer, akıntının ya da arkadan gelen havanın yardım ettiği anlamına gelir.",
   s_slack:"Zaman payı: geminin bedelsiz bekleyebileceği saat",s_day:"Gemi zamanı, €/gün",s_fuel_bs:"Yakıt, Karadeniz, €/t",s_fuel_bal:"Yakıt, Baltık (%0,1 S), €/t",
   key:"Beklemek yalnızca geminin zaman payı içinde bedavadır: gemi varış limanında zaten bekleyecekse (rıhtım ya da yük hazır değilse, laycan daha geçse). Payın dışında gemi zamanı çoğu zaman kazanılan yakıttan çok daha pahalıdır; bu yüzden gerçek payınızı seçin. Fiyatlar örnektir; kendi rakamlarınızı girin.",
@@ -2661,6 +2706,152 @@ function showCheck(){
 }
 function setLang(l){L=l;render();}
 async function load(){try{const r=await fetch("/api/ice");DATA=await r.json();}catch(e){}render();}
+render();load();
+</script>
+</body>
+</html>
+""".replace("<!--STYLE-->", _STYLE).replace("<!--LCSS-->", _LCSS)
+
+
+WINDOW_PAGE = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Operation window | BATIMETRIX</title>
+<!--STYLE-->
+<!--LCSS-->
+<style>h2{font-size:18px;margin-top:28px;letter-spacing:-0.01em}
+.plan{margin-top:14px;border-radius:16px;background:var(--panel);padding:16px}
+.plan .row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.plan label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:4px}
+.plan label.ck{flex-direction:row;align-items:center;gap:6px;font-size:13px;color:var(--ink)}
+.plan input,.plan select{font:inherit;font-size:14px;padding:8px 10px;border-radius:10px;border:1px solid #D2D2D7;background:#FFFFFF;color:var(--ink)}
+.plan input[type=number]{width:96px}
+.verdict{margin-top:14px;background:#FFFFFF;border-radius:12px;padding:14px;font-size:14px;line-height:1.55}
+.verdict b.ok{color:var(--green)}.verdict b.no{color:#8E1B1B}
+.wx{display:flex;gap:2px;flex-wrap:wrap;margin-top:10px}
+.wx span{width:44px;border-radius:6px;padding:4px 0;display:inline-flex;flex-direction:column;align-items:center;font-size:10px;line-height:1.25;font-variant-numeric:tabular-nums}
+.wx .ok{background:#E8F8EE;color:#14532D}.wx .no{background:#FDE2E1;color:#8E1B1B}.wx .req{outline:2px solid var(--green)}
+.wx b{font-size:10.5px}.src{font-size:12px;color:var(--mute);margin-top:8px}</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <a class="logo" href="/">BATIMETRIX</a>
+  <div class="hdr-r">
+    <button class="btn" id="l_en" onclick="setLang('en')">EN</button>
+    <button class="btn" id="l_tr" onclick="setLang('tr')">TR</button>
+    <a class="btn" id="nav_bul" href="/bulletin" data-t="bul">Departure bulletin</a>
+    <a class="btn" id="nav_cq" href="/ontology" data-t="cq">Ontology tests</a>
+    <a class="btn" href="/" data-t="back">Back to the platform</a>
+  </div>
+</header>
+<h1><span data-t="title">Operation window</span><span class="exp" data-t="exp">experimental</span></h1>
+<p class="sub" data-t="intro" style="white-space:normal"></p>
+<div class="plan"><div class="row">
+  <label><span data-t="f_loc">Where</span><select id="i_loc"></select></label>
+  <label><span data-t="f_op">Operation</span><select id="i_op" onchange="preset()"></select></label>
+  <label><span data-t="f_hs">Wave height up to (m)</span><input type="number" id="i_hs" min="0.1" max="10" step="0.1"></label>
+  <label><span data-t="f_wind">Wind up to (kn)</span><input type="number" id="i_wind" min="1" max="80" step="1"></label>
+  <label><span data-t="f_dur">Takes (hours)</span><input type="number" id="i_dur" min="0.25" max="240" step="0.5"></label>
+  <label class="ck"><input type="checkbox" id="i_day"><span data-t="f_day">daylight only</span></label>
+</div><div class="row" style="margin-top:10px">
+  <label><span data-t="f_eta">Ship arrives</span><input type="datetime-local" id="i_eta"></label>
+  <label><span data-t="f_tz">Time zone</span><select id="i_tz"><option value="3">TSİ (UTC+3)</option><option value="0">UTC</option></select></label>
+  <label><span data-t="f_rate">Cost of waiting (USD a day)</span><input type="number" id="i_rate" min="0" step="1000" value="25000" style="width:120px"></label>
+  <button class="btn" onclick="run()" data-t="go">Find the window</button>
+</div><div class="src" id="lsrc"></div></div>
+<div id="out"><p class="sub" style="margin-top:20px" data-t="loading">Loading…</p></div>
+<div class="foot" id="foot"></div>
+</div>
+<script>
+const T={
+ en:{title:"Operation window",exp:"experimental",back:"Back to the platform",bul:"Departure bulletin",cq:"Ontology tests",loading:"Loading…",
+  intro:"A pilot transfer, a ship-to-ship mooring or a cargo transfer can go ahead only while the waves and the wind stay within its limits for the whole operation. Start from a published limit or enter your own, and the ship's arrival: Tirion gives the earliest start in the 5-day forecast, how long the window stays open, and what waiting for it costs.",
+  f_loc:"Where",f_op:"Operation",f_hs:"Wave height up to (m)",f_wind:"Wind up to (kn)",f_dur:"Takes (hours)",f_day:"daylight only",f_eta:"Ship arrives",f_tz:"Time zone",f_rate:"Cost of waiting (USD a day)",go:"Find the window",
+  op_pilot:"Pilot transfer by launch",op_sts_moor:"Ship-to-ship: mooring alongside",op_sts_transfer:"Ship-to-ship: transfer alongside",op_custom:"My own limits",
+  strict:"(limits must not be reached)",lsrc:"Limits: {s}",edited:"You changed the published limits.",
+  now:"The limits hold at arrival: the operation can start at {t}.",
+  wait:"Start at {t}: {h} hours after arrival{c}.",cost:", which costs about {c} in waiting",
+  until:"The window stays open until {t}.",open:"The window is still open at the end of the forecast ({t}).",
+  none:"No window in the forecast holds a {d}-hour operation (forecast until {t}).",beyond:"The arrival is after the end of the forecast ({t}).",
+  by:"At arrival the limit is exceeded by: {w}.",waves:"waves",wind:"wind",night:"darkness",
+  strip:"Forecast at {n}: wave height (m) and wind (kn) every {s} hours; green is within your limits",
+  note:"Decision support only: the pilot station, the master and the STS superintendent decide, and local rules and stricter limits come first. Forecast points lie near the approaches, not at the pilot station itself; the model wind every 3 hours stands for the sustained wind.",
+  srcs:"Sources: E.U. Copernicus Marine Service Information (Black Sea waves); Contains modified ECMWF IFS open data (CC BY 4.0) (wind); sunrise and sunset from the NOAA equation. Forecast issued {t}."},
+ tr:{title:"Operasyon penceresi",exp:"deneysel",back:"Platforma dön",bul:"Kalkış bülteni",cq:"Ontoloji testleri",loading:"Yükleniyor…",
+  intro:"Kılavuz kaptan transferi, gemiden gemiye yanaşma ya da yük aktarımı ancak dalga ve rüzgâr işlem boyunca sınırların içinde kalırsa yapılabilir. Yayımlanmış bir sınırla başlayın ya da kendi sınırınızı ve geminin varışını girin: Tirion 5 günlük tahminde en erken başlangıcı, pencerenin ne kadar açık kalacağını ve beklemenin bedelini verir.",
+  f_loc:"Nerede",f_op:"İşlem",f_hs:"Dalga yüksekliği en fazla (m)",f_wind:"Rüzgâr en fazla (knot)",f_dur:"Süre (saat)",f_day:"yalnızca gündüz",f_eta:"Gemi varışı",f_tz:"Saat dilimi",f_rate:"Beklemenin bedeli (günde USD)",go:"Pencereyi bul",
+  op_pilot:"Botla kılavuz kaptan transferi",op_sts_moor:"Gemiden gemiye: yanaşma",op_sts_transfer:"Gemiden gemiye: aktarım",op_custom:"Kendi sınırlarım",
+  strict:"(sınıra ulaşılmamalı)",lsrc:"Sınırlar: {s}",edited:"Yayımlanmış sınırları değiştirdiniz.",
+  now:"Varışta sınırlar sağlanıyor: işlem {t} itibarıyla başlayabilir.",
+  wait:"Başlangıç {t}: varıştan {h} saat sonra{c}.",cost:"; bekleme bedeli yaklaşık {c}",
+  until:"Pencere {t} saatine kadar açık.",open:"Pencere tahminin sonunda ({t}) hâlâ açık.",
+  none:"Tahmin içinde {d} saatlik bir işlemi taşıyan pencere yok (tahmin {t} saatine kadar).",beyond:"Varış tahminin bitişinden sonra ({t}).",
+  by:"Varışta sınırı aşan: {w}.",waves:"dalga",wind:"rüzgâr",night:"karanlık",
+  strip:"{n} için tahmin: her {s} saatte dalga yüksekliği (m) ve rüzgâr (knot); yeşil, sınırlarınızın içinde",
+  note:"Yalnızca karar desteğidir: kılavuz kaptan istasyonu, kaptan ve gemiden gemiye aktarım sorumlusu karar verir; yerel kurallar ve daha sıkı sınırlar önce gelir. Tahmin noktaları yaklaşmaların yakınındadır, kılavuz kaptan istasyonunun tam yerinde değildir; 3 saatlik model rüzgârı sürekli rüzgâr yerine kullanılır.",
+  srcs:"Kaynaklar: E.U. Copernicus Marine Service Information (Karadeniz dalgaları); Contains modified ECMWF IFS open data (CC BY 4.0) (rüzgâr); gün doğumu ve batımı NOAA denkleminden. Tahmin üretimi {t}."}};
+let L=(new URLSearchParams(location.search).get("lang"))||(((navigator.language||"").toLowerCase().slice(0,2))==="tr"?"tr":"en");
+if(!T[L])L="en";
+let DATA=null,INIT=false;
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const t=k=>(T[L]&&T[L][k])||T.en[k]||k;
+const fill=(s,o)=>s.replace(/\{(\w+)\}/g,(m,k)=>o[k]!=null?o[k]:m);
+const tz=()=>parseInt(document.getElementById("i_tz").value||"3",10);
+const loc=s=>{if(!s)return "";const d=new Date(Date.parse(s)+tz()*3600e3);return d.toISOString().slice(0,16).replace("T"," ")+(tz()?" TSİ":" UTC");};
+const nf=(x,d)=>x==null?"–":Number(x).toLocaleString(L==="tr"?"tr-TR":"en-GB",{maximumFractionDigits:d==null?1:d});
+const usd=x=>"$"+Number(x).toLocaleString(L==="tr"?"tr-TR":"en-US",{maximumFractionDigits:0});
+function preset(){
+  if(!DATA)return;const p=DATA.presets[document.getElementById("i_op").value]||{};
+  if(p.hs_m!=null)document.getElementById("i_hs").value=p.hs_m;
+  if(p.wind_kn!=null)document.getElementById("i_wind").value=p.wind_kn;
+  document.getElementById("i_dur").value=p.duration_h;document.getElementById("i_day").checked=!!p.daylight;
+}
+function initForm(){
+  const ls=document.getElementById("i_loc"),os=document.getElementById("i_op");
+  ls.innerHTML=DATA.locations.map(x=>`<option value="${esc(x.id)}">${esc(L==="tr"?x.name_tr:x.name)}</option>`).join("");
+  os.innerHTML=Object.keys(DATA.presets).map(k=>`<option value="${esc(k)}">${esc(t("op_"+k))}</option>`).join("");
+  if(!INIT){ls.value=DATA.location.id;os.value=DATA.limits.operation;preset();
+    const d=new Date(Date.now()+tz()*3600e3);document.getElementById("i_eta").value=d.toISOString().slice(0,16);INIT=true;}
+}
+function render(){
+  document.documentElement.lang=L;
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
+  document.getElementById("l_en").classList.toggle("on",L==="en");document.getElementById("l_tr").classList.toggle("on",L==="tr");
+  document.getElementById("nav_bul").href="/bulletin?lang="+L;document.getElementById("nav_cq").href="/ontology?lang="+L;
+  if(!DATA)return;
+  const lv=document.getElementById("i_loc").value,ov=document.getElementById("i_op").value;initForm();
+  if(lv)document.getElementById("i_loc").value=lv;if(ov)document.getElementById("i_op").value=ov;
+  if(DATA.error){document.getElementById("out").innerHTML=`<div class="verdict"><b class="no">${esc(DATA.error)}</b></div>`;return;}
+  const b=DATA.limits,r=DATA.req;
+  document.getElementById("lsrc").innerHTML=esc(fill(t("lsrc"),{s:b.limits_source}))+(b.strict?" "+esc(t("strict")):"")+
+    (DATA.limits_source_url?` <a href="${esc(DATA.limits_source_url)}" target="_blank" rel="noopener">↗</a>`:"")+(DATA.edited?" · "+esc(t("edited")):"");
+  let h="";
+  if(DATA.beyond_forecast)h=`<b class="no">${esc(fill(t("beyond"),{t:loc(DATA.horizon)}))}</b>`;
+  else if(!r)h=`<b class="no">${esc(fill(t("none"),{d:nf(b.duration_h),t:loc(DATA.horizon)}))}</b>`;
+  else if(r.wait_h<0.05)h=`<b class="ok">${esc(fill(t("now"),{t:loc(r.start)}))}</b>`;
+  else h=`<b class="ok">${esc(fill(t("wait"),{t:loc(r.start),h:nf(r.wait_h),c:r.cost!=null?fill(t("cost"),{c:usd(r.cost)}):""}))}</b>`;
+  if(r)h+=" "+esc(r.open_end?fill(t("open"),{t:loc(DATA.horizon)}):fill(t("until"),{t:loc(r.window_end)}));
+  if((DATA.blocked_at_eta_by||[]).length)h+=`<br>${esc(fill(t("by"),{w:DATA.blocked_at_eta_by.map(x=>t(x)).join(", ")}))}`;
+  const rs=r?Date.parse(r.start):null,re=r?Date.parse(r.end):null,sh=DATA.step_h*3600e3;
+  const cells=DATA.steps.map(s=>{const a=Date.parse(s[0]);const inreq=rs!=null&&a+sh>rs&&a<re;
+    return `<span class="${s[3]?"ok":"no"}${inreq?" req":""}" title="${esc(loc(s[0]))}"><b>${esc(loc(s[0]).slice(5,13).replace("-","/"))}</b>${nf(s[1])} m<br>${nf(s[2],0)} kn</span>`;}).join("");
+  const nm=L==="tr"?DATA.location.name_tr:DATA.location.name;
+  document.getElementById("out").innerHTML=`<div class="verdict">${h}</div><h2>${esc(fill(t("strip"),{n:nm,s:nf(DATA.step_h,0)}))}</h2><div class="wx">${cells}</div>`;
+  document.getElementById("foot").innerHTML=`<p>${esc(t("note"))}</p><p>${esc(fill(t("srcs"),{t:loc(DATA.issued)}))}</p><p><a href="/api/window">/api/window</a> · <a href="https://github.com/Batimetrix/batimetrix/blob/main/opwindow.py" target="_blank" rel="noopener">opwindow.py</a></p>`;
+}
+async function run(){
+  const g=id=>document.getElementById(id).value;
+  const q=new URLSearchParams({loc:g("i_loc"),op:g("i_op"),dur:g("i_dur"),daylight:document.getElementById("i_day").checked?"1":"0",rate:g("i_rate")||"0"});
+  if(g("i_hs"))q.set("hs",g("i_hs"));if(g("i_wind"))q.set("wind",g("i_wind"));
+  const e=g("i_eta");if(e){const ms=Date.parse(e+":00Z")-tz()*3600e3;q.set("eta",new Date(ms).toISOString().slice(0,19)+"Z");}
+  try{const r=await fetch("/api/window?"+q.toString());DATA=await r.json();}catch(err){}
+  render();
+}
+function setLang(l){L=l;render();}
+async function load(){try{const r=await fetch("/api/window?rate=25000");DATA=await r.json();}catch(e){}render();}
 render();load();
 </script>
 </body>
