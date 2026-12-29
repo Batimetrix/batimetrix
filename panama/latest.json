@@ -1,5 +1,5 @@
 {
- "issued_utc": "2026-12-29T17:14:34Z",
+ "issued_utc": "2026-12-29T21:52:27Z",
  "latest_month": "2026-10",
  "latest": {
   "month": "2026-10",
@@ -366,8 +366,9 @@
  "log": [
   "media search 'Monthly Canal Operations Summary': 4 items",
   "media search 'Monthly-Canal-Operations-Summary': 4 items",
-  "media search 'Canal Operations Summary': 4 items",
-  "media search 'Operations Summary': 4 items",
-  "0 new summary PDFs"
+  "media search 'Canal Operations Summary': 5 items",
+  "media search 'Operations Summary': 5 items",
+  "1 new summary PDFs",
+  "no traffic table in ADV-46-26-Canal-Operations-Summary-November-2026.pdf"
  ]
 }
