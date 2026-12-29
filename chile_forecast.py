@@ -238,7 +238,9 @@ def main():
             nc = row["next_change"]
             log(f"    {name}: {row['status_now']} (Hs {row['hs_now']} m, X {x} m)"
                 + (f", {nc['kind']} {nc['t']}" if nc else ""))
+    import chile_backtest as _cb
     rep = {"issued_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "model": sorted(used), "forecast_days": FORECAST_DAYS,
+           "producer_notices": list(_cb.NOTICES)[:3],
            "watch_m": WATCH_M, "reopen_h": REOPEN_H, "experimental": True,
            "method": "Closure likely when the significant wave height off the port reaches the port's threshold X, "
                      "calibrated on published yearly closure days (Camport 2021) with the 2016-2021 reanalysis "

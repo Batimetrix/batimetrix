@@ -470,6 +470,9 @@ def cq_chile(site, ctx):
     if empty:
         en = f"No forecast for {len(empty)} of {len(ports)} ports. " + en
         tr = f"{len(ports)} limanın {len(empty)} tanesi için tahmin yok. " + tr
+    if o.get("producer_notices"):
+        en += " Copernicus: " + o["producer_notices"][0][:160]
+        tr += " Copernicus notu: " + o["producer_notices"][0][:160]
     note_en = " Wave height only: long-period swell (Tp 16 s and more) is not yet weighed."
     note_tr = " Yalnızca dalga yüksekliği: uzun periyotlu ölü dalga (16 sn ve üstü) henüz hesaba katılmıyor."
     return st_, {"en": en + note_en, "tr": tr + note_tr}, checks, {"call": "/api/chile"}

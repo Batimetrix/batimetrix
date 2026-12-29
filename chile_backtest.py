@@ -71,39 +71,105 @@ def _iso(t):
     return datetime.fromtimestamp(t, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
 
 
-def fetch_ids(pt, a, b, ids, log):
-    """3-hourly VHM0/VTPK/VMDR from the first dataset in ids that works, at the ocean cell
-    nearest to pt: dict(t, VHM0, VTPK, VMDR, cells=[cell], datasets=[id]) or None."""
+NOTICES = []        # producer warnings seen while reading ("... is currently being updated ...")
+
+
+def _notice_hook():
+    """Keep the toolbox's warnings about a dataset being updated, once, for the output."""
+    import logging
+
+    class Keep(logging.Handler):
+        def emit(self, rec):
+            m = rec.getMessage()
+            if "being updated" in m or "will be retired" in m:
+                m = m.split(" - ", 2)[-1].strip()
+                if m not in NOTICES:
+                    NOTICES.append(m[:300])
+    lg = logging.getLogger("copernicusmarine")
+    if not any(isinstance(h, logging.Handler) and h.__class__.__name__ == "Keep" for h in lg.handlers):
+        lg.addHandler(Keep(level=logging.WARNING))
+
+
+def _versions(ds_id):
+    """Other published versions of a dataset (newest first), for when the default one has no data."""
+    try:
+        import copernicusmarine
+        cat = copernicusmarine.describe(dataset_id=ds_id, disable_progress_bar=True)
+        out = []
+        for prod in getattr(cat, "products", []) or []:
+            for ds in getattr(prod, "datasets", []) or []:
+                if getattr(ds, "dataset_id", None) == ds_id:
+                    out += [getattr(v, "label", None) for v in getattr(ds, "versions", []) or []]
+        return sorted({v for v in out if v}, reverse=True)
+    except Exception:  # noqa: describe is a convenience, never a reason to fail
+        return []
+
+
+def _open(ds_id, pt, a, b, version=None):
     import copernicusmarine
     lat, lon = pt
+    kw = dict(dataset_id=ds_id, variables=VARS,
+              minimum_longitude=lon - BOX_DEG, maximum_longitude=lon + BOX_DEG,
+              minimum_latitude=lat - BOX_DEG, maximum_latitude=lat + BOX_DEG,
+              start_datetime=_iso(a), end_datetime=_iso(b))
+    if version:
+        kw["dataset_version"] = version
+    return copernicusmarine.open_dataset(**kw).load()
+
+
+def _pick(ds, pt):
+    """The ocean cell nearest to pt and its series, judged only on the time steps that hold data
+    (a dataset being updated can have empty steps at its end)."""
+    lat, lon = pt
+    hs = ds["VHM0"].transpose("time", "latitude", "longitude").values
+    la, lo = ds["latitude"].values, ds["longitude"].values
+    has = np.isfinite(hs).any(axis=(1, 2))           # time steps with any value in the box
+    if has.sum() < 8:
+        raise ValueError(f"only {int(has.sum())} of {len(has)} time steps hold data")
+    ok = np.isfinite(hs[has]).mean(axis=0) > 0.9
+    if not ok.any():
+        raise ValueError("no ocean cell in the box")
+    d = np.full(ok.shape, np.inf)
+    for i in range(len(la)):
+        for j in range(len(lo)):
+            if ok[i, j]:
+                d[i, j] = math.hypot(la[i] - lat, (lo[j] - lon) * math.cos(math.radians(lat)))
+    i, j = np.unravel_index(np.argmin(d), d.shape)
+    tt = np.array([datetime.fromisoformat(str(x)[:19]).replace(tzinfo=timezone.utc).timestamp()
+                   for x in ds["time"].values])
+    got = {"t": tt[has], "cells": [(float(la[i]), float(lo[j]))], "empty_steps": int((~has).sum())}
+    for v in VARS:
+        got[v] = ds[v].transpose("time", "latitude", "longitude").values[has, i, j].astype("float32")
+    return got
+
+
+def fetch_ids(pt, a, b, ids, log):
+    """3-hourly VHM0/VTPK/VMDR from the first dataset in ids that works, at the ocean cell
+    nearest to pt: dict(t, VHM0, VTPK, VMDR, cells=[cell], datasets=[id]) or None. Empty time steps
+    are dropped; when the default version holds no usable data, the other published versions are tried."""
+    _notice_hook()
     for ds_id in ids:
-        try:
-            ds = copernicusmarine.open_dataset(
-                dataset_id=ds_id, variables=VARS,
-                minimum_longitude=lon - BOX_DEG, maximum_longitude=lon + BOX_DEG,
-                minimum_latitude=lat - BOX_DEG, maximum_latitude=lat + BOX_DEG,
-                start_datetime=_iso(a), end_datetime=_iso(b)).load()
-            hs = ds["VHM0"].transpose("time", "latitude", "longitude").values
-            la, lo = ds["latitude"].values, ds["longitude"].values
-            ok = np.isfinite(hs).mean(axis=0) > 0.9
-            if not ok.any():
-                raise ValueError("no ocean cell in the box")
-            d = np.full(ok.shape, np.inf)
-            for i in range(len(la)):
-                for j in range(len(lo)):
-                    if ok[i, j]:
-                        d[i, j] = math.hypot(la[i] - lat, (lo[j] - lon) * math.cos(math.radians(lat)))
-            i, j = np.unravel_index(np.argmin(d), d.shape)
-            tt = np.array([datetime.fromisoformat(str(x)[:19]).replace(tzinfo=timezone.utc).timestamp()
-                           for x in ds["time"].values])
-            got = {"t": tt, "cells": [(float(la[i]), float(lo[j]))], "datasets": [ds_id]}
-            for v in VARS:
-                got[v] = ds[v].transpose("time", "latitude", "longitude").values[:, i, j].astype("float32")
-            log(f"    {ds_id}: {len(tt)} times, cell {got['cells'][0]}")
-            return got
-        except Exception as e:  # noqa
-            log(f"    {ds_id}: {str(e)[:150]}")
+        for version in [None] + _versions_cached(ds_id):
+            try:
+                got = _pick(_open(ds_id, pt, a, b, version), pt)
+                got["datasets"] = [ds_id + (f" (version {version})" if version else "")]
+                log(f"    {got['datasets'][0]}: {len(got['t'])} times, cell {got['cells'][0]}"
+                    + (f", {got['empty_steps']} empty steps dropped" if got["empty_steps"] else ""))
+                return got
+            except Exception as e:  # noqa
+                log(f"    {ds_id}{' version ' + version if version else ''}: {str(e)[:150]}")
+                if version is None and "no ocean cell" not in str(e) and "hold data" not in str(e):
+                    break          # a real error (login, network): other versions will not help
     return None
+
+
+_VERS = {}
+
+
+def _versions_cached(ds_id):
+    if ds_id not in _VERS:
+        _VERS[ds_id] = _versions(ds_id)[:3]
+    return _VERS[ds_id]
 
 
 def fetch_forecast(pt, a, b, ids, log, shrink_d=(0, 2, 4)):

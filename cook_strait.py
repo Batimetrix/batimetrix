@@ -139,7 +139,9 @@ def main():
     for r in nzdays.values():
         r["status"] = "closed" if r["hours_above"] else ("watch" if r["max_hs"] >= cal["x_m"] - 0.3 else "open")
     o["days"] = sorted(nzdays.values(), key=lambda r: r["date"])
+    import chile_backtest as _cb
     rep = {"issued_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "producer_notices": list(_cb.NOTICES)[:3],
            "point": POINT, "cell": fc["cells"][0], "model": fc["datasets"], "calibration": cal, "outlook": o,
            "attribution": "E.U. Copernicus Marine Service Information", "log": log}
     lc.write_json(os.path.join(a.out, "latest.json"), rep)
