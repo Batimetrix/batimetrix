@@ -1,6 +1,6 @@
 {
  "schema": "tirion.ice-charts/1",
- "made_utc": "2026-12-29T18:21:59Z",
+ "made_utc": "2026-12-29T23:04:45Z",
  "product": "SEAICE_BAL_SEAICE_L4_NRT_OBSERVATIONS_011_004",
  "datasets": [
   "FMI-BAL-SEAICE_CONC-L4-NRT-OBS",
