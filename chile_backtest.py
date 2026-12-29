@@ -106,6 +106,24 @@ def fetch_ids(pt, a, b, ids, log):
     return None
 
 
+def fetch_forecast(pt, a, b, ids, log, shrink_d=(0, 2, 4)):
+    """fetch_ids for a forecast window that may reach past the producer's newest run: when the full
+    window fails (a late or short run makes a strict subset fail), the end is pulled in by 2 and then
+    4 days. Returns (data or None, the last error lines seen)."""
+    seen = []
+
+    def say(msg):
+        seen.append(msg)
+        log(msg)
+    for d in shrink_d:
+        got = fetch_ids(pt, a, b - d * 86400, ids, say)
+        if got:
+            if d:
+                log(f"    window shortened by {d} days")
+            return got, []
+    return None, [m.strip() for m in seen[-2:]]
+
+
 def fetch_point(pt, t0, t1, log):
     """Reanalysis before June 2022, the analysis/forecast product after, joined in time order."""
     cut = datetime(2022, 6, 1, tzinfo=timezone.utc).timestamp()

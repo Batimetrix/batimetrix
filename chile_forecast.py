@@ -38,7 +38,7 @@ from datetime import datetime, timedelta, timezone
 
 import numpy as np
 
-from chile_backtest import DS_MY, DS_NRT, PORTS, VARS, X_GRID, daily, fetch_ids
+from chile_backtest import DS_MY, DS_NRT, PORTS, VARS, X_GRID, daily, fetch_forecast, fetch_ids
 
 # Offshore thresholds in the reanalysis (chile_backtest run 50533816770, years 2016-2021).
 X_MY = {"Arica": 2.3, "Iquique": 2.25, "Mejillones": 2.4, "Puerto Angamos": 2.5, "Antofagasta": 2.4,
@@ -211,12 +211,12 @@ def main():
     ov, yearly = yearly_overrides(a.out, log)
     t0 = (now - timedelta(hours=6)).timestamp()
     t1 = (now + timedelta(days=FORECAST_DAYS)).timestamp()
-    ports, cache, used = [], {}, set()
+    ports, cache, used, why = [], {}, set(), {}
     for name in X_MY:
         p = PORTS[name]
         if p["pt"] not in cache:
             log(f"Forecast {name}:")
-            cache[p["pt"]] = _fetch(p["pt"], t0, t1, DS_NRT, log)
+            cache[p["pt"]], why[p["pt"]] = fetch_forecast(p["pt"], t0, t1, DS_NRT, log)
         ser = cache[p["pt"]]
         x = th["ports"].get(name, {}).get("x_m", X_MY[name])
         row = {"port": name, "point": p["pt"], "x_m": x, "x_reanalysis_m": X_MY[name],
@@ -228,6 +228,7 @@ def main():
             x = r["x_forecast_m"]
         if ser is None:
             row["error"] = "no forecast data"
+            row["error_detail"] = " | ".join(why.get(p["pt"]) or [])[:300]
         else:
             used.update(ser["datasets"])
             row["cell"] = ser["cells"][0]

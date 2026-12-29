@@ -427,6 +427,54 @@ def cq_ice(site, ctx):
     return status_of(checks), ans, checks, {"call": "/api/bulletin, /api/rules"}
 
 
+def cq_chile(site, ctx):
+    """C1: the Chile port-closure outlook. Every port has a forecast; a day is "closed" exactly when a
+    3-hour step reaches the port's threshold, "watch" within 0.3 m below it (checked again here from
+    the steps); the forecast is fresh and reaches days ahead."""
+    body = site.get("/api/chile")
+    o = body.get("outlook") or {}
+    ports = o.get("ports") or []
+    if not ports:
+        return "fail", None, [check("/api/chile has ports", False, str(body.get("error")))], {"call": "/api/chile"}
+    empty = [pt.get("port") for pt in ports if not pt.get("n_steps")]
+    watch_m = o.get("watch_m") or 0.3
+    bad = []
+    for pt in ports:
+        x = pt.get("x_m")
+        for d in pt.get("days") or []:
+            mx, above = d.get("max_hs"), d.get("hours_above") or 0
+            want = "closed" if above > 0 else ("watch" if mx is not None and mx >= x - watch_m else "open")
+            if d.get("status") != want or (above > 0 and (mx is None or mx < x)) or (above == 0 and mx is not None and mx >= x):
+                bad.append(f"{pt['port']} {d['date']}: {d.get('status')}, max {mx} m, {above} h above {x} m")
+    issued = p(o.get("issued_utc"))
+    age = (now_utc() - issued).total_seconds() / 3600 if issued else 99
+    ahead = max((p(x["last_step"]) for x in ports if x.get("last_step")), default=None)
+    ahead_d = (ahead - now_utc()).total_seconds() / 86400 if ahead else -99
+    why = next((pt.get("error_detail") for pt in ports if pt.get("error_detail")), "")
+    checks = [check("every port has a forecast", not empty, f"{len(ports) - len(empty)}/{len(ports)} ports" + (f"; none for {', '.join(empty[:4])}" if empty else "") + (f"; producer: {why[:160]}" if why else "")),
+              check("forecast younger than 36 h", age <= 36, f"{age:.1f} h"),
+              check("the forecast reaches at least 3 days ahead", ahead_d >= 3, f"{ahead_d:.1f} d"),
+              check("day status matches its hours above the threshold and its highest wave (watch 0.3 m below)", not bad, "; ".join(bad[:3]))]
+    if len(empty) == len(ports):
+        st_ = "fail"
+    elif not all(c["ok"] for c in checks[3:]):
+        st_ = "fail"
+    else:
+        st_ = status_of(checks, weak=bool(empty) or age > 30 or ahead_d < 3)
+    closed = [(x["port"], [d["date"] for d in x.get("days") or [] if d.get("status") == "closed"]) for x in ports]
+    closed = [(n, ds) for n, ds in closed if ds]
+    en = ("Likely closed by swell in the next days: " + "; ".join(f"{n} ({', '.join(d[5:] for d in ds[:4])})" for n, ds in closed)
+          if closed else "No Chilean port likely closed by swell in the forecast.")
+    tr = ("Önümüzdeki günlerde dalga yüzünden büyük olasılıkla kapalı: " + "; ".join(f"{n} ({', '.join(d[5:] for d in ds[:4])})" for n, ds in closed)
+          if closed else "Tahminde dalga yüzünden büyük olasılıkla kapanacak Şili limanı yok.")
+    if empty:
+        en = f"No forecast for {len(empty)} of {len(ports)} ports. " + en
+        tr = f"{len(ports)} limanın {len(empty)} tanesi için tahmin yok. " + tr
+    note_en = " Wave height only: long-period swell (Tp 16 s and more) is not yet weighed."
+    note_tr = " Yalnızca dalga yüksekliği: uzun periyotlu ölü dalga (16 sn ve üstü) henüz hesaba katılmıyor."
+    return st_, {"en": en + note_en, "tr": tr + note_tr}, checks, {"call": "/api/chile"}
+
+
 WINDOW_LOCS = ("bs_istanbul", "bs_trabzon", "bs_batumi", "bs_constanta")
 
 
@@ -1198,6 +1246,10 @@ QUESTIONS = [
      "q": {"tr": "Karadeniz tahmini ne zaman üretildi ve taze mi?",
            "en": "When was the Black Sea forecast issued, and is it fresh?"},
      "run": lambda s, c: cq_fresh(s, c, "black_sea")},
+    {"id": "C1", "sea": "chile", "branch": "closures", "kind": "question",
+     "q": {"tr": "Önümüzdeki günlerde hangi Şili limanları dalga yüzünden büyük olasılıkla kapalı olacak ve her limanın taze bir tahmini var mı?",
+           "en": "Which Chilean ports are likely closed by swell in the coming days, and does every port have a fresh forecast?"},
+     "run": lambda s, c: cq_chile(s, c)},
     {"id": "K7", "sea": "black_sea", "branch": "windows", "kind": "question",
      "q": {"tr": "Boğaz kuzey girişine gelen bir gemi için 2 saatlik bir kılavuz kaptan transferi ne zaman başlayabilir, pencere ne kadar açık kalır ve beklemenin bedeli ne?",
            "en": "For a ship arriving at the Bosphorus north approach, when can a 2-hour pilot transfer start, how long does the window stay open, and what does waiting cost?"},

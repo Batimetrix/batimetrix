@@ -89,6 +89,17 @@
    ]
   },
   {
+   "id": "closure:CL",
+   "kind": "port_closure",
+   "focus": false,
+   "name": "Chile: ports likely closed by swell in the next 10 days (wave height against a calibrated threshold)",
+   "region": "Chile",
+   "served_by": "chile_forecast.py, /api/chile, /chile",
+   "questions": [
+    "C1"
+   ]
+  },
+  {
    "id": "route:*",
    "kind": "departure_route",
    "focus": true,

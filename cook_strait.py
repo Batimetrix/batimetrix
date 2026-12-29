@@ -28,7 +28,7 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 
 import latam_common as lc
-from chile_backtest import DS_NRT, fetch_ids
+from chile_backtest import DS_NRT, fetch_forecast, fetch_ids
 from chile_forecast import port_outlook
 
 POINT = (-41.42, 174.55)       # southern Cook Strait, on the ferry route's exposed leg
@@ -121,9 +121,9 @@ def main():
         cal["cell"] = got["cells"][0]
         lc.write_json(cal_path, cal)
     now = time.time()
-    fc = fetch_ids(POINT, now - 12 * 3600, now + 10.5 * 86400, DS_NRT, say)
+    fc, why = fetch_forecast(POINT, now - 12 * 3600, now + 10.5 * 86400, DS_NRT, say)
     if not fc:
-        raise SystemExit("no forecast")
+        raise SystemExit("no forecast: " + " | ".join(why)[:300])
     o = port_outlook("Cook Strait", fc, cal["x_m"], now)
     # steps (3-hourly wave heights) stay: ensemble_decisions.py scales the ECMWF ensemble to them
     # days in New Zealand dates for the page

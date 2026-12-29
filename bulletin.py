@@ -410,7 +410,8 @@ def chile_outlook(now_wall=None):
     if not data:
         return {"outlook": None, "error": err or "not_published_yet"}
     out = dict(data)
-    out["ports"] = [{k: v for k, v in p.items() if k != "steps"} for p in data["ports"]]
+    out["ports"] = [dict({k: v for k, v in p.items() if k != "steps"}, n_steps=len(p.get("steps") or []),
+                         last_step=(p.get("steps") or [[None]])[-1][0]) for p in data["ports"]]
     return {"outlook": out, "error": None}
 
 
@@ -801,6 +802,11 @@ def sources_data(now=None):
     dec = decisions_data(wall).get("latest") or {}
     chi = chile_outlook(wall).get("outlook") or {}
     cook = oceania_data(wall).get("cook") or {}
+    # a forecast file can be on time and still empty (the producer's dataset failed): judge it by its steps
+    chi_ports = [p for p in chi.get("ports") or [] if p.get("n_steps") and p.get("last_step")]
+    chi_to = max((p["last_step"] for p in chi_ports), default=None)
+    cook_steps = (cook.get("outlook") or {}).get("steps") or []
+    cook_to = cook_steps[-1][0] if cook_steps and isinstance(cook_steps[-1], list) else None
     chs = ice_charts(wall)[0] or {}
     arr = arrivals_report(wall).get("report") or {}
     dk = dk_waits(wall).get("report") or {}
@@ -824,8 +830,9 @@ def sources_data(now=None):
          "used_by": ["/bulletin", "/decisions", "/chile", "/oceania", "/ice", "/window"],
          "parts": [part("Black Sea waves and currents", bs.get("generated_utc"), 36),
                    part("Baltic waves, currents and sea ice", bal.get("issued_utc"), 36),
-                   part("Chile coast waves", chi.get("issued_utc"), 36),
-                   part("Cook Strait waves", cook.get("issued_utc"), 36),
+                   part("Chile coast waves", chi.get("issued_utc"), 36, chi_to, 0.5,
+                        ports_with_data=f"{len(chi_ports)}/{len(chi.get('ports') or [])}"),
+                   part("Cook Strait waves", cook.get("issued_utc"), 36, cook_to, 0.5),
                    # the charts are drawn in the ice season only: out of it, only the reading is checked
                    part("Baltic ice charts (FMI/SMHI)", chs.get("made_utc"), 36,
                         chs.get("chart_time") if chs.get("in_season") else None, 3 if chs.get("in_season") else None,
