@@ -30,6 +30,7 @@ SLOTS = {
     "dk_waits.yml": [("weekly", 2, "03:29")],
     "baltic_ais.yml": [("every", 180)],
     "chile_forecast.yml": [("daily", "10:37"), ("daily", "22:37")],
+    "chile_events.yml": [("daily", "18:47"), ("daily", "23:47")],
     "latam_data.yml": [("daily", "15:23")],
     "oceania_data.yml": [("daily", "09:13"), ("daily", "21:13")],
     "ensemble_decisions.yml": [("daily", "11:07"), ("daily", "23:07")],

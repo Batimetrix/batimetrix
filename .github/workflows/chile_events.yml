@@ -1,0 +1,60 @@
+# Chile: what the ports themselves reported (Camport, "Situación Operativa de Puertos"), and how
+# Tirion's swell-closure outlook scored against it (chile_events.py). Only facts are kept: each
+# port's state and the kind of reason, with the report time; no text of the report. robots.txt is
+# asked first. Saves events/camport.jsonl and events/score.json on the "chile-data" branch, which
+# the /chile page reads. Standard library only: no secrets needed.
+name: Chile port reports (Camport check)
+
+on:
+  schedule:
+    - cron: "47 18,23 * * *"   # after the afternoon and evening reports (Chile time 15:47 and 20:47 in summer)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write      # heartbeat.py starts runs that GitHub's scheduler skipped
+
+concurrency:
+  group: chile-events
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Open the chile-data branch
+        run: |
+          git fetch --depth=1 origin chile-data:chile-data
+          git worktree add chilebranch chile-data
+
+      - name: Read the report and score the outlook
+        run: python chile_events.py --branch chilebranch
+
+      - name: Save it on the chile-data branch
+        run: |
+          cd chilebranch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add events
+          git commit -q -m "Camport port report and score" || exit 0
+          for i in 1 2 3; do
+            git push -q origin chile-data && exit 0
+            git pull -q --rebase origin chile-data || true
+            sleep 5
+          done
+          exit 1
+
+      - name: Start missed scheduled runs (heartbeat)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+        run: python3 heartbeat.py

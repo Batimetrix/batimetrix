@@ -48,6 +48,8 @@ ARRIVALS_CACHE_S = 1800
 CHILE_URL = os.environ.get(
     "CHILE_URL", "https://raw.githubusercontent.com/Batimetrix/batimetrix/chile-data/latest.json")
 CHILE_CACHE_S = 1800
+CHILE_CHECK_URL = os.environ.get(
+    "CHILE_CHECK_URL", "https://raw.githubusercontent.com/Batimetrix/batimetrix/chile-data/events/score.json")
 LATAM_BASE = os.environ.get(
     "LATAM_BASE", "https://raw.githubusercontent.com/Batimetrix/batimetrix/latam-data")
 LATAM_CACHE_S = 1800
@@ -105,6 +107,7 @@ _cache = {"black": (None, None), "baltic": {"t": 0.0, "data": None, "err": None}
           "arrivals": {"t": 0.0, "data": None, "err": None},
           "dk_waits": {"t": 0.0, "data": None, "err": None},
           "chile": {"t": 0.0, "data": None, "err": None},
+          "chile_check": {"t": 0.0, "data": None, "err": None},
           "latam_brazil": {"t": 0.0, "data": None, "err": None},
           "latam_panama": {"t": 0.0, "data": None, "err": None},
           "latam_parana": {"t": 0.0, "data": None, "err": None},
@@ -339,6 +342,17 @@ def chart_floors(now_ts=None):
             out[r["locode"]] = {"pct": float(p["conc_mean"]), "chart_time": ch.get("chart_time"),
                                 "issue": r["issue"], "rule": r["id"] if r.get("id") else f"ice_chart_floor:{r['locode']}"}
     return out
+
+
+def chile_check(now_wall=None):
+    """The record of Camport's port reports and how the outlook scored against them (chile_events.py)."""
+    data, err = _fetch_json("chile_check", CHILE_CHECK_URL, CHILE_CACHE_S, time.time() if now_wall is None else now_wall,
+                            lambda d: isinstance(d, dict) and d.get("schema") == "tirion.chile-score/1")
+    if not data:
+        return {"report": None, "error": err or "not_published_yet"}
+    keep = ("made_utc", "source", "url", "reports", "from", "to", "tally", "watch", "pod", "far", "swell_observations",
+            "by_port", "last", "note")
+    return {"report": {k: data.get(k) for k in keep}, "error": None}
 
 
 def baltic(now_ts, feed=None):
@@ -810,6 +824,7 @@ def sources_data(now=None):
     chs = ice_charts(wall)[0] or {}
     arr = arrivals_report(wall).get("report") or {}
     dk = dk_waits(wall).get("report") or {}
+    cck = chile_check(wall).get("report") or {}
     ice = ice_data(wall)
     week = 9 * 24
     src = [
@@ -854,6 +869,12 @@ def sources_data(now=None):
          "read_by": "dk_waits.yml (weekly) -> ais-baltic dk/latest.json", "used_by": ["/arrivals"],
          "parts": [part("Danish AIS, three days a week", dk.get("made_utc"), week,
                         (dk["day"] + "T00:00:00Z") if dk.get("day") else None, 45)]},
+        {"id": "camport", "short": "Camport", "name": "Camport, Situación Operativa de Puertos (Chile)",
+         "aliases": ["Camport"], "satellite": False, "kind": "live",
+         "provides": "each port's reported state and the kind of reason (facts only), to score the Chile closure outlook",
+         "read_by": "chile_events.yml (twice a day) -> chile-data events/score.json", "used_by": ["/chile"],
+         "parts": [part("port reports", cck.get("made_utc"), 36,
+                        ((cck.get("last") or {}).get("report_utc")), 4, reports=cck.get("reports"))]},
         {"id": "emsa_mrv", "short": "EMSA MRV", "name": "EMSA THETIS-MRV 2025 (reference ships)", "aliases": ["EMSA", "MRV", "THETIS"],
          "satellite": False, "kind": "fixed", "provides": "fuel per nautical mile of reference ship types",
          "evidence": present("reference/mrv_ships.csv.gz")},
@@ -906,7 +927,9 @@ def register(app, limiter, routes_meta):
         return Response(ARRIVALS_PAGE, mimetype="text/html")
 
     def api_chile():
-        resp = jsonify(chile_outlook())
+        body = chile_outlook()
+        body["check"] = chile_check()
+        resp = jsonify(body)
         resp.headers["Cache-Control"] = "public, max-age=600"
         return resp
 
@@ -1665,6 +1688,7 @@ td.num small{display:block;font-size:11px;color:var(--mute);font-weight:400}
 <div class="legend"><span><i class="st-open"></i><span data-t="open"></span></span><span><i class="st-watch"></i><span data-t="watch"></span></span><span><i class="st-closed"></i><span data-t="closed"></span></span></div>
 <div id="out"><p class="sub" style="margin-top:20px" data-t="loading">Loading…</p></div>
 <div id="yr"></div>
+<div id="chk"></div>
 <div class="foot">
   <p data-t="m1"></p>
   <p data-t="m2"></p>
@@ -1679,37 +1703,67 @@ const T={
   open:"open",watch:"watch (within 0.3 m)",closed:"closure likely",port:"Port",now:"Now",next:"Next change",days:"Next 10 days (UTC)",x:"Threshold offshore",cy:"Closure days/yr",
   reopen:"reopens",close:"closes",none:"no change in the forecast",gen:"Forecast of",nyet:"The first outlook is made by the next run. Come back later.",nreach:"The outlook could not be read right now.",
   m1:"Method: closure likely when the wave height off the port reaches its threshold, calibrated on published yearly closure days (Camport 2021) with the Copernicus 2016-2021 reanalysis. Wave direction, period and wind are not used yet.",
-  m2:"Not yet validated day by day. Decision support only: the port captain's decision is the official status.",official:"Official port status:",
+  m2:"Checked day by day against the ports' own reports since 30 December 2026 (below): too short a record to judge yet. Decision support only: the port captain's decision is the official status.",official:"Official port status:",
   was:"was",yh:"San Antonio: real closure hours, year by year",
   yi:"Puerto San Antonio publishes its closure hours every year, and its operating limit rose after 2021 (December 2021: 1.8 to 2.0 m for ships of 300 m and more). So the threshold is refitted year by year on one and the same wave reanalysis.",
   yy:"Year",yrep:"Reported closure hours",yd:"= days",yx:"Threshold that fits (m)",yw:"Days the {b} threshold would give",yo:"Operations effect (days)",
   ysum:"Threshold {xb} m ({b}) → {xr} m ({r}). Closure days per year {rb} → {rr} ({ch}): {wp} from calmer or rougher seas, {op} from operations (rules, breakwater, procedures).",
   yuse:"The 10-day outlook and the probabilistic decisions now use {xf} m for San Antonio (was {xp} m).",ynot:"Not used in the outlook yet:",
-  yev:"What changed",ynote:"Closure hours count all causes (waves, wind, visibility). A calibration on yearly totals, not a day-by-day validation.",ysrc:"Source"},
+  yev:"What changed",ynote:"Closure hours count all causes (waves, wind, visibility). A calibration on yearly totals, not a day-by-day validation.",ysrc:"Source",ck_h:"Checked against the ports' own reports",
+  ck_i:"Camport, the Chilean port association, publishes the state of every port each day. Tirion records only the facts (open, limited, partly closed or closed, and whether by swell, wind or another reason) and sets each report against the forecast it had issued before it, at that hour. A port closed for another reason is left out; a port only limited by wind was working, so swell did not close it.",
+  ck_last:"Latest report",ck_port:"Port",ck_state:"Reported",ck_fc:"Tirion's forecast at that hour",ck_out:"Result",
+  ck_sum:"{n} reports since {f}: {h} hits, {m} misses, {fa} false alarms, {c} correct opens ({lo} left out).",
+  ck_few:"Too few reports to judge yet: a score means something after a few weeks of swell.",
+  ck_none:"The first report is recorded by the next run.",
+  st_open:"open",st_limited:"limited",st_partial:"partly closed",st_closed:"closed",
+  rs_swell:"by swell",rs_wind:"by wind",rs_other:"another reason",
+  fc_open:"open",fc_watch:"watch",fc_closed:"closure likely",
+  oc_hit:"hit",oc_miss:"miss","oc_false alarm":"false alarm","oc_correct open":"correct open",oc_left:"left out",oc_nofc:"no forecast",
+  ck_src:"Source of the facts: Camport, Situación Operativa de Puertos"},
  tr:{title:"Şili: liman kapanma riski",exp:"deneysel",back:"Platforma dön",bul:"Kalkış bülteni",loading:"Yükleniyor…",
   intro:"Şili limanları dalga yanaşmayı tehlikeli hâle getirince kapanır. Her liman için: Copernicus Marine 10 günlük tahminindeki açık deniz dalga yüksekliği, limanın kendi eşiğine göre. Yaklaşık 2,3 metrelik tek bir açık deniz eşiği, açıktaki 10 limanın yıllık kapanma günü sıralamasını yeniden üretti (sıra korelasyonu 0,93; limanın kendi verisiyle ayar yapılmadan). Mendirek arkasındaki Valparaíso'nun kendi eşiği var.",
   open:"açık",watch:"izle (0,3 m yakın)",closed:"kapanma olası",port:"Liman",now:"Şimdi",next:"Sıradaki değişim",days:"Önümüzdeki 10 gün (UTC)",x:"Açık deniz eşiği",cy:"Yılda kapalı gün",
   reopen:"açılır",close:"kapanır",none:"tahminde değişim yok",gen:"Tahmin zamanı",nyet:"İlk tahmin bir sonraki çalışmada üretilecek. Sonra tekrar bakın.",nreach:"Tahmin şu an okunamadı.",
   m1:"Yöntem: liman açığındaki dalga yüksekliği limanın eşiğine ulaşınca kapanma olası sayılır; eşikler yayımlanmış yıllık kapanma günlerine (Camport 2021) Copernicus 2016-2021 yeniden analiziyle kalibre edildi. Dalga yönü, periyodu ve rüzgâr henüz kullanılmıyor.",
-  m2:"Henüz gün gün doğrulanmadı. Yalnızca karar desteğidir: resmî durum liman başkanlığının kararıdır.",official:"Resmî liman durumu:",
+  m2:"30 Aralık 2026'dan bu yana limanların kendi raporlarıyla gün gün sınanıyor (aşağıda): kayıt henüz yargılamak için çok kısa. Yalnızca karar desteğidir: resmî durum liman başkanlığının kararıdır.",official:"Resmî liman durumu:",
   was:"önce",yh:"San Antonio: yıl yıl gerçek kapanma saatleri",
   yi:"Puerto San Antonio kapanma saatlerini her yıl yayımlıyor ve 2021'den sonra işletme sınırı yükseldi (Aralık 2021: 300 m ve üzeri gemiler için 1,8 m'den 2,0 m'ye). Bu yüzden eşik, hep aynı dalga yeniden analiziyle, yıl yıl yeniden kalibre ediliyor.",
   yy:"Yıl",yrep:"Bildirilen kapanma saati",yd:"= gün",yx:"Uyan eşik (m)",yw:"{b} eşiğinin vereceği gün",yo:"İşletme etkisi (gün)",
   ysum:"Eşik {xb} m ({b}) → {xr} m ({r}). Yılda kapalı gün {rb} → {rr} ({ch}): {wp} daha sakin ya da daha sert denizden, {op} işletmeden (kurallar, mendirek, prosedürler).",
   yuse:"10 günlük tahmin ve olasılıklı kararlar San Antonio için artık {xf} m kullanıyor (önce {xp} m).",ynot:"Henüz tahminde kullanılmıyor:",
-  yev:"Ne değişti",ynote:"Kapanma saatleri tüm nedenleri içerir (dalga, rüzgâr, görüş). Yıllık toplamlara kalibrasyon; gün gün doğrulama değil.",ysrc:"Kaynak"},
+  yev:"Ne değişti",ynote:"Kapanma saatleri tüm nedenleri içerir (dalga, rüzgâr, görüş). Yıllık toplamlara kalibrasyon; gün gün doğrulama değil.",ysrc:"Kaynak",ck_h:"Limanların kendi raporlarıyla sınama",
+  ck_i:"Şili liman birliği Camport her gün bütün limanların durumunu yayımlıyor. Tirion yalnızca olguları kaydediyor (açık, kısıtlı, kısmen kapalı ya da kapalı; ve dalga mı, rüzgâr mı, başka bir sebep mi) ve her raporu, o saatten önce yayımladığı tahminle, o saat için karşılaştırıyor. Başka sebeple kapalı liman puanlanmıyor; yalnızca rüzgârla kısıtlı liman çalışıyordu, yani dalga onu kapatmadı.",
+  ck_last:"Son rapor",ck_port:"Liman",ck_state:"Bildirilen",ck_fc:"Tirion'un o saat için tahmini",ck_out:"Sonuç",
+  ck_sum:"{f} tarihinden bu yana {n} rapor: {h} isabet, {m} kaçırma, {fa} yanlış alarm, {c} doğru açık ({lo} puanlanmadı).",
+  ck_few:"Karar vermek için henüz çok az rapor var: puan, birkaç haftalık dalga döneminden sonra anlam kazanır.",
+  ck_none:"İlk rapor bir sonraki çalışmada kaydedilecek.",
+  st_open:"açık",st_limited:"kısıtlı",st_partial:"kısmen kapalı",st_closed:"kapalı",
+  rs_swell:"dalga yüzünden",rs_wind:"rüzgâr yüzünden",rs_other:"başka sebeple",
+  fc_open:"açık",fc_watch:"izle",fc_closed:"kapanma olası",
+  oc_hit:"isabet",oc_miss:"kaçırma","oc_false alarm":"yanlış alarm","oc_correct open":"doğru açık",oc_left:"puanlanmadı",oc_nofc:"tahmin yok",
+  ck_src:"Olguların kaynağı: Camport, Situación Operativa de Puertos"},
  es:{title:"Chile: riesgo de cierre de puertos",exp:"experimental",back:"Volver a la plataforma",bul:"Boletín de salidas",loading:"Cargando…",
   intro:"Los puertos de Chile se cierran cuando las marejadas hacen inseguro el atraque. Para cada puerto: la altura significativa de ola frente al puerto en el pronóstico de 10 días de Copernicus Marine, comparada con el umbral propio del puerto. Un único umbral mar afuera de unos 2,3 m reprodujo el orden de los días de cierre anuales de 10 puertos expuestos (correlación de rangos 0,93, sin ajustar con el propio puerto); Valparaíso, protegido por su molo, tiene uno propio.",
   open:"abierto",watch:"vigilar (a 0,3 m)",closed:"cierre probable",port:"Puerto",now:"Ahora",next:"Próximo cambio",days:"Próximos 10 días (UTC)",x:"Umbral mar afuera",cy:"Días de cierre/año",
   reopen:"reabre",close:"cierra",none:"sin cambio en el pronóstico",gen:"Pronóstico de",nyet:"El primer pronóstico se genera en la próxima ejecución. Vuelva más tarde.",nreach:"No se pudo leer el pronóstico ahora.",
   m1:"Método: cierre probable cuando la altura de ola frente al puerto alcanza su umbral, calibrado con los días de cierre anuales publicados (Camport 2021) y el reanálisis Copernicus 2016-2021. Aún no se usan la dirección, el período ni el viento.",
-  m2:"Aún no validado día a día. Solo apoyo a la decisión: el estado oficial lo decide la Capitanía de Puerto.",official:"Estado oficial de los puertos:",
+  m2:"Contrastado día a día con los reportes de los propios puertos desde el 30 de diciembre de 2026 (abajo): registro aún muy corto para juzgar. Solo apoyo a la decisión: el estado oficial lo decide la Capitanía de Puerto.",official:"Estado oficial de los puertos:",
   was:"antes",yh:"San Antonio: horas reales de cierre, año por año",
   yi:"Puerto San Antonio publica cada año sus horas de cierre, y su límite operacional subió después de 2021 (diciembre de 2021: de 1,8 a 2,0 m para naves de 300 m o más). Por eso el umbral se recalibra año por año con un mismo reanálisis de oleaje.",
   yy:"Año",yrep:"Horas de cierre informadas",yd:"= días",yx:"Umbral que ajusta (m)",yw:"Días con el umbral {b}",yo:"Efecto operacional (días)",
   ysum:"Umbral {xb} m ({b}) → {xr} m ({r}). Días de cierre por año {rb} → {rr} ({ch}): {wp} por mar más calmo o más bravo, {op} por la operación (reglas, molo, procedimientos).",
   yuse:"El pronóstico de 10 días y las decisiones probabilísticas usan ahora {xf} m para San Antonio (antes {xp} m).",ynot:"Aún no se usa en el pronóstico:",
-  yev:"Qué cambió",ynote:"Las horas de cierre incluyen todas las causas (oleaje, viento, visibilidad). Calibración con totales anuales, no validación día a día.",ysrc:"Fuente"}};
+  yev:"Qué cambió",ynote:"Las horas de cierre incluyen todas las causas (oleaje, viento, visibilidad). Calibración con totales anuales, no validación día a día.",ysrc:"Fuente",ck_h:"Contrastado con los reportes de los propios puertos",
+  ck_i:"Camport publica cada día la situación operativa de todos los puertos. Tirion registra solo los hechos (abierto, limitado, parcialmente cerrado o cerrado, y si por marejadas, viento u otra causa) y compara cada reporte con el pronóstico que había emitido antes, a esa hora. Un puerto cerrado por otra causa queda fuera; un puerto solo limitado por viento estaba operando, así que las marejadas no lo cerraron.",
+  ck_last:"Último reporte",ck_port:"Puerto",ck_state:"Reportado",ck_fc:"Pronóstico de Tirion a esa hora",ck_out:"Resultado",
+  ck_sum:"{n} reportes desde {f}: {h} aciertos, {m} fallos, {fa} falsas alarmas, {c} abiertos correctos ({lo} fuera).",
+  ck_few:"Aún hay muy pocos reportes para juzgar: el puntaje tendrá sentido tras algunas semanas de marejadas.",
+  ck_none:"El primer reporte se registra en la próxima ejecución.",
+  st_open:"abierto",st_limited:"limitado",st_partial:"parcialmente cerrado",st_closed:"cerrado",
+  rs_swell:"por marejadas",rs_wind:"por viento",rs_other:"otra causa",
+  fc_open:"abierto",fc_watch:"vigilar",fc_closed:"cierre probable",
+  oc_hit:"acierto",oc_miss:"fallo","oc_false alarm":"falsa alarma","oc_correct open":"abierto correcto",oc_left:"fuera",oc_nofc:"sin pronóstico",
+  ck_src:"Fuente de los hechos: Camport, Situación Operativa de Puertos"}};
 let L=(new URLSearchParams(location.search).get("lang"))||(((navigator.language||"").toLowerCase().slice(0,2)) in {tr:1,es:1}?(navigator.language||"").toLowerCase().slice(0,2):"en");
 if(!T[L])L="en";
 let DATA=null;
@@ -1761,12 +1815,24 @@ function yearly(){
   });
   return h;
 }
+function checkBody(){
+  const c=DATA&&DATA.check&&DATA.check.report;
+  let h=`<h2 style="margin-top:30px;font-size:18px">${t("ck_h")}</h2><p class="sub" style="max-width:900px;white-space:normal">${t("ck_i")}</p>`;
+  if(!c||!c.last)return h+`<p class="sub" style="margin-top:10px">${t("ck_none")}</p>`;
+  const k=c.tally||{},oc=o=>{const b=(o||"").split(" (")[0];return t(b==="left out"?"oc_left":b==="no forecast"?"oc_nofc":"oc_"+b)+((o||"").includes("(watch)")?" · "+t("fc_watch"):"");};
+  h+=`<p class="sub t" style="margin-top:8px;white-space:normal">${esc(fill(t("ck_sum"),{n:c.reports,f:(c.from||"").replace("T"," "),h:k.hit||0,m:k.miss||0,fa:k["false alarm"]||0,c:k["correct open"]||0,lo:k["left out"]||0}))}${(c.swell_observations||0)<10?" "+esc(t("ck_few")):""}</p>`;
+  h+=`<p class="sub" style="margin-top:6px">${t("ck_last")}: ${esc((c.last.report_local||"").replace("T"," "))} (Chile)</p>`;
+  h+=`<div class="tw"><table><thead><tr><th>${t("ck_port")}</th><th>${t("ck_state")}</th><th>${t("ck_fc")}</th><th>${t("ck_out")}</th></tr></thead><tbody>`;
+  (c.last.ports||[]).forEach(r=>{h+=`<tr><td class="route">${esc(r.port)}</td><td>${esc(t("st_"+r.state))}${r.reason?" · "+esc(t("rs_"+r.reason)):""}</td><td>${r.forecast?esc(t("fc_"+r.forecast))+` <small>Hs ${esc(r.hs_m)} / X ${esc(r.x_m)} m</small>`:"–"}</td><td>${esc(oc(r.outcome))}</td></tr>`;});
+  h+=`</tbody></table></div><p class="sub" style="margin-top:8px;font-size:12px">${t("ck_src")} · <a href="${esc(c.url)}" target="_blank" rel="noopener">camport.cl</a></p>`;
+  return h;
+}
 function render(){
   document.documentElement.lang=L;
   document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
   ["en","tr","es"].forEach(x=>document.getElementById("l_"+x).classList.toggle("on",L===x));
   document.getElementById("nav_bul").href="/bulletin?lang="+(L==="tr"?"tr":"en");
-  if(DATA){document.getElementById("out").innerHTML=body();document.getElementById("yr").innerHTML=yearly();}
+  if(DATA){document.getElementById("out").innerHTML=body();document.getElementById("yr").innerHTML=yearly();document.getElementById("chk").innerHTML=checkBody();}
 }
 function setLang(l){L=l;render();}
 async function load(){try{const r=await fetch("/api/chile");DATA=await r.json();}catch(e){DATA={outlook:null,error:"x"};}render();}

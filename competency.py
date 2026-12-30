@@ -478,6 +478,74 @@ def cq_chile(site, ctx):
     return st_, {"en": en + note_en, "tr": tr + note_tr}, checks, {"call": "/api/chile"}
 
 
+CHECK_MIN_REPORTS, CHECK_MIN_SWELL, CHECK_MAX_D = 14, 3, 4
+
+
+def _outcome(state, reason, hs, x, watch_m=0.3):
+    """The same rule as chile_events.outcome, written again here so the site cannot grade itself."""
+    if hs is None or x is None:
+        return "no forecast"
+    fc = "closed" if hs >= x else "watch" if hs >= x - watch_m else "open"
+    if state in ("closed", "partial") and reason != "swell":
+        return "left out"
+    if state in ("closed", "partial", "limited") and reason == "swell":
+        return "hit" if fc == "closed" else "miss"
+    return "false alarm" if fc == "closed" else "correct open"
+
+
+def cq_chile_check(site, ctx):
+    """C2: the Chile outlook against what the ports reported (Camport). The record is fresh, every row
+    of the latest report has the result the rule gives (checked again here), and the tallies add up."""
+    c = (site.get("/api/chile").get("check") or {})
+    r = c.get("report")
+    if not r:
+        err = c.get("error") or "no report"
+        chk = [check("/api/chile carries the Camport check", False, str(err))]
+        return ("weak" if err == "not_published_yet" else "fail"), None, chk, {"call": "/api/chile"}
+    last, tally, byp = r.get("last") or {}, r.get("tally") or {}, r.get("by_port") or {}
+    rows = last.get("ports") or []
+    bad = []
+    for x in rows:
+        want = _outcome(x.get("state"), x.get("reason"), x.get("hs_m"), x.get("x_m"))
+        if (x.get("outcome") or "").split(" (")[0] != want:
+            bad.append(f"{x.get('port')}: {x.get('state')}/{x.get('reason')}, Hs {x.get('hs_m')} X {x.get('x_m')} -> {x.get('outcome')} (rule: {want})")
+    keys = ("hit", "miss", "false alarm", "correct open", "left out")
+    sums_ok = all(sum((v or {}).get(k, 0) for v in byp.values()) == tally.get(k, 0) for k in keys)
+    h, m, fa = tally.get("hit", 0), tally.get("miss", 0), tally.get("false alarm", 0)
+    pod_ok = r.get("pod") == (round(h / (h + m), 3) if h + m else None)
+    far_ok = r.get("far") == (round(fa / (h + fa), 3) if h + fa else None)
+    rep_t = p(last.get("report_utc"))
+    age_d = (now_utc() - rep_t).total_seconds() / 86400 if rep_t else 99
+    made = p(r.get("made_utc"))
+    made_h = (now_utc() - made).total_seconds() / 3600 if made else 99
+    n, sw = r.get("reports") or 0, r.get("swell_observations") or 0
+    checks = [check("the latest port report is at most 4 days old", age_d <= CHECK_MAX_D, f"{age_d:.1f} d ({last.get('report_local')} Chile time)"),
+              check("the score was made within 36 h", made_h <= 36, f"{made_h:.1f} h"),
+              check("every port of the latest report has the result the rule gives", not bad and bool(rows), "; ".join(bad[:3]) or f"{len(rows)} ports"),
+              check("the tallies add up by port, and POD/FAR follow from them", sums_ok and pod_ok and far_ok,
+                    f"POD {r.get('pod')}, FAR {r.get('far')}"),
+              check(f"enough record to judge (at least {CHECK_MIN_REPORTS} reports and {CHECK_MIN_SWELL} swell closures)",
+                    n >= CHECK_MIN_REPORTS and sw >= CHECK_MIN_SWELL, f"{n} reports, {sw} swell closures")]
+    if not all(c_["ok"] for c_ in checks[:4]):
+        st_ = "fail"
+    else:
+        st_ = "pass" if checks[4]["ok"] else "weak"
+    fa_ports = [x["port"] for x in rows if (x.get("outcome") or "").startswith("false alarm")]
+    mi_ports = [x["port"] for x in rows if (x.get("outcome") or "").startswith("miss")]
+    en = (f"{n} Camport reports since {str(r.get('from') or '')[:10]}: {h} hits, {m} misses, {fa} false alarms, "
+          f"{tally.get('correct open', 0)} correct opens. Latest ({last.get('report_local')} Chile time): "
+          + (f"false alarm at {', '.join(fa_ports)}; " if fa_ports else "") + (f"missed at {', '.join(mi_ports)}; " if mi_ports else "")
+          + ("all scored ports agree." if not fa_ports and not mi_ports else "the rest agree."))
+    tr = (f"{str(r.get('from') or '')[:10]} tarihinden bu yana {n} Camport raporu: {h} isabet, {m} kaçırma, {fa} yanlış alarm, "
+          f"{tally.get('correct open', 0)} doğru açık. Son rapor ({last.get('report_local')} Şili saati): "
+          + (f"yanlış alarm: {', '.join(fa_ports)}; " if fa_ports else "") + (f"kaçırılan: {', '.join(mi_ports)}; " if mi_ports else "")
+          + ("puanlanan bütün limanlar tutuyor." if not fa_ports and not mi_ports else "geri kalanı tutuyor."))
+    if not checks[4]["ok"]:
+        en += " Too short a record to judge the method yet."
+        tr += " Yöntemi yargılamak için kayıt henüz çok kısa."
+    return st_, {"en": en, "tr": tr}, checks, {"call": "/api/chile (check)"}
+
+
 WINDOW_LOCS = ("bs_istanbul", "bs_trabzon", "bs_batumi", "bs_constanta")
 
 
@@ -1004,7 +1072,8 @@ def cq_ice_window(site, ctx):
 SOURCE_VOCAB = ["NASA", "NOAA", "PO.DAAC", "SWOT", "GPM", "MODIS", "VIIRS", "Sentinel", "Jason", "CYGNSS", "PACE",
                 "SMAP", "ICESat", "NISAR", "Landsat", "GRACE", "GHRSST", "ESA", "EUMETSAT", "Copernicus", "CMEMS",
                 "ECMWF", "ERA5", "GFS", "HYCOM", "Fintraffic", "Digitraffic", "EMSA", "MRV", "THETIS", "GEBCO", "OSCAR",
-                "Open-Meteo", "AISHub", "aisstream", "MarineTraffic", "Spire", "FMI", "SMHI", "Danish Maritime Authority"]
+                "Open-Meteo", "AISHub", "aisstream", "MarineTraffic", "Spire", "FMI", "SMHI", "Danish Maritime Authority",
+                "Camport"]
 PUBLIC_PAGES = ["/", "/bulletin", "/decisions", "/arrivals", "/chile", "/latam", "/oceania", "/bosphorus", "/ice", "/act", "/window"]
 SAT_CLAIMS = [re.compile(r"(\d+)\s+(?:NASA\s+)?(?:satellites?|satellite sources|NASA sources|uydu\w*)\b", re.I),
               re.compile(r"\+(\d+)\s*SATS?\b")]
@@ -1253,6 +1322,10 @@ QUESTIONS = [
      "q": {"tr": "Önümüzdeki günlerde hangi Şili limanları dalga yüzünden büyük olasılıkla kapalı olacak ve her limanın taze bir tahmini var mı?",
            "en": "Which Chilean ports are likely closed by swell in the coming days, and does every port have a fresh forecast?"},
      "run": lambda s, c: cq_chile(s, c)},
+    {"id": "C2", "sea": "chile", "branch": "closures", "kind": "question",
+     "q": {"tr": "Şili kapanma tahmini, limanların kendi bildirdiği durumla karşılaştırıldığında nasıl puan aldı: isabet, kaçırma ve yanlış alarm?",
+           "en": "How did the Chile closure outlook score against what the ports themselves reported: hits, misses and false alarms?"},
+     "run": lambda s, c: cq_chile_check(s, c)},
     {"id": "K7", "sea": "black_sea", "branch": "windows", "kind": "question",
      "q": {"tr": "Boğaz kuzey girişine gelen bir gemi için 2 saatlik bir kılavuz kaptan transferi ne zaman başlayabilir, pencere ne kadar açık kalır ve beklemenin bedeli ne?",
            "en": "For a ship arriving at the Bosphorus north approach, when can a 2-hour pilot transfer start, how long does the window stay open, and what does waiting cost?"},
