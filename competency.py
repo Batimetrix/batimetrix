@@ -486,7 +486,7 @@ def _outcome(state, reason, hs, x, watch_m=0.3):
     if hs is None or x is None:
         return "no forecast"
     fc = "closed" if hs >= x else "watch" if hs >= x - watch_m else "open"
-    if state in ("closed", "partial") and reason != "swell":
+    if state == "closed" and reason != "swell":
         return "left out"
     if state in ("closed", "partial", "limited") and reason == "swell":
         return "hit" if fc == "closed" else "miss"

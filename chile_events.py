@@ -14,9 +14,10 @@ Scoring (events/score.json): each report is set against the outlook Tirion issue
   miss          the same, but the forecast was below it ("watch" is counted apart)
   false alarm   the forecast reached the threshold and the port was open
   correct open  both open
-A port closed for another reason (fenders, maintenance, a resolution, no reason given) says nothing
-about swell, so it is left out of that report's score; a port only limited for another reason (wind)
-was working, so swell did not close it: it counts as open. Ports Tirion has no forecast for are recorded
+A port wholly closed for another reason (or with no reason given) says nothing about swell, so it is
+left out of that report's score; a port only limited or partly closed for another reason (wind, one
+berth's fenders) was working, so swell did not close it: it counts as open. Several terminal rows of
+one port are merged: any row closed or limited by swell makes the port closed or limited by swell. Ports Tirion has no forecast for are recorded
 but not scored.
 
   python chile_events.py --branch chilebranch            (read the page, add the report, rescore)
@@ -58,7 +59,7 @@ PORTS = [("arica", "Arica", ["Arica"]), ("iquique", "Iquique", ["Iquique"]),
          ("puerto montt", "Puerto Montt", []), ("chacabuco", "Chacabuco", []), ("punta arenas", "Punta Arenas", [])]
 CLOSED = ("cerrad", "suspendid", "suspension", "no opera", "inhabilitad", "sin operacion", "paralizad")
 LIMITED = ("limitad", "restringid", "restriccion", "parcial")
-OPEN = ("normal", "operativ", "abiert", "operando", "habilitad", "opera ")
+OPEN = ("normal", "operativ", "abiert", "operando", "habilitad", "opera ", "sin novedad")
 SWELL = ("marejad", "oleaje", "braveza", "mar de fondo", "condiciones de mar", "estado de mar", "estado del mar",
          "rompiente")
 WIND = ("viento", "nudos", "rachas")
@@ -134,12 +135,101 @@ def classify(seg):
     return state, why
 
 
-def parse(page):
-    """{report_local, report_utc, ports: [{name, tirion, state, reason}]}: facts only."""
-    lines = text_lines(page)
-    t = report_time(lines)
-    if not t:
-        raise ValueError("no 'Fecha: ... a las HH:MM' line found")
+def _cell(h):
+    h = re.sub(r"(?i)<br\s*/?>", " ", h)
+    return re.sub(r"\s+", " ", htmlmod.unescape(re.sub(r"<[^>]+>", " ", h))).replace("\u00a0", " ").strip()
+
+
+def table_rows(page):
+    """The page's table rows as lists of cell texts: <tr> with <td>/<th> (a city cell spanning several
+    rows is repeated in each), else <li> items split at their block children."""
+    page = re.sub(r"(?is)<(script|style|noscript)\b.*?</\1>", " ", page)
+    rows, span_left, span_text = [], 0, ""
+    for tr in re.findall(r"(?is)<tr\b[^>]*>(.*?)</tr>", page):
+        cells = re.findall(r"(?is)<t[dh]\b([^>]*)>(.*?)</t[dh]>", tr)
+        row = [_cell(c) for _, c in cells]
+        if span_left > 0:
+            row.insert(0, span_text)
+            span_left -= 1
+        elif cells:
+            m = re.search(r"(?i)rowspan\s*=\s*[\"']?(\d+)", cells[0][0])
+            if m and int(m.group(1)) > 1:
+                span_left, span_text = int(m.group(1)) - 1, row[0]
+        rows.append(row)
+    if rows:
+        return rows, "tr"
+    for li in re.findall(r"(?is)<li\b[^>]*>(.*?)</li>", page):
+        parts = [_cell(x) for x in re.split(r"(?is)</(?:div|span|p|td)>", li)]
+        while parts and not parts[-1]:
+            parts.pop()
+        rows.append(parts)
+    return rows, "li"
+
+
+def _names(text):
+    """Tirion's names for the ports a city or terminal cell names, in the order written."""
+    t = plain(text)
+    hits = sorted((m.start(), name, tir) for key, name, tir in PORTS for m in re.finditer(re.escape(key), t))
+    out = []
+    for _, name, tir in hits:
+        if name not in [n for n, _ in out]:
+            out.append((name, tir))
+    return out
+
+
+def merge(states):
+    """One port from several terminal rows: [(state, reason)] -> (state, reason)."""
+    ss = {s for s, _ in states}
+    if ss == {"open"}:
+        st = "open"
+    elif ss == {"closed"}:
+        st = "closed"
+    elif ss & {"closed", "partial"}:
+        st = "partial"
+    else:
+        st = "limited"
+    why = [r for s, r in states if s != "open"]
+    rs = "swell" if "swell" in why else "wind" if "wind" in why else ("other" if st != "open" else None)
+    return st, rs
+
+
+def from_table(rows):
+    """Ports from the table (Ciudad | Terminal | Comentarios). A row without a city belongs to the city above
+    it, unless its terminal names a port of its own (SVTI). A city Tirion does not know is kept under its
+    own name, not scored."""
+    hdr = next((i for i, r in enumerate(rows) if "ciudad" in plain(" ".join(r)) and "comentario" in plain(" ".join(r))), None)
+    if hdr is None:
+        return None
+    n = len(rows[hdr]) if len(rows[hdr]) >= 2 else 3
+    got, carry = {}, []
+    for r in rows[hdr + 1:]:
+        r = [c for c in r]
+        if not any(r):
+            continue
+        if len(r) >= n:
+            city, term, com = r[0], (r[1] if n >= 3 else ""), " ".join(r[n - 1:])
+        elif len(r) == n - 1 and n >= 3:
+            city, term, com = "", r[0], " ".join(r[1:])
+        else:
+            city, term, com = "", "", " ".join(r)
+        names = _names(city + " " + term)
+        if not names:
+            names = [(city[:40], [])] if city else carry
+        if not names:
+            continue
+        carry = names[:1]
+        state, why = classify(com)
+        if state is None:
+            state, why = classify(term + " " + com)
+        if state is None:
+            continue
+        for name, tir in names:
+            got.setdefault(name, (tir, []))[1].append((state, why))
+    return [{"name": k, "tirion": tir, "state": merge(v)[0], "reason": merge(v)[1]} for k, (tir, v) in got.items()]
+
+
+def from_lines(lines):
+    """Ports from a list of dashed lines ("- Port: state ..."): the older layout."""
     ports, seen = [], set()
     for e in entries(lines):
         pe = plain(e)
@@ -156,12 +246,36 @@ def parse(page):
                 continue
             seen.add(name)
             ports.append({"name": name, "tirion": tir, "state": state, "reason": why})
-    if len(ports) < 5:
-        dashed = sum(1 for ln in lines if re.match(r"^[-–—•·]", ln))
-        raise ValueError(f"only {len(ports)} ports recognised ({len(lines)} lines, {dashed} starting with a dash): "
-                         "the page has changed")
+    return ports
+
+
+def shape(page, lines, rows, kind):
+    """What the page is made of, for a log: counts only, no text of the report."""
+    cnt = {t: len(re.findall(rf"(?i)<{t}\b", page)) for t in ("table", "tr", "td", "th", "ul", "li")}
+    sizes = sorted({len(r) for r in rows})
+    hdr = any("ciudad" in plain(" ".join(r)) for r in rows)
+    dashed = sum(1 for ln in lines if re.match(r"^[-–—•·]", ln))
+    return (f"{len(lines)} lines, {dashed} starting with a dash; tags {cnt}; {len(rows)} {kind} rows with "
+            f"{sizes} cells; header row {'found' if hdr else 'not found'}")
+
+
+def parse(page):
+    """{report_local, report_utc, layout, ports: [{name, tirion, state, reason}]}: facts only."""
+    lines = text_lines(page)
+    t = report_time(lines)
+    if not t:
+        raise ValueError("no 'Fecha: ... a las HH:MM' line found")
+    rows, kind = table_rows(page)
+    ports, layout = from_table(rows), "table"
+    if not ports:
+        ports, layout = from_lines(lines), "lines"
+    known = [p for p in ports if p["tirion"]]
+    if len(known) < 5:
+        raise ValueError(f"only {len(known)} of Tirion's ports recognised ({len(ports)} entries); page: "
+                         + shape(page, lines, rows, kind))
     return {"schema": SCHEMA_EVENT, "report_local": t.strftime("%Y-%m-%dT%H:%M"),
-            "report_utc": t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source": URL, "ports": ports}
+            "report_utc": t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source": URL,
+            "layout": layout, "ports": ports}
 
 
 # ---------- the record and the score ----------
@@ -219,9 +333,9 @@ def outcome(state, reason, hs, x):
         return None
     fc = "closed" if hs >= x else "watch" if hs >= x - WATCH_M else "open"
     swell = state in ("closed", "partial", "limited") and reason == "swell"
-    if state in ("closed", "partial") and not swell:
+    if state == "closed" and not swell:
         return {"forecast": fc, "outcome": "left out (closed for another reason)"}
-    # limited for another reason (wind, say): the port works, so swell did not close it
+    # limited or partly closed for another reason (wind, a berth's fenders): the port works, so swell did not close it
     if swell:
         return {"forecast": fc, "outcome": "hit" if fc == "closed" else ("miss (watch)" if fc == "watch" else "miss")}
     return {"forecast": fc, "outcome": "false alarm" if fc == "closed" else ("correct open (watch)" if fc == "watch" else "correct open")}
