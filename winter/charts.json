@@ -1,6 +1,6 @@
 {
  "schema": "tirion.ice-charts/1",
- "made_utc": "2026-12-30T13:09:06Z",
+ "made_utc": "2026-12-30T18:24:06Z",
  "product": "SEAICE_BAL_SEAICE_L4_NRT_OBSERVATIONS_011_004",
  "datasets": [
   "FMI-BAL-SEAICE_CONC-L4-NRT-OBS",
@@ -8,7 +8,7 @@
  ],
  "attribution": "E.U. Copernicus Marine Service Information: Baltic Sea ice charts by the Finnish Meteorological Institute (FMI) and the Swedish Meteorological and Hydrological Institute (SMHI)",
  "radius_km": 20.0,
- "chart_time": "2026-12-29T00:00:00Z",
+ "chart_time": "2026-12-30T00:00:00Z",
  "in_season": true,
  "ports": [
   {
@@ -22,7 +22,7 @@
    "share_ice": 1.0,
    "thick_mean_cm": 11,
    "thick_max_cm": 15,
-   "model_conc_mean": 97.8
+   "model_conc_mean": 97.1
   },
   {
    "locode": "FIKEM",
@@ -31,11 +31,11 @@
    "lon": 24.5667,
    "cells": 646,
    "conc_max": 100,
-   "conc_mean": 97.9,
-   "share_ice": 0.997,
+   "conc_mean": 98.2,
+   "share_ice": 1.0,
    "thick_mean_cm": 9,
    "thick_max_cm": 15,
-   "model_conc_mean": 90.0
+   "model_conc_mean": 91.4
   },
   {
    "locode": "FIOUL",
@@ -44,11 +44,11 @@
    "lon": 25.4667,
    "cells": 408,
    "conc_max": 100,
-   "conc_mean": 87.7,
-   "share_ice": 1.0,
+   "conc_mean": 83.5,
+   "share_ice": 0.917,
    "thick_mean_cm": 10,
    "thick_max_cm": 15,
-   "model_conc_mean": 1.9
+   "model_conc_mean": 2.0
   },
   {
    "locode": "FIMUS",
@@ -134,11 +134,11 @@
    "lon": 22.15,
    "cells": 395,
    "conc_max": 100,
-   "conc_mean": 82.6,
-   "share_ice": 0.891,
-   "thick_mean_cm": 7,
+   "conc_mean": 90.7,
+   "share_ice": 1.0,
+   "thick_mean_cm": 8,
    "thick_max_cm": 15,
-   "model_conc_mean": 77.0
+   "model_conc_mean": 80.0
   },
   {
    "locode": "SEKXV",
@@ -147,11 +147,11 @@
    "lon": 23.2667,
    "cells": 450,
    "conc_max": 100,
-   "conc_mean": 56.6,
-   "share_ice": 0.58,
-   "thick_mean_cm": 9,
+   "conc_mean": 77.3,
+   "share_ice": 0.918,
+   "thick_mean_cm": 7,
    "thick_max_cm": 15,
-   "model_conc_mean": 55.9
+   "model_conc_mean": 60.3
   },
   {
    "locode": "SEBOL",
@@ -170,18 +170,18 @@
  ],
  "agreement": {
   "n": 5,
-  "mae_pct": 20.1,
-  "bias_pct": -20.1,
+  "mae_pct": 23.5,
+  "bias_pct": -23.5,
   "same_side_of_30pct": 0.8,
   "note": "model minus chart, in percentage points of ice concentration, port approaches with ice in either"
  },
  "log": [
   "18 ports with a restriction this season; positions: {'digitraffic': 18, 'builtin': 0, 'missing': []}",
-  "FMI-BAL-SEAICE_CONC-L4-NRT-OBS: dims {'time': 3, 'latitude': 798, 'longitude': 830}, vars [np.str_('ice_concentration')]",
-  "FMI-BAL-SEAICE_THICK-L4-NRT-OBS: dims {'time': 3, 'latitude': 798, 'longitude': 830}, vars [np.str_('ice_thickness')]"
+  "FMI-BAL-SEAICE_CONC-L4-NRT-OBS: dims {'time': 4, 'latitude': 798, 'longitude': 830}, vars [np.str_('ice_concentration')]",
+  "FMI-BAL-SEAICE_THICK-L4-NRT-OBS: dims {'time': 4, 'latitude': 798, 'longitude': 830}, vars [np.str_('ice_thickness')]"
  ],
  "model": {
   "dataset": "cmems_mod_bal_phy_anfc_PT1H-i",
-  "time": "2026-12-29T00:00:00Z"
+  "time": "2026-12-30T00:00:00Z"
  }
 }
