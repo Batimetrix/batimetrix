@@ -1,0 +1,342 @@
+{
+ "schema": "tirion.chile-score/1",
+ "made_utc": "2026-12-30T22:53:47Z",
+ "source": "Camport, Situación Operativa de Puertos (facts only: state and kind of reason)",
+ "url": "https://camport.cl/puertos",
+ "reports": 1,
+ "from": "2026-12-30T14:00",
+ "to": "2026-12-30T14:00",
+ "tally": {
+  "hit": 0,
+  "miss": 0,
+  "false alarm": 2,
+  "correct open": 9,
+  "left out": 1
+ },
+ "watch": {
+  "swell": 0,
+  "open": 1
+ },
+ "pod": null,
+ "far": 1.0,
+ "swell_observations": 0,
+ "by_port": {
+  "Arica": {
+   "hit": 0,
+   "miss": 0,
+   "false alarm": 0,
+   "correct open": 1,
+   "left out": 0
+  },
+  "Iquique": {
+   "hit": 0,
+   "miss": 0,
+   "false alarm": 0,
+   "correct open": 1,
+   "left out": 0
+  },
+  "Mejillones": {
+   "hit": 0,
+   "miss": 0,
+   "false alarm": 0,
+   "correct open": 1,
+   "left out": 0
+  },
+  "Puerto Angamos": {
+   "hit": 0,
+   "miss": 0,
+   "false alarm": 0,
+   "correct open": 1,
+   "left out": 0
+  },
+  "Antofagasta": {
+   "hit": 0,
+   "miss": 0,
+   "false alarm": 0,
+   "correct open": 1,
+   "left out": 0
+  },
+  "Quintero": {
+   "hit": 0,
+   "miss": 0,
+   "false alarm": 1,
+   "correct open": 0,
+   "left out": 0
+  },
+  "Ventanas": {
+   "hit": 0,
+   "miss": 0,
+   "false alarm": 1,
+   "correct open": 0,
+   "left out": 0
+  },
+  "Valparaiso": {
+   "hit": 0,
+   "miss": 0,
+   "false alarm": 0,
+   "correct open": 1,
+   "left out": 0
+  },
+  "San Antonio": {
+   "hit": 0,
+   "miss": 0,
+   "false alarm": 0,
+   "correct open": 1,
+   "left out": 0
+  },
+  "Lirquen": {
+   "hit": 0,
+   "miss": 0,
+   "false alarm": 0,
+   "correct open": 1,
+   "left out": 0
+  },
+  "Penco": {
+   "hit": 0,
+   "miss": 0,
+   "false alarm": 0,
+   "correct open": 0,
+   "left out": 1
+  },
+  "Coronel": {
+   "hit": 0,
+   "miss": 0,
+   "false alarm": 0,
+   "correct open": 1,
+   "left out": 0
+  }
+ },
+ "last": {
+  "report_local": "2026-12-30T14:00",
+  "report_utc": "2026-12-30T17:00:00Z",
+  "forecast_issued": "2026-12-30T11:09:00Z",
+  "ports": [
+   {
+    "port": "Arica",
+    "state": "partial",
+    "reason": "wind",
+    "hs_m": 1.49,
+    "x_m": 2.5,
+    "forecast": "open",
+    "outcome": "correct open"
+   },
+   {
+    "port": "Iquique",
+    "state": "open",
+    "reason": null,
+    "hs_m": 1.53,
+    "x_m": 2.7,
+    "forecast": "open",
+    "outcome": "correct open"
+   },
+   {
+    "port": "Mejillones",
+    "state": "open",
+    "reason": null,
+    "hs_m": 1.72,
+    "x_m": 2.6,
+    "forecast": "open",
+    "outcome": "correct open"
+   },
+   {
+    "port": "Puerto Angamos",
+    "state": "open",
+    "reason": null,
+    "hs_m": 1.72,
+    "x_m": 2.75,
+    "forecast": "open",
+    "outcome": "correct open"
+   },
+   {
+    "port": "Antofagasta",
+    "state": "limited",
+    "reason": "wind",
+    "hs_m": 1.57,
+    "x_m": 2.25,
+    "forecast": "open",
+    "outcome": "correct open"
+   },
+   {
+    "port": "Quintero",
+    "state": "limited",
+    "reason": "wind",
+    "hs_m": 2.72,
+    "x_m": 2.25,
+    "forecast": "closed",
+    "outcome": "false alarm"
+   },
+   {
+    "port": "Ventanas",
+    "state": "limited",
+    "reason": "wind",
+    "hs_m": 2.72,
+    "x_m": 2.3,
+    "forecast": "closed",
+    "outcome": "false alarm"
+   },
+   {
+    "port": "Valparaiso",
+    "state": "open",
+    "reason": null,
+    "hs_m": 2.95,
+    "x_m": 3.85,
+    "forecast": "open",
+    "outcome": "correct open"
+   },
+   {
+    "port": "San Antonio",
+    "state": "open",
+    "reason": null,
+    "hs_m": 2.54,
+    "x_m": 2.8,
+    "forecast": "watch",
+    "outcome": "correct open (watch)"
+   },
+   {
+    "port": "Lirquen",
+    "state": "partial",
+    "reason": "other",
+    "hs_m": 2.03,
+    "x_m": 3.0,
+    "forecast": "open",
+    "outcome": "correct open"
+   },
+   {
+    "port": "Penco",
+    "state": "closed",
+    "reason": "other",
+    "hs_m": 2.03,
+    "x_m": 3.0,
+    "forecast": "open",
+    "outcome": "left out (closed for another reason)"
+   },
+   {
+    "port": "Coronel",
+    "state": "partial",
+    "reason": "other",
+    "hs_m": 1.31,
+    "x_m": 1.95,
+    "forecast": "open",
+    "outcome": "correct open"
+   }
+  ]
+ },
+ "recent": [
+  {
+   "report_local": "2026-12-30T14:00",
+   "report_utc": "2026-12-30T17:00:00Z",
+   "forecast_issued": "2026-12-30T11:09:00Z",
+   "ports": [
+    {
+     "port": "Arica",
+     "state": "partial",
+     "reason": "wind",
+     "hs_m": 1.49,
+     "x_m": 2.5,
+     "forecast": "open",
+     "outcome": "correct open"
+    },
+    {
+     "port": "Iquique",
+     "state": "open",
+     "reason": null,
+     "hs_m": 1.53,
+     "x_m": 2.7,
+     "forecast": "open",
+     "outcome": "correct open"
+    },
+    {
+     "port": "Mejillones",
+     "state": "open",
+     "reason": null,
+     "hs_m": 1.72,
+     "x_m": 2.6,
+     "forecast": "open",
+     "outcome": "correct open"
+    },
+    {
+     "port": "Puerto Angamos",
+     "state": "open",
+     "reason": null,
+     "hs_m": 1.72,
+     "x_m": 2.75,
+     "forecast": "open",
+     "outcome": "correct open"
+    },
+    {
+     "port": "Antofagasta",
+     "state": "limited",
+     "reason": "wind",
+     "hs_m": 1.57,
+     "x_m": 2.25,
+     "forecast": "open",
+     "outcome": "correct open"
+    },
+    {
+     "port": "Quintero",
+     "state": "limited",
+     "reason": "wind",
+     "hs_m": 2.72,
+     "x_m": 2.25,
+     "forecast": "closed",
+     "outcome": "false alarm"
+    },
+    {
+     "port": "Ventanas",
+     "state": "limited",
+     "reason": "wind",
+     "hs_m": 2.72,
+     "x_m": 2.3,
+     "forecast": "closed",
+     "outcome": "false alarm"
+    },
+    {
+     "port": "Valparaiso",
+     "state": "open",
+     "reason": null,
+     "hs_m": 2.95,
+     "x_m": 3.85,
+     "forecast": "open",
+     "outcome": "correct open"
+    },
+    {
+     "port": "San Antonio",
+     "state": "open",
+     "reason": null,
+     "hs_m": 2.54,
+     "x_m": 2.8,
+     "forecast": "watch",
+     "outcome": "correct open (watch)"
+    },
+    {
+     "port": "Lirquen",
+     "state": "partial",
+     "reason": "other",
+     "hs_m": 2.03,
+     "x_m": 3.0,
+     "forecast": "open",
+     "outcome": "correct open"
+    },
+    {
+     "port": "Penco",
+     "state": "closed",
+     "reason": "other",
+     "hs_m": 2.03,
+     "x_m": 3.0,
+     "forecast": "open",
+     "outcome": "left out (closed for another reason)"
+    },
+    {
+     "port": "Coronel",
+     "state": "partial",
+     "reason": "other",
+     "hs_m": 1.31,
+     "x_m": 1.95,
+     "forecast": "open",
+     "outcome": "correct open"
+    }
+   ]
+  }
+ ],
+ "note": "At the forecast step nearest to each report hour; closed or limited for another reason is left out. A report is a moment of the day, not the whole day."
+}
