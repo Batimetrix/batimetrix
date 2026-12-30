@@ -1,6 +1,6 @@
 {
  "schema": "tirion.ice-charts/1",
- "made_utc": "2026-12-29T23:04:45Z",
+ "made_utc": "2026-12-30T11:11:41Z",
  "product": "SEAICE_BAL_SEAICE_L4_NRT_OBSERVATIONS_011_004",
  "datasets": [
   "FMI-BAL-SEAICE_CONC-L4-NRT-OBS",
@@ -177,8 +177,8 @@
  },
  "log": [
   "18 ports with a restriction this season; positions: {'digitraffic': 18, 'builtin': 0, 'missing': []}",
-  "FMI-BAL-SEAICE_CONC-L4-NRT-OBS: dims {'time': 4, 'latitude': 798, 'longitude': 830}, vars [np.str_('ice_concentration')]",
-  "FMI-BAL-SEAICE_THICK-L4-NRT-OBS: dims {'time': 4, 'latitude': 798, 'longitude': 830}, vars [np.str_('ice_thickness')]"
+  "FMI-BAL-SEAICE_CONC-L4-NRT-OBS: dims {'time': 3, 'latitude': 798, 'longitude': 830}, vars [np.str_('ice_concentration')]",
+  "FMI-BAL-SEAICE_THICK-L4-NRT-OBS: dims {'time': 3, 'latitude': 798, 'longitude': 830}, vars [np.str_('ice_thickness')]"
  ],
  "model": {
   "dataset": "cmems_mod_bal_phy_anfc_PT1H-i",
