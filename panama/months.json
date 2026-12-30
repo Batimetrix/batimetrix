@@ -1,5 +1,5 @@
 {
- "updated_utc": "2026-12-30T17:00:32Z",
+ "updated_utc": "2026-12-30T21:28:31Z",
  "months": {
   "2025-07": {
    "cwt": [
@@ -355,6 +355,30 @@
     30.0
    ],
    "source": "https://pancanal.com/wp-content/uploads/2023/11/ADV49-2023-Monthly-Canal-Operations-Summary-–-October-2023.pdf",
+   "from": "pdf"
+  },
+  "2024-03": {
+   "cwt": [
+    20.7,
+    34.5,
+    14.2
+   ],
+   "in_transit": [
+    9.4,
+    11.1,
+    8.0
+   ],
+   "arrivals": [
+    24.5,
+    33.0,
+    12.0
+   ],
+   "transits": [
+    24.1,
+    28.0,
+    21.0
+   ],
+   "source": "https://pancanal.com/wp-content/uploads/2026/12/ADV11-2024-Monthly-Canal-Operations-Summary-March-2024.pdf",
    "from": "pdf"
   }
  }
