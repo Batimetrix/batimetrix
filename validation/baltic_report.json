@@ -1,7 +1,7 @@
 {
- "generated_utc": "2026-12-28T16:53:21Z",
- "snapshots": 340,
- "positions_raw": 48559,
+ "generated_utc": "2026-12-31T17:44:29Z",
+ "snapshots": 450,
+ "positions_raw": 64558,
  "model": "wave_model.py (site model)",
  "sources": [
   "Source: Fintraffic / digitraffic.fi, license CC 4.0 BY",
@@ -21,106 +21,186 @@
    "cmems_obs-wind_glo_phy_nrt_l4_0.125deg_PT1H"
   ]
  },
- "ice_dropped": 47,
+ "ice_dropped": 70,
  "wind_used": true,
- "obs": 23506,
- "legs": 3282,
- "ships": 662,
+ "obs": 31881,
+ "legs": 4445,
+ "ships": 775,
  "coef": {
   "waves": {
-   "b": 0.33,
+   "b": 0.38,
    "ci95": [
-    0.12,
-    0.53
+    0.18,
+    0.57
    ],
    "spread_kn": 0.076
   },
   "wind": {
    "b": 1.33,
    "ci95": [
-    1.02,
-    1.63
+    1.06,
+    1.57
    ],
-   "spread_kn": 0.046
+   "spread_kn": 0.045
   },
   "current": {
-   "b": 0.38,
+   "b": 0.39,
    "ci95": [
-    0.29,
-    0.48
+    0.31,
+    0.47
    ],
-   "spread_kn": 0.088
+   "spread_kn": 0.089
   }
  },
  "total": {
-  "b": 0.56,
+  "b": 0.57,
   "ci95": [
-   0.46,
-   0.65
+   0.49,
+   0.66
   ]
  },
- "skill_pct": 1.4,
+ "skill_pct": 1.8,
  "r2_fit_pct": 4.7,
- "n_used": 23498,
- "n_trimmed": 8,
- "sd_dsog_kn": 0.407,
+ "n_used": 31869,
+ "n_trimmed": 12,
+ "sd_dsog_kn": 0.409,
  "period": [
   "2026-12-18T12:36Z",
-  "2026-12-28T00:21Z"
+  "2026-12-31T00:13Z"
  ],
  "conditions": {
   "hs_max_m": 4.5,
-  "hs_p90_m": 1.9,
-  "share_hs_over_2m_pct": 9.2,
-  "cur_max_kn": 1.16,
+  "hs_p90_m": 1.8,
+  "share_hs_over_2m_pct": 8.1,
+  "cur_max_kn": 1.18,
   "wind_max_kn": 32.4
  },
  "bins": [
   {
    "pred_kn": -0.17,
-   "obs_kn": -0.111,
-   "n": 2938
+   "obs_kn": -0.117,
+   "n": 3984
   },
   {
-   "pred_kn": -0.041,
+   "pred_kn": -0.043,
    "obs_kn": -0.025,
-   "n": 2938
+   "n": 3984
   },
   {
    "pred_kn": -0.014,
-   "obs_kn": -0.002,
-   "n": 2937
+   "obs_kn": -0.005,
+   "n": 3984
   },
   {
    "pred_kn": -0.003,
-   "obs_kn": 0.005,
-   "n": 2937
+   "obs_kn": 0.0,
+   "n": 3984
   },
   {
    "pred_kn": 0.004,
-   "obs_kn": 0.011,
-   "n": 2937
+   "obs_kn": 0.01,
+   "n": 3984
   },
   {
    "pred_kn": 0.016,
-   "obs_kn": 0.008,
-   "n": 2937
+   "obs_kn": 0.012,
+   "n": 3983
   },
   {
-   "pred_kn": 0.043,
-   "obs_kn": 0.031,
-   "n": 2937
+   "pred_kn": 0.045,
+   "obs_kn": 0.038,
+   "n": 3983
   },
   {
    "pred_kn": 0.165,
-   "obs_kn": 0.095,
-   "n": 2937
+   "obs_kn": 0.101,
+   "n": 3983
   }
  ],
  "verdict": [
-  "waves: model too strong, real effect ~0.33 x model (95% 0.12..0.53)",
-  "wind: model too weak, real effect ~1.33 x model (95% 1.02..1.63)",
-  "current: model too strong, real effect ~0.38 x model (95% 0.29..0.48)",
-  "whole model as it is: explains 1.4% of within-leg speed changes (b=0.56, 95% 0.46..0.65)"
- ]
+  "between legs, head or bow seas: ships slowed -8.2% against the model's -6.7% (~1.23x, 95% 0.78..2.14; 72 ships, 1 storm with enough ships): wait for a second storm before changing the model",
+  "between legs, beam or following seas: ships slowed -1.6% against the model's -1.8% (34 ships)",
+  "within a leg, waves: model too strong, real effect ~0.38 x model (95% 0.18..0.57)",
+  "within a leg, wind: model too weak, real effect ~1.33 x model (95% 1.06..1.57)",
+  "within a leg, current: model too strong, real effect ~0.39 x model (95% 0.31..0.47)",
+  "whole model as it is: explains 1.8% of within-leg speed changes (b=0.57, 95% 0.49..0.66)",
+  "within a leg ships mostly hold the speed they chose for it: these figures show how ships react to short changes, not how much a whole leg slows (see 'between legs')"
+ ],
+ "between_legs": {
+  "rough_legs_used": 171,
+  "rough_legs_without_calm_reference": 148,
+  "rough_legs_at_another_load": 111,
+  "rough_legs_matched_on_draught": 171,
+  "storms": [
+   [
+    "2026-12-19",
+    "2026-12-19"
+   ],
+   [
+    "2026-12-25",
+    "2026-12-29"
+   ]
+  ],
+  "head_or_bow_seas": {
+   "ships": 72,
+   "observed_pct": -8.2,
+   "model_pct": -6.7,
+   "slower_than_model_share": 0.56,
+   "ratio": 1.23,
+   "ratio_ci95": [
+    0.78,
+    2.14
+   ]
+  },
+  "beam_or_following_seas": {
+   "ships": 34,
+   "observed_pct": -1.6,
+   "model_pct": -1.8,
+   "slower_than_model_share": 0.47
+  },
+  "rules": {
+   "calm_hs_m": 1.0,
+   "rough_hs_m": 2.0,
+   "head_if_model_cost_kn": 0.4,
+   "draught_tolerance": 0.1,
+   "storm_gap_d": 2,
+   "need_storms": 2,
+   "need_ships": 30
+  },
+  "by_storm": [
+   {
+    "from": "2026-12-19",
+    "to": "2026-12-19",
+    "head_or_bow_seas": {
+     "ships": 4,
+     "observed_pct": 22.8,
+     "model_pct": -8.9,
+     "slower_than_model_share": 0.25
+    }
+   },
+   {
+    "from": "2026-12-25",
+    "to": "2026-12-29",
+    "head_or_bow_seas": {
+     "ships": 68,
+     "observed_pct": -9.1,
+     "model_pct": -6.6,
+     "slower_than_model_share": 0.57,
+     "ratio": 1.38,
+     "ratio_ci95": [
+      0.89,
+      2.44
+     ]
+    }
+   }
+  ],
+  "storms_with_enough_ships": 1,
+  "status": "one_storm",
+  "verdict": [
+   "between legs, head or bow seas: ships slowed -8.2% against the model's -6.7% (~1.23x, 95% 0.78..2.14; 72 ships, 1 storm with enough ships): wait for a second storm before changing the model",
+   "between legs, beam or following seas: ships slowed -1.6% against the model's -1.8% (34 ships)"
+  ],
+  "legs_kept": 4445,
+  "kept_from": "2026-12-18T12:36Z"
+ }
 }

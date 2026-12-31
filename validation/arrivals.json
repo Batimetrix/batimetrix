@@ -1,31 +1,31 @@
 {
- "generated_utc": "2026-12-28T16:58:34Z",
+ "generated_utc": "2026-12-31T17:51:50Z",
  "coverage": {
-  "snapshots": 340,
+  "snapshots": 450,
   "from": "2026-12-18T12:45Z",
-  "to": "2026-12-28T15:05Z",
+  "to": "2026-12-31T17:36Z",
   "median_gap_h": 0.33,
   "max_gap_h": 6.5
  },
- "arrivals": 713,
- "in_ais_period": 614,
- "no_port_position": 72,
- "not_sampled": 303,
- "tracked": 239,
- "seen_near_port": 184,
- "waits": 24,
+ "arrivals": 900,
+ "in_ais_period": 840,
+ "no_port_position": 99,
+ "not_sampled": 406,
+ "tracked": 335,
+ "seen_near_port": 264,
+ "waits": 32,
  "wait_h": {
-  "median": 29.1,
-  "total": 622.0,
-  "per_tracked_arrival": 2.6
+  "median": 21.7,
+  "total": 762.0,
+  "per_tracked_arrival": 2.28
  },
- "priced": 17,
+ "priced": 24,
  "outside_ice_area": {
-  "waits": 21,
-  "wait_h_total": 538.0,
-  "fuel_saved_t": 107.1,
-  "co2_saved_t": 341.1,
-  "ets_eur": 29199.0
+  "waits": 29,
+  "wait_h_total": 678.0,
+  "fuel_saved_t": 141.9,
+  "co2_saved_t": 450.7,
+  "ets_eur": 38648.0
  },
  "ice_area": {
   "waits": 3,
@@ -36,22 +36,22 @@
  },
  "by_segment": {
   "liner": {
-   "waits": 1,
-   "wait_h_total": 9.0,
-   "fuel_saved_t": 1.1,
-   "co2_saved_t": 3.6,
-   "ets_eur": 308.0
+   "waits": 3,
+   "wait_h_total": 43.0,
+   "fuel_saved_t": 12.9,
+   "co2_saved_t": 40.6,
+   "ets_eur": 3498.0
   },
   "tramp": {
-   "waits": 15,
-   "wait_h_total": 362.0,
-   "fuel_saved_t": 106.0,
-   "co2_saved_t": 337.6,
-   "ets_eur": 28891.0
+   "waits": 20,
+   "wait_h_total": 455.0,
+   "fuel_saved_t": 129.1,
+   "co2_saved_t": 410.2,
+   "ets_eur": 35149.0
   },
   "unknown": {
-   "waits": 5,
-   "wait_h_total": 167.0,
+   "waits": 6,
+   "wait_h_total": 180.0,
    "fuel_saved_t": 0.0,
    "co2_saved_t": 0.0,
    "ets_eur": 0.0
@@ -59,22 +59,22 @@
  },
  "ports": [
   {
-   "waits": 12,
-   "wait_h_total": 318.0,
-   "fuel_saved_t": 94.4,
-   "co2_saved_t": 300.5,
-   "ets_eur": 25907.0,
+   "waits": 14,
+   "wait_h_total": 335.0,
+   "fuel_saved_t": 106.0,
+   "co2_saved_t": 336.2,
+   "ets_eur": 28987.0,
    "port": "FISKV",
-   "median_wait_h": 29.1
+   "median_wait_h": 24.8
   },
   {
-   "waits": 4,
-   "wait_h_total": 140.0,
+   "waits": 5,
+   "wait_h_total": 153.0,
    "fuel_saved_t": 4.8,
    "co2_saved_t": 15.2,
    "ets_eur": 1314.0,
    "port": "FIUKI",
-   "median_wait_h": 36.1
+   "median_wait_h": 29.7
   },
   {
    "waits": 3,
@@ -86,22 +86,40 @@
    "median_wait_h": 36.9
   },
   {
-   "waits": 2,
-   "wait_h_total": 41.0,
-   "fuel_saved_t": 1.1,
-   "co2_saved_t": 3.6,
-   "ets_eur": 308.0,
-   "port": "FIRAU",
-   "median_wait_h": 20.6
+   "waits": 5,
+   "wait_h_total": 73.0,
+   "fuel_saved_t": 18.2,
+   "co2_saved_t": 57.8,
+   "ets_eur": 4773.0,
+   "port": "FIKTK",
+   "median_wait_h": 17.8
   },
   {
    "waits": 3,
-   "wait_h_total": 39.0,
-   "fuel_saved_t": 6.8,
-   "co2_saved_t": 21.9,
-   "ets_eur": 1670.0,
-   "port": "FIKTK",
-   "median_wait_h": 17.8
+   "wait_h_total": 71.0,
+   "fuel_saved_t": 4.7,
+   "co2_saved_t": 15.1,
+   "ets_eur": 1298.0,
+   "port": "FIRAU",
+   "median_wait_h": 30.2
+  },
+  {
+   "waits": 1,
+   "wait_h_total": 26.0,
+   "fuel_saved_t": 5.3,
+   "co2_saved_t": 17.0,
+   "ets_eur": 1469.0,
+   "port": "FIEJO",
+   "median_wait_h": 25.5
+  },
+  {
+   "waits": 1,
+   "wait_h_total": 20.0,
+   "fuel_saved_t": 2.9,
+   "co2_saved_t": 9.4,
+   "ets_eur": 807.0,
+   "port": "FIHEL",
+   "median_wait_h": 20.0
   }
  ],
  "largest": [

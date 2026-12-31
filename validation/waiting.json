@@ -1,47 +1,59 @@
 {
- "generated_utc": "2026-12-28T16:58:28Z",
+ "generated_utc": "2026-12-31T17:51:45Z",
  "period": [
   "2026-12-18T12:56Z",
-  "2026-12-28T15:05Z"
+  "2026-12-31T17:36Z"
  ],
  "port_positions": 171,
- "episodes": 1676,
- "linked_to_finnish_port": 30,
- "not_linked": 1646,
+ "episodes": 2058,
+ "linked_to_finnish_port": 44,
+ "not_linked": 2014,
  "wait_h": {
-  "median": 13.2,
-  "p90": 24.5,
-  "total_ship_hours": 441.0
+  "median": 11.9,
+  "p90": 23.9,
+  "total_ship_hours": 606.4
  },
- "ship_days_waiting_per_week": 12.7,
+ "ship_days_waiting_per_week": 13.4,
  "ata_minus_first_eta_h": {
-  "median": 17.5,
-  "n": 30
+  "median": 12.5,
+  "n": 44
  },
  "ports": [
   {
    "port": "FISKV",
-   "events": 13,
+   "events": 15,
    "median_wait_h": 12.3,
-   "total_ship_hours": 175.0
-  },
-  {
-   "port": "FIUKI",
-   "events": 4,
-   "median_wait_h": 22.5,
-   "total_ship_hours": 81.2
+   "total_ship_hours": 195.0
   },
   {
    "port": "FIKTK",
-   "events": 5,
+   "events": 9,
    "median_wait_h": 8.0,
-   "total_ship_hours": 64.5
+   "total_ship_hours": 98.0
+  },
+  {
+   "port": "FIUKI",
+   "events": 5,
+   "median_wait_h": 22.1,
+   "total_ship_hours": 95.8
   },
   {
    "port": "FIRAA",
+   "events": 5,
+   "median_wait_h": 21.7,
+   "total_ship_hours": 84.0
+  },
+  {
+   "port": "FIHEL",
    "events": 4,
-   "median_wait_h": 15.0,
-   "total_ship_hours": 59.8
+   "median_wait_h": 11.9,
+   "total_ship_hours": 50.8
+  },
+  {
+   "port": "FIRAU",
+   "events": 3,
+   "median_wait_h": 10.5,
+   "total_ship_hours": 32.5
   },
   {
    "port": "FIOUL",
@@ -50,16 +62,16 @@
    "total_ship_hours": 25.3
   },
   {
-   "port": "FIRAU",
-   "events": 2,
-   "median_wait_h": 10.5,
-   "total_ship_hours": 21.0
-  },
-  {
    "port": "FIINK",
    "events": 1,
    "median_wait_h": 14.2,
    "total_ship_hours": 14.2
+  },
+  {
+   "port": "FIEJO",
+   "events": 1,
+   "median_wait_h": 10.8,
+   "total_ship_hours": 10.8
   }
  ]
 }
