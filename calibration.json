@@ -1,6 +1,6 @@
 {
  "schema": "tirion.calibration/1",
- "made_utc": "2026-12-31T14:53:12Z",
+ "made_utc": "2026-12-31T20:57:39Z",
  "tr_bosphorus": {
   "passage_share": {
    "value": 0.5,
@@ -15,7 +15,7 @@
     1.0
    ],
    "since": null,
-   "made_utc": "2026-12-31T14:53:12Z",
+   "made_utc": "2026-12-31T20:57:39Z",
    "reason": "not enough reported transits: 0 of 5 in 120 days",
    "blocked": null,
    "samples": [],
@@ -196,6 +196,16 @@
   },
   {
    "made_utc": "2026-12-31T14:53:12Z",
+   "gate": "tr_bosphorus",
+   "parameter": "passage_share",
+   "value": 0.5,
+   "median": null,
+   "n": 0,
+   "active": false,
+   "reason": "not enough reported transits: 0 of 5 in 120 days"
+  },
+  {
+   "made_utc": "2026-12-31T20:57:39Z",
    "gate": "tr_bosphorus",
    "parameter": "passage_share",
    "value": 0.5,
