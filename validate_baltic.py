@@ -20,6 +20,19 @@ Method (within-leg comparison):
   95 % intervals come from resampling whole ships (cluster bootstrap).
   Skill = share of the within-leg speed variance the model explains as it is (b = 1).
 
+  Within a leg, ships mostly hold the speed they chose for it: the within-leg figures show how
+  ships react to short changes, not how much a whole leg slows in rough seas. That is measured
+  between legs.
+
+Method (between legs, the one that answers "how much time does rough weather cost?"):
+  Every leg in rough seas (Hs >= 2 m) is set against the same ship's own legs in calm seas
+  (Hs < 1 m) at a similar draught (within 10 %, when the ship reports it), so the ship's own
+  service speed and load drop out. Legs where the model gives waves a cost of at least 0.4 kn
+  are "head or bow seas"; the rest "beam or following seas". One value per ship and class, then
+  the observed slowdown over the model's, with a 95 % interval from resampling ships. The legs of
+  every run are kept (validation/legs_history.csv.gz) so that storms add up across runs; a change to
+  the model is not suggested before two separate storms agree.
+
 Data: E.U. Copernicus Marine Service Information (BALTICSEA_ANALYSISFORECAST_WAV_003_010,
 BALTICSEA_ANALYSISFORECAST_PHY_003_006, WIND_GLO_PHY_L4_NRT_012_004).
 AIS: Source: Fintraffic / digitraffic.fi, license CC 4.0 BY.
@@ -58,6 +71,13 @@ MAX_DT_S = 90 * 60       # model field must be this close in time
 SEARCH = 3               # cells searched for the nearest sea cell
 BOOT = 500
 MS_TO_KN = wm.MS_TO_KN
+CALM_HS, ROUGH_HS = 1.0, 2.0     # m (the leg's highest Hs)
+HEAD_KN = 0.4                    # the model gives waves at least this cost on the leg: head or bow seas
+MIN_BASE_KN = 6.0
+DRAUGHT_TOL = 0.10               # a calm leg is a reference only at a draught within 10 %
+EPISODE_GAP_D = 2                # rough-sea days further apart than this are separate storms
+NEED_EPISODES, NEED_SHIPS = 2, 30
+HISTORY_KEEP_D = 400
 
 
 # ---------- AIS ----------
@@ -95,6 +115,8 @@ def clean(df):
     df = df.copy()
     for c in ["sog", "cog", "hdg", "nav", "type", "len", "lat", "lon", "t"]:
         df[c] = pd.to_numeric(df[c], errors="coerce")
+    df["draught_dm"] = pd.to_numeric(df["draught_dm"], errors="coerce") if "draught_dm" in df else np.nan
+    df.loc[~(df["draught_dm"] > 0), "draught_dm"] = np.nan          # 0 = not reported
     df = df[df["type"].between(70, 89) & df["sog"].between(MIN_SOG, MAX_SOG)]
     df = df[df["nav"].isna() | df["nav"].isin([0, 15])]
     df = df[df["cog"].notna() & (df["len"] >= MIN_LEN)]
@@ -346,8 +368,160 @@ def leg_table(df):
         "n": g.size(), "len_m": g["len"].first(), "sog_med_kn": g["sog"].median().round(1),
         "hs_max_m": g["hs"].max().round(1), "pred_wave_kn": g["p_wave"].mean().round(2),
         "pred_wind_kn": g["p_wind"].mean().round(2), "pred_cur_kn": g["p_cur"].mean().round(2),
+        "draught_dm": g["draught_dm"].median() if "draught_dm" in df else np.nan,
+        "rel_deg": g["rel"].median().round(0) if "rel" in df else np.nan,
     })
     return out
+
+
+# ---------- between legs ----------
+def merge_history(legs, path, now=None):
+    """Adds this run's legs to the kept ones (same ship and start: this run's values win)."""
+    now = now or datetime.now(timezone.utc)
+    old = pd.DataFrame()
+    seed = os.path.join(os.path.dirname(path), "legs.csv.gz")     # the first time: start from the last run's legs
+    for src in ([path] if os.path.exists(path) else [seed] if os.path.exists(seed) else []):
+        try:
+            old = pd.read_csv(src, dtype={"mmsi": str})
+        except Exception as e:  # noqa: a broken history must not stop the report
+            print(f"  legs history unreadable, starting again: {str(e)[:80]}")
+    new = legs.copy()
+    new["mmsi"] = new["mmsi"].astype(str)
+    if len(old):
+        # a leg seen again (perhaps cut differently at the edge of the window): this run's version wins
+        spans = {m: list(zip(g["start_utc"], g["end_utc"])) for m, g in new.groupby("mmsi")}
+        keep = [not any(s0 < e1 and e0 > s1 for s1, e1 in spans.get(m, []))
+                for m, s0, e0 in zip(old["mmsi"], old["start_utc"], old["end_utc"])]
+        old = old[keep]
+    allx = pd.concat([old, new], ignore_index=True) if len(old) else new
+    allx = allx.drop_duplicates(["mmsi", "start_utc"], keep="last")
+    first = (now - timedelta(days=HISTORY_KEEP_D)).strftime("%Y-%m-%dT%H:%MZ")
+    allx = allx[allx["start_utc"] >= first].sort_values(["start_utc", "mmsi"]).reset_index(drop=True)
+    return allx
+
+
+def storm_episodes(days):
+    """Sorted UTC days with rough-sea legs -> list of [first, last] storms."""
+    out = []
+    for d in sorted(set(days)):
+        t = datetime.fromisoformat(d)
+        if out and (t - datetime.fromisoformat(out[-1][1])).days <= EPISODE_GAP_D:
+            out[-1][1] = d
+        else:
+            out.append([d, d])
+    return out
+
+
+def _class_stats(vals, seed, ratio=True):
+    """[(observed share, model share)] one per ship -> medians, ratio and a 95 % interval (ships resampled)."""
+    if not vals:
+        return None
+    obs = np.array([v[0] for v in vals])
+    mod = np.array([v[1] for v in vals])
+    out = {"ships": len(vals), "observed_pct": round(100 * float(np.median(obs)), 1),
+           "model_pct": round(100 * float(np.median(mod)), 1),
+           "slower_than_model_share": round(float((obs < mod).mean()), 2)}
+    if ratio and len(vals) >= 10 and np.median(mod) < 0:
+        rng = np.random.default_rng(seed)
+        rs = []
+        for _ in range(2000):
+            s = rng.integers(0, len(vals), len(vals))
+            m = np.median(mod[s])
+            if m < 0:
+                rs.append(np.median(obs[s]) / m)
+        out["ratio"] = round(float(np.median(obs) / np.median(mod)), 2)
+        out["ratio_ci95"] = [round(float(np.percentile(rs, 2.5)), 2), round(float(np.percentile(rs, 97.5)), 2)]
+    return out
+
+
+def between_legs(legs, seed=7):
+    """A whole leg in rough seas against the same ship's calm legs (see the method above)."""
+    lg = legs.copy()
+    for c in ["sog_med_kn", "hs_max_m", "pred_wave_kn", "draught_dm"]:
+        lg[c] = pd.to_numeric(lg[c], errors="coerce") if c in lg else np.nan
+    lg = lg[lg["sog_med_kn"].notna() & lg["hs_max_m"].notna() & lg["pred_wave_kn"].notna()]
+    per = {"head": {}, "other": {}}
+    days, used, no_ref, other_load = [], 0, 0, 0
+    draught_known = 0
+    for ship, g in lg.groupby("mmsi"):
+        calm = g[g["hs_max_m"] < CALM_HS]
+        for r in g[g["hs_max_m"] >= ROUGH_HS].itertuples(index=False):
+            ref = calm
+            if pd.notna(r.draught_dm) and calm["draught_dm"].notna().any():
+                ref = calm[(calm["draught_dm"] - r.draught_dm).abs() <= DRAUGHT_TOL * r.draught_dm]
+                if ref.empty:
+                    other_load += 1
+                    continue
+                draught_known += 1
+            if ref.empty:
+                no_ref += 1
+                continue
+            base = float(ref["sog_med_kn"].median())
+            if base < MIN_BASE_KN:
+                continue
+            k = "head" if r.pred_wave_kn <= -HEAD_KN else "other"
+            day = str(r.start_utc)[:10]
+            per[k].setdefault(ship, []).append(((r.sog_med_kn - base) / base, r.pred_wave_kn / base, day))
+            days.append(day)
+            used += 1
+    def one_per_ship(d, a=None, b=None):
+        out = []
+        for v in d.values():
+            v = [x for x in v if a is None or a <= x[2] <= b]
+            if v:
+                out.append((float(np.median([x[0] for x in v])), float(np.median([x[1] for x in v]))))
+        return out
+
+    one = {k: one_per_ship(d) for k, d in per.items()}
+    episodes = storm_episodes(days)
+    res = {"rough_legs_used": used, "rough_legs_without_calm_reference": no_ref,
+           "rough_legs_at_another_load": other_load, "rough_legs_matched_on_draught": draught_known,
+           "storms": episodes, "head_or_bow_seas": _class_stats(one["head"], seed),
+           "beam_or_following_seas": _class_stats(one["other"], seed + 1, ratio=False),
+           "rules": {"calm_hs_m": CALM_HS, "rough_hs_m": ROUGH_HS, "head_if_model_cost_kn": HEAD_KN,
+                     "draught_tolerance": DRAUGHT_TOL, "storm_gap_d": EPISODE_GAP_D,
+                     "need_storms": NEED_EPISODES, "need_ships": NEED_SHIPS}}
+    # each storm on its own, so that one storm cannot carry the result
+    res["by_storm"] = [{"from": a, "to": b, "head_or_bow_seas": _class_stats(one_per_ship(per["head"], a, b), seed + 2)}
+                       for a, b in episodes]
+    h = res["head_or_bow_seas"]
+    o = res["beam_or_following_seas"]
+    # a storm counts only with enough head-sea ships of its own to give a ratio
+    full = [x for x in res["by_storm"] if x["head_or_bow_seas"] and "ratio" in x["head_or_bow_seas"]]
+    res["storms_with_enough_ships"] = len(full)
+    v = []
+    if not h or h["ships"] < 10 or "ratio" not in h:
+        v.append("between legs, head or bow seas: not enough rough-sea legs yet")
+        res["status"] = "too_few"
+    else:
+        lo, hi = h["ratio_ci95"]
+        txt = (f"between legs, head or bow seas: ships slowed {h['observed_pct']}% against the model's "
+               f"{h['model_pct']}% (~{h['ratio']}x, 95% {lo}..{hi}; {h['ships']} ships, "
+               f"{len(full)} storm{'s' if len(full) != 1 else ''} with enough ships)")
+        each = [x["head_or_bow_seas"]["ratio_ci95"] for x in full]
+        if lo <= 0:
+            v.append(txt + ": no clear effect yet")
+            res["status"] = "no_clear_effect"
+        elif len(full) < NEED_EPISODES or h["ships"] < NEED_SHIPS:
+            v.append(txt + ": wait for a second storm before changing the model")
+            res["status"] = "one_storm"
+        elif lo <= 1 <= hi:
+            v.append(txt + ": size confirmed")
+            res["status"] = "confirmed"
+        elif lo > 1 and all(c[0] > 1 for c in each):
+            v.append(txt + ": model too weak in head seas, in every storm")
+            res["status"] = "model_too_weak"
+        elif hi < 1 and all(c[1] < 1 for c in each):
+            v.append(txt + ": model too strong in head seas, in every storm")
+            res["status"] = "model_too_strong"
+        else:
+            v.append(txt + ": the storms disagree; wait for more")
+            res["status"] = "storms_disagree"
+    if o and o["ships"] >= 5:
+        v.append(f"between legs, beam or following seas: ships slowed {o['observed_pct']}% against the model's "
+                 f"{o['model_pct']}% ({o['ships']} ships)")
+    res["verdict"] = v
+    return res
 
 
 # ---------- main ----------
@@ -409,7 +583,7 @@ def main():
     report["bins"] = calibration_bins(X, y, names)
     label = {"p_wave": "waves", "p_wind": "wind", "p_cur": "current"}
     report["coef"] = {label[k]: v for k, v in report["coef"].items()}
-    report["verdict"] = [verdict(report["coef"][label[n]], label[n]) for n in names]
+    report["verdict"] = [verdict(report["coef"][label[n]], "within a leg, " + label[n]) for n in names]
     tb, (tlo, thi) = report["total"]["b"], report["total"]["ci95"]
     if report["skill_pct"] > 0:
         report["verdict"].append(f"whole model as it is: explains {report['skill_pct']}% of within-leg speed "
@@ -419,6 +593,16 @@ def main():
                                  f"(skill {report['skill_pct']}%, b={tb}, 95% {tlo}..{thi})")
     if not use_wind:
         report["verdict"].append("wind data missing: the waves figure also carries the wind effect")
+    report["verdict"].append("within a leg ships mostly hold the speed they chose for it: these figures show how "
+                             "ships react to short changes, not how much a whole leg slows (see 'between legs')")
+    # between legs, on every leg kept so far
+    hist = merge_history(leg_table(df), os.path.join(a.out, "legs_history.csv.gz"))
+    hist.to_csv(os.path.join(a.out, "legs_history.csv.gz"), index=False)
+    bl = between_legs(hist)
+    bl["legs_kept"] = int(len(hist))
+    bl["kept_from"] = str(hist["start_utc"].min()) if len(hist) else None
+    report["between_legs"] = bl
+    report["verdict"] = bl["verdict"] + report["verdict"]
     return write(report, a.out, df)
 
 
@@ -439,6 +623,23 @@ def write(report, out, df):
     if report.get("bins"):
         lines += ["", "| predicted weather change (kn) | observed (kn) | n |", "|---|---|---|"]
         lines += [f"| {b['pred_kn']} | {b['obs_kn']} | {b['n']} |" for b in report["bins"]]
+    bl = report.get("between_legs")
+    if bl:
+        lines += ["", "## Between legs (a whole leg against the same ship's calm legs)", "",
+                  f"- legs kept: {bl.get('legs_kept')} since {bl.get('kept_from')}; rough-sea legs used: "
+                  f"{bl['rough_legs_used']} (matched on draught: {bl['rough_legs_matched_on_draught']}, "
+                  f"skipped at another load: {bl['rough_legs_at_another_load']})",
+                  "", "| seas | ships | observed | model | observed / model (95%) |", "|---|---|---|---|---|"]
+        for k, lab in (("head_or_bow_seas", "head or bow"), ("beam_or_following_seas", "beam or following")):
+            c = bl.get(k)
+            if c:
+                r = f"{c['ratio']} ({c['ratio_ci95'][0]} .. {c['ratio_ci95'][1]})" if "ratio" in c else "-"
+                lines.append(f"| {lab} | {c['ships']} | {c['observed_pct']}% | {c['model_pct']}% | {r} |")
+        lines += ["", "| storm | head-sea ships | observed / model (95%) |", "|---|---|---|"]
+        for x in bl.get("by_storm") or []:
+            c = x["head_or_bow_seas"] or {}
+            r = f"{c['ratio']} ({c['ratio_ci95'][0]} .. {c['ratio_ci95'][1]})" if "ratio" in c else "too few ships"
+            lines.append(f"| {x['from']} .. {x['to']} | {c.get('ships', 0)} | {r} |")
     if report.get("verdict"):
         lines += ["", "## Verdict"] + [f"- {v}" for v in report["verdict"]]
     lines += ["", "Sources: " + "; ".join(report["sources"])]

@@ -45,6 +45,10 @@ ARRIVALS_URL = os.environ.get(
     "ARRIVALS_URL",
     "https://raw.githubusercontent.com/Batimetrix/batimetrix/ais-baltic/validation/arrivals.json")
 ARRIVALS_CACHE_S = 1800
+MODEL_CHECK_URL = os.environ.get(
+    "MODEL_CHECK_URL",
+    "https://raw.githubusercontent.com/Batimetrix/batimetrix/ais-baltic/validation/baltic_report.json")
+MODEL_CHECK_MAX_D = 9         # the check runs every Monday
 CHILE_URL = os.environ.get(
     "CHILE_URL", "https://raw.githubusercontent.com/Batimetrix/batimetrix/chile-data/latest.json")
 CHILE_CACHE_S = 1800
@@ -108,6 +112,7 @@ _cache = {"black": (None, None), "baltic": {"t": 0.0, "data": None, "err": None}
           "dk_waits": {"t": 0.0, "data": None, "err": None},
           "chile": {"t": 0.0, "data": None, "err": None},
           "chile_check": {"t": 0.0, "data": None, "err": None},
+          "model_check": {"t": 0.0, "data": None, "err": None},
           "latam_brazil": {"t": 0.0, "data": None, "err": None},
           "latam_panama": {"t": 0.0, "data": None, "err": None},
           "latam_parana": {"t": 0.0, "data": None, "err": None},
@@ -400,7 +405,31 @@ def baltic(now_ts, feed=None):
             "stale": age_h is not None and age_h > STALE_H,
             "wind_run": next((r.get("wind_run") for r in feed.get("routes", []) if r.get("wind_run")), None),
             "step_h": feed.get("step_h", 1), "ref": {"len_m": feed.get("ref_len_m"), "speed_kn": feed.get("ref_speed_kn")},
-            "source": feed.get("sources"), "routes": out, "error": err}
+            "source": feed.get("sources"), "routes": out, "model_check": model_check(), "error": err}
+
+
+def model_check(now_wall=None):
+    """How much whole legs slowed in rough seas against what the model gives (validate_baltic.py, weekly)."""
+    now_wall = time.time() if now_wall is None else now_wall
+    data, err = _fetch_json("model_check", MODEL_CHECK_URL, ARRIVALS_CACHE_S, now_wall,
+                            lambda d: isinstance(d, dict) and "generated_utc" in d)
+    if not data:
+        return {"status": None, "error": err or "not_published_yet"}
+    made = _ts(data.get("generated_utc"))
+    age_d = None if made is None else round((now_wall - made) / 86400.0, 1)
+    bl = data.get("between_legs")
+    if not bl:
+        return {"status": None, "generated_utc": data.get("generated_utc"), "age_d": age_d,
+                "error": "between_legs_not_run_yet"}
+    pick = ("ships", "observed_pct", "model_pct", "ratio", "ratio_ci95", "slower_than_model_share")
+    head, other = bl.get("head_or_bow_seas") or {}, bl.get("beam_or_following_seas") or {}
+    return {"status": bl.get("status"), "generated_utc": data.get("generated_utc"), "age_d": age_d,
+            "stale": age_d is not None and age_d > MODEL_CHECK_MAX_D,
+            "head_or_bow_seas": {k: head.get(k) for k in pick if k in head},
+            "beam_or_following_seas": {k: other.get(k) for k in pick if k in other},
+            "storms": bl.get("storms"), "storms_with_enough_ships": bl.get("storms_with_enough_ships"),
+            "legs_kept": bl.get("legs_kept"), "rough_legs_matched_on_draught": bl.get("rough_legs_matched_on_draught"),
+            "rules": bl.get("rules"), "verdict": bl.get("verdict"), "error": None}
 
 
 def bulletin(routes_meta=None, now_ts=None):
@@ -1319,7 +1348,9 @@ const T={
   otd:"Best in forecast",curve:"Next days",notes:"Notes",wait:"Wait until",nowa:"Leave now / any time",
   pts:"pts",fc:"forecast",wind:"wind run",gen:"Updated",age:"h old",stale:"This Baltic forecast is older than 30 hours; the next run will replace it.",
   ice:"sea ice",ice_chart:"(ice chart)",ice_rule_t:(p,n)=>`At ${p} the observed ice chart is used as the floor for ice (rule approved on issue #${n}).`,cut:"route partly outside model",warn:"NAVAREA",none:"No routes with forecast data right now.",
-  src:"Sources",hs:"max wave",slot:"slot",nofeed:"Baltic forecast not available right now.",gw:"In force in the area:",
+  src:"Sources",hs:"max wave",slot:"slot",nofeed:"Baltic forecast not available right now.",
+  mc:"Checked against real ships (AIS): in head or bow seas, whole legs slowed {o}% where this model gives {m}% (about {r}×; {n} ships, {k}). The extra times above may be too small for departures into head seas. The model is not changed before a second storm agrees.",
+  mc1:"one storm so far",mcn:"{k} storms",mcok:"Checked against real ships (AIS): in head or bow seas the model's slowdown is confirmed ({n} ships, {k}).",gw:"In force in the area:",
   noslack:(h,c,b)=>`Without slack: ${h} h of ship time ≈ ${c}; pays only below ${b}/day`,more:"More slack would help:"},
  tr:{title:"Kalkış bülteni",back:"Platforma dön",arr:"Erken varışlar",bos:"Boğaz penceresi",ice:"Buz penceresi",win:"Operasyon penceresi",loading:"Yükleniyor…",
   intro:"Her rota için: şimdi kalkmanın maliyeti, zaman payınız içindeki en iyi kalkış saati ve bunun parasal değeri. Rakamlar sakin denize göre ekstra sefer süresidir; sabit makine ayarında bu aynı zamanda ekstra yakıttır. Eksi değer, akıntının ya da arkadan gelen havanın yardım ettiği anlamına gelir.",
@@ -1332,7 +1363,9 @@ const T={
   otd:"Tahmindeki en iyi",curve:"Önümüzdeki günler",notes:"Notlar",wait:"Bekle:",nowa:"Şimdi / her saat uygun",
   pts:"puan",fc:"tahmin",wind:"rüzgâr",gen:"Güncellendi",age:"saat önce",stale:"Bu Baltık tahmini 30 saatten eski; bir sonraki çalışma yenileyecek.",
   ice:"deniz buzu",ice_chart:"(buz haritası)",ice_rule_t:(p,n)=>`${p} limanında gözlenen buz haritası, buz için alt sınır olarak kullanılıyor (kural #${n} numaralı issue'da onaylandı).`,cut:"rota kısmen model dışında",warn:"NAVAREA",none:"Şu an tahmin verisi olan rota yok.",
-  src:"Kaynaklar",hs:"maks. dalga",slot:"saat",nofeed:"Baltık tahmini şu an alınamıyor.",gw:"Bölgede yürürlükte:",
+  src:"Kaynaklar",hs:"maks. dalga",slot:"saat",nofeed:"Baltık tahmini şu an alınamıyor.",
+  mc:"Gerçek gemilerle sınandı (AIS): pruvadan ve pruva omzundan dalgada seferler bütünüyle %{o} yavaşladı; bu model %{m} veriyor (yaklaşık {r}×; {n} gemi, {k}). Yukarıdaki ek süreler pruvadan dalgaya çıkışlarda küçük kalabilir. İkinci bir fırtına aynı sonucu vermeden model değiştirilmiyor.",
+  mc1:"şimdilik tek fırtına",mcn:"{k} fırtına",mcok:"Gerçek gemilerle sınandı (AIS): pruvadan dalgada modelin yavaşlaması doğrulandı ({n} gemi, {k}).",gw:"Bölgede yürürlükte:",
   noslack:(h,c,b)=>`Pay yoksa: ${h} saatlik gemi zamanı ≈ ${c}; ancak günlük ${b} altındaysa kârlı`,more:"Daha fazla pay olsa:"}};
 let L=(new URLSearchParams(location.search).get("lang"))||((navigator.language||"").toLowerCase().startsWith("tr")?"tr":"en");
 if(!T[L])L="en";
@@ -1404,7 +1437,16 @@ function seaBlock(sea){
      <td class="num hide-s">${pct(r.otd.extra)}<div class="t">${when(r.otd.t)}</div>${more}</td>
      <td class="hide-s">${spark(r,e)}</td><td>${notes(r,sea)}</td></tr>`;
   });
-  return h+"</tbody></table></div></section>";
+  return h+"</tbody></table></div>"+modelCheck(sea)+"</section>";
+}
+function modelCheck(sea){
+  const c=sea.model_check, hh=c&&c.head_or_bow_seas;
+  if(!c||!hh||hh.ratio==null||(hh.ships||0)<10||c.stale||c.status==="no_clear_effect"||c.status==="too_few")return "";
+  const k=(c.storms_with_enough_ships||0)<=1?t("mc1"):t("mcn").replace("{k}",c.storms_with_enough_ships);
+  const n=(s)=>String(Math.abs(s)).replace(".",L==="tr"?",":".");
+  const msg=c.status==="confirmed"?t("mcok").replace("{n}",hh.ships).replace("{k}",k)
+    :t("mc").replace("{o}",n(hh.observed_pct)).replace("{m}",n(hh.model_pct)).replace("{r}",n(hh.ratio)).replace("{n}",hh.ships).replace("{k}",k);
+  return `<p class="sub" style="margin-top:8px;white-space:normal;max-width:980px">${esc(msg)}</p>`;
 }
 function readSettings(){
   SET.slack=+document.getElementById("slack").value;

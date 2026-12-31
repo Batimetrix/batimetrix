@@ -28,6 +28,9 @@ Usage:
 Writes <out>/competency/latest.json, history.jsonl and README.md.
 """
 import argparse
+import csv
+import gzip
+import io
 import json
 import os
 import re
@@ -479,6 +482,141 @@ def cq_chile(site, ctx):
 
 
 CHECK_MIN_REPORTS, CHECK_MIN_SWELL, CHECK_MAX_D = 14, 3, 4
+LEGS_HISTORY_URL = os.environ.get(
+    "LEGS_HISTORY_URL", "https://raw.githubusercontent.com/Batimetrix/batimetrix/ais-baltic/validation/legs_history.csv.gz")
+# the between-leg rules, written again here (validate_baltic.py has its own copy) so the report cannot grade itself
+MC_RULES = {"calm_hs_m": 1.0, "rough_hs_m": 2.0, "head_if_model_cost_kn": 0.4, "draught_tolerance": 0.10,
+            "storm_gap_d": 2, "need_storms": 2, "need_ships": 30}
+MC_MAX_D, MC_MIN_BASE = 9, 6.0
+
+
+def _median(xs):
+    xs = sorted(xs)
+    n = len(xs)
+    return None if not n else (xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2)
+
+
+def recompute_between_legs(rows):
+    """Head-sea slowdown from the kept legs, standard library only: same rules, separate code."""
+    R = MC_RULES
+    f = lambda x: float(x) if x not in (None, "", "nan", "NaN") else None
+    by = {}
+    for r in rows:
+        v, hs, pw, dr = f(r.get("sog_med_kn")), f(r.get("hs_max_m")), f(r.get("pred_wave_kn")), f(r.get("draught_dm"))
+        if v is None or hs is None or pw is None:
+            continue
+        by.setdefault(str(r.get("mmsi")), []).append((v, hs, pw, dr if dr and dr > 0 else None, str(r.get("start_utc"))[:10]))
+    head, days = {}, []
+    for ship, ls in by.items():
+        calm = [x for x in ls if x[1] < R["calm_hs_m"]]
+        for v, hs, pw, dr, day in ls:
+            if hs < R["rough_hs_m"]:
+                continue
+            ref = calm
+            if dr is not None and any(c[3] is not None for c in calm):
+                ref = [c for c in calm if c[3] is not None and abs(c[3] - dr) <= R["draught_tolerance"] * dr]
+            if not ref:
+                continue
+            base = _median([c[0] for c in ref])
+            if base < MC_MIN_BASE:
+                continue
+            days.append(day)
+            if pw <= -R["head_if_model_cost_kn"]:
+                head.setdefault(ship, []).append(((v - base) / base, pw / base, day))
+    storms = []
+    for d in sorted(set(days)):
+        t = datetime.fromisoformat(d)
+        if storms and (t - datetime.fromisoformat(storms[-1][1])).days <= R["storm_gap_d"]:
+            storms[-1][1] = d
+        else:
+            storms.append([d, d])
+
+    def per_ship(a=None, b=None):
+        out = []
+        for v in head.values():
+            v = [x for x in v if a is None or a <= x[2] <= b]
+            if v:
+                out.append((_median([x[0] for x in v]), _median([x[1] for x in v])))
+        return out
+
+    allv = per_ship()
+    res = {"ships": len(allv), "storms": storms}
+    if allv:
+        res["observed_pct"] = round(100 * _median([x[0] for x in allv]), 1)
+        res["model_pct"] = round(100 * _median([x[1] for x in allv]), 1)
+        m = _median([x[1] for x in allv])
+        res["ratio"] = round(_median([x[0] for x in allv]) / m, 2) if m and m < 0 else None
+    res["storms_with_enough_ships"] = sum(
+        1 for a, b in storms if len(per_ship(a, b)) >= 10 and (_median([x[1] for x in per_ship(a, b)]) or 0) < 0)
+    return res
+
+
+def _read_csv_gz(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "tirion-competency"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        raw = r.read()
+    return list(csv.DictReader(io.StringIO(gzip.decompress(raw).decode("utf-8"))))
+
+
+def cq_model_check(site, ctx):
+    """B9: in head seas, do whole legs lose the time the Baltic model gives? The weekly report's numbers are
+    recomputed here from the kept legs; the status must follow from them and the rules."""
+    bal = sea(site.get("/api/bulletin"), "baltic") or {}
+    mc = bal.get("model_check") or {}
+    if not mc.get("status"):
+        err = mc.get("error") or "no model check on /api/bulletin"
+        chk = [check("the bulletin carries the weekly check against real ships", False, str(err))]
+        early = err in ("not_published_yet", "between_legs_not_run_yet")
+        return ("weak" if early else "fail"), None, chk, {"call": "/api/bulletin (baltic.model_check)"}
+    h = mc.get("head_or_bow_seas") or {}
+    try:
+        rows = _read_csv_gz(LEGS_HISTORY_URL)
+        mine, read_err = recompute_between_legs(rows), None
+    except Exception as e:  # noqa
+        mine, read_err = {}, f"{type(e).__name__}"
+    same_num = (not read_err and mine.get("ships") == h.get("ships")
+                and abs((mine.get("observed_pct") or 0) - (h.get("observed_pct") or 0)) <= 0.15
+                and abs((mine.get("model_pct") or 0) - (h.get("model_pct") or 0)) <= 0.15
+                and (mine.get("ratio") is None) == (h.get("ratio") is None)
+                and (mine.get("ratio") is None or abs(mine["ratio"] - h["ratio"]) <= 0.02))
+    n_st = mine.get("storms_with_enough_ships")
+    rules_same = all((mc.get("rules") or {}).get(k) == v for k, v in MC_RULES.items())
+    st = mc.get("status")
+    ci = h.get("ratio_ci95") or [None, None]
+    want = None
+    if h.get("ratio") is None or (h.get("ships") or 0) < 10:
+        want = {"too_few"}
+    elif ci[0] is not None and ci[0] <= 0:
+        want = {"no_clear_effect"}
+    elif (n_st or 0) < MC_RULES["need_storms"] or h["ships"] < MC_RULES["need_ships"]:
+        want = {"one_storm"}
+    elif ci[0] <= 1 <= ci[1]:
+        want = {"confirmed"}
+    else:
+        want = {"model_too_weak", "model_too_strong", "storms_disagree"}
+    checks = [check("the check is at most 9 days old (it runs every Monday)", not mc.get("stale") and mc.get("age_d") is not None and mc["age_d"] <= MC_MAX_D,
+                    f"{mc.get('age_d')} d"),
+              check("the report uses the same rules as this check", rules_same, json.dumps(mc.get("rules"))[:120]),
+              check("the head-sea numbers are what the kept legs give (recomputed here)", same_num,
+                    read_err or f"site {h.get('ships')} ships {h.get('observed_pct')}% / {h.get('model_pct')}% x{h.get('ratio')}; "
+                                f"here {mine.get('ships')} ships {mine.get('observed_pct')}% / {mine.get('model_pct')}% x{mine.get('ratio')}"),
+              check("the status follows from the numbers and the rules", st in want and mc.get("storms_with_enough_ships") == n_st,
+                    f"{st}, storms with enough ships {mc.get('storms_with_enough_ships')} (here {n_st})"),
+              check("the model's head-sea slowdown is confirmed by at least two storms", st == "confirmed",
+                    f"{st}: {(mc.get('verdict') or [''])[0][:160]}")]
+    st_ = "fail" if not all(c["ok"] for c in checks[:4]) else ("pass" if checks[4]["ok"] else "weak")
+    k = n_st or 0
+    en = (f"In head or bow seas, whole legs slowed {h.get('observed_pct')}% where the model gives {h.get('model_pct')}% "
+          f"(about {h.get('ratio')}x; {h.get('ships')} ships, {k} storm{'s' if k != 1 else ''} with enough ships). "
+          + ("The model's size is confirmed." if st == "confirmed" else
+             "The model is not changed before a second storm agrees." if st == "one_storm" else
+             f"Status: {st}."))
+    tr = (f"Pruvadan ve pruva omzundan dalgada seferler bütünüyle %{h.get('observed_pct')} yavaşladı; model %{h.get('model_pct')} veriyor "
+          f"(yaklaşık {h.get('ratio')} kat; {h.get('ships')} gemi, yeterli gemili {k} fırtına). "
+          + ("Modelin büyüklüğü doğrulandı." if st == "confirmed" else
+             "İkinci bir fırtına aynı sonucu vermeden model değiştirilmiyor." if st == "one_storm" else
+             f"Durum: {st}."))
+    return st_, {"en": en, "tr": tr}, checks, {"call": "/api/bulletin (baltic.model_check) + validation/legs_history.csv.gz"}
 
 
 def _outcome(state, reason, hs, x, watch_m=0.3):
@@ -1367,6 +1505,10 @@ QUESTIONS = [
      "q": {"tr": "Bir geminin beklediğini kendi 'Demirde' durumu mu yoksa hızı mı daha iyi gösteriyor; büyük gemiler Danimarka sularında boylarına göre ne kadar bekliyor?",
            "en": "Does a ship's own 'At anchor' status or its speed better show that it is waiting, and how long do large ships wait in Danish waters, by size?"},
      "run": lambda s, c: cq_dk_waits(s, c)},
+    {"id": "B9", "sea": "baltic", "branch": "departure", "kind": "question",
+     "q": {"tr": "Pruvadan dalgada gerçek gemiler, Baltık modelinin verdiği kadar mı zaman kaybediyor; iki ayrı fırtına aynı sonucu veriyor mu?",
+           "en": "In head seas, do real ships lose the time the Baltic model gives, and do two separate storms agree?"},
+     "run": lambda s, c: cq_model_check(s, c)},
     # Core axioms (Tirion as a whole)
     {"id": "T1", "sea": "core", "branch": "axiom", "kind": "axiom",
      "q": {"tr": "Aksiyom: her olay DCSA zaman dilinde (EST / REQ / PLN / ACT) ve şemaya uygun yazılır.",

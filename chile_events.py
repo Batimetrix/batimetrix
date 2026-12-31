@@ -65,7 +65,7 @@ PORTS = [("arica", "Arica", ["Arica"]), ("iquique", "Iquique", ["Iquique"]),
 OWN_PLACE = {"Patache", "Collahuasi", "Patillos", "Tocopilla", "Huasco", "Caldera"}
 CLOSED = ("cerrad", "suspendid", "suspension", "no opera", "inhabilitad", "sin operacion", "paralizad")
 LIMITED = ("limitad", "restringid", "restriccion", "parcial")
-OPEN = ("normal", "operativ", "abiert", "operando", "habilitad", "opera ", "sin novedad")
+OPEN = ("normal", "operativ", "abiert", "operando", "habilitad", "sin novedad")   # not "opera": "(opera Ultraport)" names an operator
 SWELL = ("marejad", "oleaje", "braveza", "mar de fondo", "condiciones de mar", "estado de mar", "estado del mar",
          "rompiente")
 WIND = ("viento", "nudos", "rachas")
