@@ -119,14 +119,26 @@ def entries(lines):
     return out
 
 
+NEGATED = re.compile(r"\b(?:sin|no hay|no presenta|no registra|ningun[ao]?s?)\s+(?:\w+\s+){0,2}?"
+                     r"(?:restriccion\w*|limitacion\w*|cierre\w*|novedad\w*|problemas?|inconvenientes?|suspension\w*)")
+
+
+def words(seg):
+    """Which of Tirion's own state and reason words a text matched (for the log: no text of the report)."""
+    t = NEGATED.sub(" sin_novedad ", plain(seg))
+    return sorted({w.strip() for w in CLOSED + LIMITED + OPEN + SWELL + WIND if w in t} | ({"sin ..."} if "sin_novedad" in t else set()))
+
+
 def classify(seg):
-    t = plain(seg)
+    t = NEGATED.sub(" sin novedad ", plain(seg))      # "sin restricciones" is open, not limited
     rest = t
     for w in CLOSED:                      # "no opera", "inhabilitado" must not also read as open
         rest = rest.replace(w, " ")
     c, l, o = any(w in t for w in CLOSED), any(w in t for w in LIMITED), any(w in rest for w in OPEN)
     state = "partial" if (c and o) else "closed" if c else "limited" if l else "open" if o else None
-    if any(w in t for w in SWELL):
+    if state in ("open", None):
+        why = None
+    elif any(w in t for w in SWELL):
         why = "swell"
     elif any(w in t for w in WIND):
         why = "wind"
@@ -138,6 +150,9 @@ def classify(seg):
 def _cell(h):
     h = re.sub(r"(?i)<br\s*/?>", " ", h)
     return re.sub(r"\s+", " ", htmlmod.unescape(re.sub(r"<[^>]+>", " ", h))).replace("\u00a0", " ").strip()
+
+
+EXPLAIN = []
 
 
 def table_rows(page):
@@ -200,11 +215,21 @@ def from_table(rows):
     hdr = next((i for i, r in enumerate(rows) if "ciudad" in plain(" ".join(r)) and "comentario" in plain(" ".join(r))), None)
     if hdr is None:
         return None
-    n = len(rows[hdr]) if len(rows[hdr]) >= 2 else 3
-    got, carry = {}, []
-    for r in rows[hdr + 1:]:
-        r = [c for c in r]
-        if not any(r):
+    data = [r for r in rows[hdr + 1:] if any(r)]
+    widths = [len(r) for r in data if len(r) >= 2]
+    hn = len(rows[hdr])
+    headings = any(len(r) == 1 and classify(r[0])[0] is None for r in data)
+    if hn in widths:                                  # rows as wide as the header: city | terminal | comments
+        n = hn
+    elif headings and widths:                         # the city is a heading row; terminal rows lack it
+        n = max(widths) + 1
+    else:                                             # a header wider or narrower than its rows
+        n = max(set(widths), key=lambda w: (widths.count(w), w)) if widths else 3
+    got, carry, heading = {}, [], False
+    for r in data:
+        if len(r) == 1 and classify(r[0])[0] is None:          # a city heading over its terminal rows
+            carry, heading = _names(r[0]) or [(r[0][:40], [])], True
+            EXPLAIN.append(f"1 cell, heading -> {carry[0][0]}")
             continue
         if len(r) >= n:
             city, term, com = r[0], (r[1] if n >= 3 else ""), " ".join(r[n - 1:])
@@ -212,15 +237,25 @@ def from_table(rows):
             city, term, com = "", r[0], " ".join(r[1:])
         else:
             city, term, com = "", "", " ".join(r)
-        names = _names(city + " " + term)
+        cn, tn = _names(city), _names(term)
+        if cn or city:                       # the row names its city ("Quintero | Puerto Ventanas": both)
+            base, src, heading = cn or [(city[:40], [])], "city" if cn else "city (not Tirion's)", False
+            names = base + [x for x in tn if x not in base]
+        elif heading:                        # under a city heading: the city, and a port its terminal names
+            base, src = carry, "heading"
+            names = base + [x for x in tn if x not in base]
+        else:                                # no city cell: the terminal's own port (SVTI), else the city above (TPV)
+            base, src = (tn, "terminal") if tn else (carry, "row above")
+            names = base
         if not names:
-            names = [(city[:40], [])] if city else carry
-        if not names:
+            EXPLAIN.append(f"{len(r)} cells, no port")
             continue
-        carry = names[:1]
+        carry = base[:1]
         state, why = classify(com)
         if state is None:
             state, why = classify(term + " " + com)
+        EXPLAIN.append(f"{len(r)} cells, {'/'.join(x for x, _ in names)} from {src}: {state} {why or ''} "
+                       f"[{', '.join(words(com))}]")
         if state is None:
             continue
         for name, tir in names:
@@ -265,6 +300,7 @@ def parse(page):
     t = report_time(lines)
     if not t:
         raise ValueError("no 'Fecha: ... a las HH:MM' line found")
+    EXPLAIN.clear()
     rows, kind = table_rows(page)
     ports, layout = from_table(rows), "table"
     if not ports:
@@ -281,17 +317,27 @@ def parse(page):
 # ---------- the record and the score ----------
 
 def add(path, rec):
-    """Appends a report unless that report time is already recorded. Returns True if added."""
-    have = set()
+    """Adds a report. The same report time read again replaces the earlier reading if the facts differ
+    (a corrected page, or a better reading of it). Returns "added", "replaced" or "same"."""
+    recs = []
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
-            have = {json.loads(ln).get("report_utc") for ln in f if ln.strip()}
-    if rec["report_utc"] in have:
-        return False
+            recs = [json.loads(ln) for ln in f if ln.strip()]
+    old = next((r for r in recs if r.get("report_utc") == rec["report_utc"]), None)
+    if old and old.get("ports") == rec["ports"]:
+        return "same"
+    if old:
+        rec["first_fetched_utc"] = old.get("first_fetched_utc") or old.get("fetched_utc")
+        recs = [rec if r is old else r for r in recs]
+    else:
+        recs.append(rec)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(rec, ensure_ascii=False, separators=(",", ":")) + "\n")
-    return True
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        for r in recs:
+            f.write(json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n")
+    os.replace(tmp, path)
+    return "replaced" if old else "added"
 
 
 def _t(s):
@@ -404,9 +450,12 @@ def main():
         page = fetch()
     rec = parse(page)
     rec["fetched_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    new = add(os.path.join(a.branch, "events", "camport.jsonl"), rec)
-    print(f"Camport report {rec['report_local']} (Chile time): {len(rec['ports'])} ports"
-          + ("" if new else " - already recorded"))
+    how = add(os.path.join(a.branch, "events", "camport.jsonl"), rec)
+    print(f"Camport report {rec['report_local']} (Chile time): {len(rec['ports'])} ports, {rec['layout']} layout"
+          + {"added": "", "replaced": " - read again, earlier reading replaced", "same": " - already recorded"}[how])
+    print("How each row was read (port names and Tirion's own words only):")
+    for e in EXPLAIN:
+        print("  row: " + e)
     for p in rec["ports"]:
         print(f"  {p['name']:13} {p['state']:8} {p['reason'] or ''}")
     s = score(a.branch)
