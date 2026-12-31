@@ -56,7 +56,13 @@ PORTS = [("arica", "Arica", ["Arica"]), ("iquique", "Iquique", ["Iquique"]),
          ("valparaiso", "Valparaiso", ["Valparaiso"]), ("san antonio", "San Antonio", ["San Antonio"]),
          ("lirquen", "Lirquen", ["Lirquen"]), ("penco", "Penco", ["Penco"]), ("svti", "San Vicente", []),
          ("san vicente", "San Vicente", []), ("coronel", "Coronel", ["Coronel"]),
-         ("puerto montt", "Puerto Montt", []), ("chacabuco", "Chacabuco", []), ("punta arenas", "Punta Arenas", [])]
+         ("puerto montt", "Puerto Montt", []), ("chacabuco", "Chacabuco", []), ("punta arenas", "Punta Arenas", []),
+         ("patache", "Patache", []), ("collahuasi", "Collahuasi", []), ("patillos", "Patillos", []),
+         ("tocopilla", "Tocopilla", []), ("huasco", "Huasco", []), ("guacolda", "Huasco", []), ("las losas", "Huasco", []),
+         ("caldera", "Caldera", []), ("talcahuano", "Talcahuano", [])]
+# Terminals that are a place of their own, tens of km from the city Camport lists them under: their rows
+# go to that place only, never into the city's state (Huasco is not Antofagasta, Patache is not Iquique).
+OWN_PLACE = {"Patache", "Collahuasi", "Patillos", "Tocopilla", "Huasco", "Caldera"}
 CLOSED = ("cerrad", "suspendid", "suspension", "no opera", "inhabilitad", "sin operacion", "paralizad")
 LIMITED = ("limitad", "restringid", "restriccion", "parcial")
 OPEN = ("normal", "operativ", "abiert", "operando", "habilitad", "opera ", "sin novedad")
@@ -238,19 +244,29 @@ def from_table(rows):
         else:
             city, term, com = "", "", " ".join(r)
         cn, tn = _names(city), _names(term)
-        if cn or city:                       # the row names its city ("Quintero | Puerto Ventanas": both)
-            base, src, heading = cn or [(city[:40], [])], "city" if cn else "city (not Tirion's)", False
-            names = base + [x for x in tn if x not in base]
+        own = [x for x in tn + cn if x[0] in OWN_PLACE]
+        if city:
+            heading = False
+        if own:                              # "Iquique | Patache": Patache, not Iquique
+            names, src = own, "terminal (a place of its own)"
+            if city:
+                carry = cn[:1] or [(city[:40], [])]
+        elif cn:                             # the row names its city ("Quintero | Puerto Ventanas": both)
+            names, src = cn + [x for x in tn if x not in cn], "city"
+            carry = cn[:1]
+        elif city and tn:                    # "Región del Biobío | Puerto Lirquén": the terminal's port
+            names, src = tn, "terminal"
+            carry = [(city[:40], [])]
+        elif city:                           # a city Tirion does not know: kept under its own name
+            names, src = [(city[:40], [])], "city (not Tirion's)"
+            carry = names[:1]
         elif heading:                        # under a city heading: the city, and a port its terminal names
-            base, src = carry, "heading"
-            names = base + [x for x in tn if x not in base]
+            names, src = carry + [x for x in tn if x not in carry], "heading"
         else:                                # no city cell: the terminal's own port (SVTI), else the city above (TPV)
-            base, src = (tn, "terminal") if tn else (carry, "row above")
-            names = base
+            names, src = (tn, "terminal") if tn else (carry, "row above")
         if not names:
             EXPLAIN.append(f"{len(r)} cells, no port")
             continue
-        carry = base[:1]
         state, why = classify(com)
         if state is None:
             state, why = classify(term + " " + com)
