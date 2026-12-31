@@ -1,5 +1,5 @@
 {
- "issued_utc": "2026-12-31T12:49:09Z",
+ "issued_utc": "2026-12-31T17:10:08Z",
  "producer_notices": [],
  "point": [
   -41.42,
@@ -146,16 +146,10 @@
  },
  "outlook": {
   "status_now": "open",
-  "hs_now": 1.5,
+  "hs_now": 1.22,
   "next_change": null,
   "windows": [],
   "days": [
-   {
-    "date": "2026-12-31",
-    "max_hs": 1.43,
-    "hours_above": 0,
-    "status": "open"
-   },
    {
     "date": "2027-01-01",
     "max_hs": 1.71,
@@ -218,12 +212,6 @@
    }
   ],
   "steps": [
-   [
-    "2026-12-31T09:00Z",
-    1.43,
-    5.0,
-    335.0
-   ],
    [
     "2026-12-31T12:00Z",
     1.5,
@@ -690,6 +678,6 @@
  },
  "attribution": "E.U. Copernicus Marine Service Information",
  "log": [
-  "    cmems_mod_glo_wav_anfc_0.083deg_PT3H-i: 80 times, cell (-41.41666666666667, 174.58333333333331)"
+  "    cmems_mod_glo_wav_anfc_0.083deg_PT3H-i: 79 times, cell (-41.41666666666667, 174.58333333333331)"
  ]
 }
