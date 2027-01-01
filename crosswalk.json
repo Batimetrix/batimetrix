@@ -1,0 +1,324 @@
+{
+ "schema": "tirion.crosswalk/1",
+ "reviewed_utc": "2027-01-02T00:00:00Z",
+ "title": {
+  "en": "Where this time language comes from",
+  "tr": "Bu zaman dili nereden geliyor"
+ },
+ "intro": {
+  "en": "Port Collaborative Decision Making was modelled on Airport Collaborative Decision Making (A-CDM), and the DCSA port-call standard Tirion writes in keeps the same idea: parties share estimated, requested, planned and actual times. This table sets Tirion's time language beside A-CDM, row by row, and says how close each pair is. Most pairs are not identical: an airport has one sequencer that hands out start-up times, many ports do not, and a ship's uncertainty is counted in hours rather than minutes. The definitions are written in our own words; follow the links for the standards themselves. Naming them implies no endorsement by EUROCONTROL or DCSA.",
+  "tr": "Limanlarda ortak karar verme (PortCDM), havalimanlarındaki ortak karar verme (A-CDM) örnek alınarak kuruldu; Tirion'un yazdığı DCSA liman standardı da aynı fikri taşıyor: taraflar tahmini, istenen, planlanan ve gerçekleşen zamanları paylaşır. Bu tablo Tirion'un zaman dilini satır satır A-CDM'in yanına koyuyor ve her çiftin ne kadar yakın olduğunu söylüyor. Çiftlerin çoğu aynı değil: havalimanında motor çalıştırma saatlerini dağıtan tek bir sıralayıcı var, birçok limanda yok; bir geminin belirsizliği de dakikayla değil saatle ölçülüyor. Tanımlar kendi cümlelerimizle yazıldı; standartların kendisi için bağlantılara bakın. Adlarının geçmesi EUROCONTROL ya da DCSA'nın onayı anlamına gelmez."
+ },
+ "match_levels": {
+  "exactMatch": {
+   "en": "same",
+   "tr": "aynı",
+   "rule": "only where both standards use the same word for the kind of time"
+  },
+  "closeMatch": {
+   "en": "close",
+   "tr": "yakın",
+   "rule": "same role in the process, different word or owner"
+  },
+  "relatedMatch": {
+   "en": "related",
+   "tr": "ilişkili",
+   "rule": "a similar idea at a different place in the process"
+  },
+  "none": {
+   "en": "no equivalent",
+   "tr": "karşılığı yok",
+   "rule": "the other side has nothing in its place"
+  }
+ },
+ "sources": [
+  {
+   "id": "acdm",
+   "side": "aviation",
+   "publisher": "EUROCONTROL",
+   "title": "EUROCONTROL Specification for Airport Collaborative Decision Making (A-CDM), Edition 1.0 draft, 2024",
+   "url": "https://www.eurocontrol.int/sites/default/files/2024-07/eurocontrol-draft-specification-acdm-ed1-0.pdf"
+  },
+  {
+   "id": "dcsa",
+   "side": "maritime",
+   "publisher": "DCSA",
+   "title": "DCSA Interface Standard for Port Call 2.0.0, Purpose and Scope",
+   "url": "https://reference.dcsa.org/content/standards/releases/port-call/v2-0-0/port-call-v2-0-0-purpose-and-scope"
+  },
+  {
+   "id": "portcdm",
+   "side": "lineage",
+   "publisher": "SAFETY4SEA",
+   "title": "STM launches PortCDM council (2017): the council was modelled on the airport CDM council",
+   "url": "https://www.safety4sea.com/stm-launches-portcdm-council/"
+  },
+  {
+   "id": "railcdm",
+   "side": "lineage",
+   "publisher": "Trafikverket / RISE",
+   "title": "Lind, M. et al., RailwayCDM: From Concept to Operational Coordination (A-CDM to PortCDM to RailwayCDM)",
+   "url": "https://trafikverket.diva-portal.org/smash/get/diva2:2121850/FULLTEXT01.pdf"
+  },
+  {
+   "id": "s211",
+   "side": "lineage",
+   "publisher": "IALA",
+   "title": "S-211 Port Call Message Format, maintained by the International PortCDM Council",
+   "url": "https://academy.iala.int/technical/data-modelling/iala-s-200-development-status/s-211/"
+  }
+ ],
+ "classifiers": [
+  {
+   "tirion": "EST",
+   "dcsa_word": "Estimated",
+   "acdm": "E: EOBT, ELDT, EIBT",
+   "acdm_word": "Estimated",
+   "match": "exactMatch",
+   "sources": [
+    "dcsa",
+    "acdm"
+   ],
+   "note": {
+    "en": "The time a party expects an event to happen. Tirion's EST is the arrival it computes from the forecast for a given departure.",
+    "tr": "Bir tarafın bir olayın olmasını beklediği zaman. Tirion'un EST'i, verilen bir kalkış için tahminden hesapladığı varış zamanı."
+   }
+  },
+  {
+   "tirion": "EST",
+   "dcsa_word": "Estimated",
+   "acdm": "T: TOBT",
+   "acdm_word": "Target",
+   "match": "closeMatch",
+   "sources": [
+    "dcsa",
+    "acdm"
+   ],
+   "note": {
+    "en": "The aircraft operator is responsible for TOBT, the time it will be ready to leave the stand: the role a carrier's estimate of its own readiness plays in a port call. A-CDM calls it a target because the airport plans around it.",
+    "tr": "TOBT'den, yani park yerinden ayrılmaya hazır olacağı zamandan uçak işletmecisi sorumlu: bir liman ziyaretinde taşıyıcının kendi hazır oluş tahmininin oynadığı rol. A-CDM buna hedef diyor, çünkü havalimanı planını onun etrafında kuruyor."
+   }
+  },
+  {
+   "tirion": "REQ",
+   "dcsa_word": "Requested",
+   "acdm": "T: TSAT",
+   "acdm_word": "Target",
+   "match": "closeMatch",
+   "sources": [
+    "dcsa",
+    "acdm"
+   ],
+   "note": {
+    "en": "In DCSA the party that will serve the ship, a terminal for example, asks for a specific time; in A-CDM the pre-departure sequencer issues the TSAT, when start-up approval can be expected. Tirion's REQ is the departure or start it advises, never before the estimate allows: advice from the weather's cost, not a slot handed out by the owner of a berth.",
+    "tr": "DCSA'da gemiye hizmet verecek taraf, örneğin terminal, belli bir saat ister; A-CDM'de kalkış öncesi sıralayıcı TSAT'ı, yani motor çalıştırma izninin beklenebileceği zamanı verir. Tirion'un REQ'i ise önerdiği kalkış ya da başlangıç; tahminin izin verdiğinden önce asla değil. Bu, rıhtım sahibinin dağıttığı bir slot değil, havanın bedelinden çıkan bir öneri."
+   }
+  },
+  {
+   "tirion": "REQ",
+   "dcsa_word": "Requested",
+   "acdm": "C: CTOT",
+   "acdm_word": "Calculated",
+   "match": "relatedMatch",
+   "sources": [
+    "acdm"
+   ],
+   "note": {
+    "en": "A calculated take-off time comes from air traffic flow management, a capacity limit far from the stand. In Tirion the nearest thing is the Bosphorus queue: a wait set by a strait, not by the destination port.",
+    "tr": "Hesaplanmış kalkış zamanı hava trafik akış yönetiminden gelir: park yerinden uzakta bir kapasite sınırı. Tirion'daki en yakın karşılığı Boğaz sırası: varış limanının değil, bir boğazın belirlediği bekleme."
+   }
+  },
+  {
+   "tirion": "PLN",
+   "dcsa_word": "Planned",
+   "acdm": null,
+   "acdm_word": null,
+   "match": "none",
+   "sources": [
+    "dcsa"
+   ],
+   "note": {
+    "en": "In DCSA a planned time is the confirmation of a requested time and always equals it. A-CDM has no separate confirmed time: once the TSAT is issued, the flight works to it. In Tirion a PLN is what a person accepted.",
+    "tr": "DCSA'da planlanan zaman, istenen zamanın onayıdır ve her zaman ona eşittir. A-CDM'de ayrı bir onaylanmış zaman yok: TSAT verildiğinde uçuş ona göre çalışır. Tirion'da PLN, bir insanın kabul ettiği zamandır."
+   }
+  },
+  {
+   "tirion": "ACT",
+   "dcsa_word": "Actual",
+   "acdm": "A: ALDT, AIBT, AOBT",
+   "acdm_word": "Actual",
+   "match": "exactMatch",
+   "sources": [
+    "dcsa",
+    "acdm"
+   ],
+   "note": {
+    "en": "What happened, when it happened. Tirion uses reported actual times to score its own forecasts.",
+    "tr": "Ne olduysa, ne zaman olduysa. Tirion bildirilen gerçekleşen zamanları kendi tahminlerini puanlamak için kullanır."
+   }
+  },
+  {
+   "tirion": null,
+   "dcsa_word": null,
+   "acdm": "S: SOBT",
+   "acdm_word": "Scheduled",
+   "match": "none",
+   "sources": [
+    "acdm"
+   ],
+   "note": {
+    "en": "Airports start from a schedule. Tirion has no schedules: it starts from the forecast and the ship's own plan.",
+    "tr": "Havalimanları bir tarifeden başlar. Tirion'da tarife yok: tahminden ve geminin kendi planından başlar."
+   }
+  }
+ ],
+ "events": [
+  {
+   "tirion": "DEPARTURE",
+   "acdm": "MS15 Off-Block",
+   "match": "closeMatch",
+   "sources": [
+    "acdm"
+   ],
+   "note": {
+    "en": "Leaving the berth, as leaving the stand.",
+    "tr": "Rıhtımdan ayrılmak, park yerinden ayrılmak gibi."
+   }
+  },
+  {
+   "tirion": "DEPARTURE_OPTION",
+   "acdm": "MS10 TSAT Issued",
+   "match": "relatedMatch",
+   "sources": [
+    "acdm"
+   ],
+   "note": {
+    "en": "A-CDM sequences departures by capacity. Tirion ranks departure slots by what the weather costs; A-CDM does not price waiting.",
+    "tr": "A-CDM kalkışları kapasiteye göre sıralar. Tirion kalkış dilimlerini havanın bedeline göre sıralar; A-CDM beklemeye fiyat biçmez."
+   }
+  },
+  {
+   "tirion": "SAILING",
+   "acdm": "MS15 Off-Block",
+   "match": "closeMatch",
+   "sources": [
+    "acdm"
+   ],
+   "note": {
+    "en": "A ferry sailing leaves the berth as a flight leaves the stand. Tirion's REQ is the earliest sailing it advises for the weather.",
+    "tr": "Bir feribot seferi rıhtımdan, bir uçuşun park yerinden ayrıldığı gibi ayrılır. Tirion'un REQ'i, havaya göre önerdiği en erken sefer."
+   }
+  },
+  {
+   "tirion": "ARRIVAL",
+   "acdm": "MS6 Landed, MS7 In-blocks",
+   "match": "relatedMatch",
+   "sources": [
+    "acdm",
+    "dcsa"
+   ],
+   "note": {
+    "en": "A flight's arrival has two steps, landing and in-blocks; a port call has arrival at the pilot boarding place and at the berth. Tirion's arrival is at the port.",
+    "tr": "Bir uçuşun varışı iki adımlı: iniş ve park yerine giriş; liman ziyaretinde de kılavuz alma noktasına ve rıhtıma varış var. Tirion'un varışı limana."
+   }
+  },
+  {
+   "tirion": "STRAIT_WAITING",
+   "acdm": "CTOT (flow regulation)",
+   "match": "relatedMatch",
+   "sources": [
+    "acdm"
+   ],
+   "note": {
+    "en": "A wait imposed by capacity away from the destination.",
+    "tr": "Varış noktasından uzakta, kapasitenin dayattığı bir bekleme."
+   }
+  },
+  {
+   "tirion": "STRAIT_TRANSIT",
+   "acdm": null,
+   "match": "none",
+   "sources": [],
+   "note": {
+    "en": "A-CDM covers the airport, not the flight between airports.",
+    "tr": "A-CDM havalimanını kapsar, havalimanları arasındaki uçuşu değil."
+   }
+  },
+  {
+   "tirion": "PORT_CLOSURE",
+   "acdm": "Adverse conditions (airport or runway closed)",
+   "match": "relatedMatch",
+   "sources": [
+    "acdm"
+   ],
+   "note": {
+    "en": "A port closed by swell, as an airport closed by weather. Tirion gives the chance per six-hour slot and scores it against what happened.",
+    "tr": "Dalga yüzünden kapanan bir liman, hava yüzünden kapanan bir havalimanı gibi. Tirion olasılığı altı saatlik dilimler hâlinde verir ve olanla puanlar."
+   }
+  },
+  {
+   "tirion": "SAILING_CANCELLATION",
+   "acdm": "Flight plan cancelled (CNL)",
+   "match": "relatedMatch",
+   "sources": [],
+   "note": {
+    "en": "The whole trip does not happen. Tirion gives the chance, per six-hour slot, that weather cancels ferry sailings.",
+    "tr": "Yolculuğun tamamı gerçekleşmez. Tirion, havanın feribot seferlerini iptal ettirme olasılığını altı saatlik dilimler hâlinde verir."
+   }
+  },
+  {
+   "tirion": "ICE_RESTRICTION",
+   "acdm": "Adverse conditions (de-icing)",
+   "match": "relatedMatch",
+   "sources": [
+    "acdm"
+   ],
+   "note": {
+    "en": "Both change the rules of the process when the weather turns; ice restrictions decide which ships may sail at all.",
+    "tr": "İkisi de hava bozunca işleyişin kurallarını değiştirir; buz kısıtlamaları hangi gemilerin hiç çıkabileceğine karar verir."
+   }
+  },
+  {
+   "tirion": "OPERATION_START",
+   "acdm": "MS8 Ground Handling Started",
+   "match": "closeMatch",
+   "sources": [
+    "acdm"
+   ],
+   "note": {
+    "en": "The start of a service alongside: a pilot transfer or a ship-to-ship mooring, as ground handling at the stand.",
+    "tr": "Yanaşık hâlde bir hizmetin başlaması: kılavuz aktarma ya da gemiden gemiye bağlama, park yerindeki yer hizmeti gibi."
+   }
+  },
+  {
+   "tirion": "OPERATION_WINDOW",
+   "acdm": null,
+   "match": "none",
+   "sources": [],
+   "note": {
+    "en": "A-CDM assumes the stand can be worked. Tirion's window is when the sea lets an operation start and finish.",
+    "tr": "A-CDM park yerinde çalışılabileceğini varsayar. Tirion'un penceresi, denizin bir işlemin başlayıp bitmesine izin verdiği zaman."
+   }
+  },
+  {
+   "tirion": "DAYLIGHT_WINDOW",
+   "acdm": null,
+   "match": "none",
+   "sources": [],
+   "note": {
+    "en": "Some port operations are allowed in daylight only; A-CDM has no such limit.",
+    "tr": "Bazı liman işlemlerine yalnızca gündüz izin var; A-CDM'de böyle bir sınır yok."
+   }
+  },
+  {
+   "tirion": "TIDE_WINDOW",
+   "acdm": null,
+   "match": "none",
+   "sources": [],
+   "note": {
+    "en": "Water depth moves with the tide; a runway does not.",
+    "tr": "Su derinliği gelgitle değişir; pist değişmez."
+   }
+  }
+ ]
+}

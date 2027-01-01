@@ -1448,6 +1448,77 @@ def cq_gates(site, ctx):
     return status_of(checks), ans, checks, {"call": "/api/gates"}
 
 
+XW_SCHEMA = "tirion.crosswalk/1"
+XW_MATCH = ("exactMatch", "closeMatch", "relatedMatch", "none")
+XW_HOSTS = {"aviation": ("eurocontrol.int", "icao.int"), "maritime": ("dcsa.org", "imo.org", "iala.int", "iho.int")}
+XW_REVIEW_D = 400
+
+
+def _host_ok(url, side):
+    host = (urllib.parse.urlparse(url or "").hostname or "").lower()
+    return url.startswith("https://") and any(host == h or host.endswith("." + h) for h in XW_HOSTS[side])
+
+
+def cq_crosswalk(site, ctx):
+    """T11: the time language set beside Airport CDM. Every classifier Tirion defines and every kind of event
+    it published today has a row; a pair is 'the same' only where both standards use the same word; every
+    'same' or 'close' pair cites the standard of each side it names, on that standard body's own site."""
+    xw = site.get("/api/crosswalk")
+    cls_rows = [r for r in xw.get("classifiers") or [] if isinstance(r, dict)]
+    ev_rows = [r for r in xw.get("events") or [] if isinstance(r, dict)]
+    src = {x.get("id"): x for x in xw.get("sources") or [] if isinstance(x, dict) and x.get("id")}
+    evs = [e for b in ctx["te_bodies"] for e in (b.get("events") or [])]
+    used_ev = {e.get("eventType") for e in evs} - {None}
+    mapped_cls = {r.get("tirion") for r in cls_rows if r.get("tirion")}
+    mapped_ev = {r.get("tirion") for r in ev_rows if r.get("tirion")}
+    rows = [("kind", r) for r in cls_rows] + [("event", r) for r in ev_rows]
+    bad_match = [f"{k} {r.get('tirion') or r.get('acdm')}" for k, r in rows if r.get("match") not in XW_MATCH]
+    # 'no equivalent' exactly where one side is empty
+    incoherent = [f"{k} {r.get('tirion') or r.get('acdm')}" for k, r in rows
+                  if r.get("match") in XW_MATCH and (r.get("match") == "none") != (not (r.get("tirion") and r.get("acdm")))]
+    bad_exact = [f"kind {r.get('tirion')}" for r in cls_rows if r.get("match") == "exactMatch"
+                 and not (r.get("dcsa_word") and r.get("dcsa_word") == r.get("acdm_word"))]
+    bad_exact += [f"event {r.get('tirion')}" for r in ev_rows if r.get("match") == "exactMatch"]
+
+    def cited(r, side):
+        return any((src.get(i) or {}).get("side") == side and _host_ok((src.get(i) or {}).get("url"), side)
+                   for i in r.get("sources") or [])
+    unsourced = []
+    for k, r in rows:
+        if r.get("match") in ("exactMatch", "closeMatch"):
+            sides = ["aviation"] + (["maritime"] if k == "kind" else [])
+            unsourced += [f"{k} {r.get('tirion')}: {sd}" for sd in sides if not cited(r, sd)]
+    age_d = None
+    if xw.get("reviewed_utc"):
+        try:
+            age_d = (now_utc() - p(xw["reviewed_utc"])).total_seconds() / 86400
+        except (TypeError, ValueError):
+            age_d = None
+    checks = [check("the crosswalk is served in its schema, with kinds of time and events", xw.get("schema") == XW_SCHEMA
+                    and bool(cls_rows) and bool(ev_rows), f"{len(cls_rows)} kinds, {len(ev_rows)} events"),
+              check("every time classifier Tirion defines has a row, and no other", mapped_cls == CLASSIFIERS,
+                    ",".join(sorted(mapped_cls ^ CLASSIFIERS))),
+              check("every kind of event the site published today has a row", bool(used_ev) and used_ev <= mapped_ev,
+                    ",".join(sorted(used_ev - mapped_ev)) or f"{len(used_ev)} kinds published"),
+              check("every pair says how close it is, and 'no equivalent' exactly where one side is empty",
+                    not bad_match and not incoherent, ", ".join((bad_match + incoherent)[:3])),
+              check("'same' only where both standards use the same word; no event is called the same", not bad_exact,
+                    ", ".join(bad_exact[:3])),
+              check("every 'same' or 'close' pair cites the standard of each side, on that body's own site", not unsourced,
+                    ", ".join(unsourced[:3])),
+              ]
+    review = check("reviewed within the last 400 days (otherwise weak: the standards may have moved on)",
+                   age_d is not None and age_d <= XW_REVIEW_D, "—" if age_d is None else f"{age_d:.0f} d")
+    status = status_of(checks, weak=not review["ok"])
+    checks.append(review)
+    n = {m: sum(1 for _, r in rows if r.get("match") == m) for m in XW_MATCH}
+    ans = {"en": f"{len(cls_rows)} kinds of time and {len(ev_rows)} events set beside Airport CDM: {n['exactMatch']} the same, "
+                 f"{n['closeMatch']} close, {n['relatedMatch']} related, {n['none']} with no equivalent.",
+           "tr": f"{len(cls_rows)} zaman türü ve {len(ev_rows)} olay havalimanı CDM'inin yanına kondu: {n['exactMatch']} aynı, "
+                 f"{n['closeMatch']} yakın, {n['relatedMatch']} ilişkili, {n['none']} karşılığı yok."}
+    return status, ans, checks, {"call": "/api/crosswalk, /api/time-events"}
+
+
 def gap(keywords, plan):
     def run(site, ctx):
         body = site.get("/api/time-events")
@@ -1576,6 +1647,10 @@ QUESTIONS = [
      "q": {"tr": "Aksiyom: bir kararı değiştiren her kural, bir insanın onayıyla yürürlükte ve yalnızca onaylandığı gibi uygulanıyor.",
            "en": "Axiom: every rule that changes a decision is in force only with a person's approval, and is applied only as approved."},
      "run": lambda s, c: cq_rules(s, c)},
+    {"id": "T11", "sea": "core", "branch": "axiom", "kind": "axiom",
+     "q": {"tr": "Aksiyom: Tirion'un zaman dili satır satır havalimanı CDM'inin yanına konur; iki standart aynı kelimeyi kullanmadıkça hiçbir çift 'aynı' sayılmaz.",
+           "en": "Axiom: Tirion's time language is set beside Airport CDM row by row, and no pair is called the same unless both standards use the same word."},
+     "run": lambda s, c: cq_crosswalk(s, c), "last": True},
     {"id": "T8", "sea": "core", "branch": "axiom", "kind": "axiom",
      "q": {"tr": "Aksiyom: kayıt defterindeki her odak kapıyı bugün cevap veren bir soru kapsıyor.",
            "en": "Axiom: every focus gate in the registry is covered by a question that answered today."},

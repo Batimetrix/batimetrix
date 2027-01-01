@@ -624,6 +624,12 @@ def gates_data():
         return json.load(f)
 
 
+def crosswalk_data():
+    """Tirion's time language set beside Airport CDM (crosswalk.json), with how close each pair is."""
+    with open(os.path.join(HERE, "crosswalk.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
 def _bosphorus():
     """The Bosphorus module with the current calibration applied (default share until there is one)."""
     import bosphorus as bp
@@ -1206,6 +1212,11 @@ def register(app, limiter, routes_meta):
         resp.headers["Cache-Control"] = "public, max-age=3600"
         return resp
 
+    def api_crosswalk():
+        resp = jsonify(crosswalk_data())
+        resp.headers["Cache-Control"] = "public, max-age=3600"
+        return resp
+
     def api_sources():
         resp = jsonify(sources_data())
         resp.headers["Cache-Control"] = "public, max-age=600"
@@ -1245,6 +1256,7 @@ def register(app, limiter, routes_meta):
                      methods=["POST"])
     app.add_url_rule("/api/act/report", "api_act_report", report_limit(api_act_report), methods=["POST"])
     app.add_url_rule("/api/gates", "api_gates", limiter.limit("30 per minute")(api_gates))
+    app.add_url_rule("/api/crosswalk", "api_crosswalk", limiter.limit("30 per minute")(api_crosswalk))
     app.add_url_rule("/ice", "page_ice", limiter.limit("60 per minute")(page_ice))
     app.add_url_rule("/bosphorus", "page_bosphorus", limiter.limit("60 per minute")(page_bosphorus))
     app.add_url_rule("/ontology", "page_ontology", limiter.limit("60 per minute")(page_ontology))
@@ -2468,7 +2480,17 @@ ONTOLOGY_PAGE = r"""<!DOCTYPE html>
 .cq .ans{font-size:13px;margin-top:8px;line-height:1.5}
 .cq details{margin-top:6px;font-size:12px;color:var(--mute)}
 .cq details ul{list-style:none;padding:0}.cq details li{margin:3px 0 0 4px}.cq .ok{color:var(--green)}.cq .no{color:#8E1B1B}
-.cq .ax{font-size:11px;color:var(--mute);margin-left:4px}</style>
+.cq .ax{font-size:11px;color:var(--mute);margin-left:4px}
+.xwrap{overflow-x:auto;margin-top:10px;border-radius:16px;background:var(--panel)}
+table.xw{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
+table.xw th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:0.03em;color:var(--mute);font-weight:600;padding:10px 12px;border-bottom:1px solid var(--line)}
+table.xw td{padding:10px 12px;border-bottom:1px solid var(--line2);vertical-align:top;line-height:1.45}
+table.xw tr:last-child td{border-bottom:none}
+table.xw .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;font-weight:700;white-space:nowrap}
+table.xw .pill{white-space:nowrap}
+.m-exactMatch{background:#E8F8EE;color:#14532D}.m-closeMatch{background:#E8EEF7;color:#1F4F8A}
+.m-relatedMatch{background:#FFF4E0;color:#9A5B00}.m-none{background:#EFEFEF;color:#6E6E73}
+.xsrc{font-size:12px;color:var(--mute);margin-top:10px;line-height:1.6}.xsrc a{color:inherit}</style>
 </head>
 <body>
 <div class="wrap">
@@ -2485,6 +2507,7 @@ ONTOLOGY_PAGE = r"""<!DOCTYPE html>
 <h1><span data-t="title">Ontology tests</span><span class="exp" data-t="exp">daily, live</span></h1>
 <p class="sub" data-t="intro" style="white-space:normal"></p>
 <div id="out"><p class="sub" style="margin-top:20px" data-t="loading">Loading…</p></div>
+<div id="xw"></div>
 <div class="foot" id="foot"></div>
 </div>
 <script>
@@ -2497,7 +2520,8 @@ const T={
   black_sea:"Black Sea",baltic:"Baltic Sea",core:"Axioms for every answer",axiom:"axiom",checks:"Checks",
   nyet:"Not published yet: the first run of the ontology workflow makes it.",nreach:"Could not be read right now.",
   run:"Run {t} against the live site, {s} s.",
-  stale:"The last check ran {h} hours ago: the daily run is late, so these answers may be out of date.",late:"daily check late"},
+  stale:"The last check ran {h} hours ago: the daily run is late, so these answers may be out of date.",late:"daily check late",
+  x_kinds:"Kinds of time",x_events:"Events",x_tirion:"Tirion / DCSA",x_acdm:"Airport CDM",x_match:"How close",x_note:"Note",x_src:"Sources",x_rev:"Reviewed {d}. Checked every day by axiom T11.",x_none:"—"},
  tr:{title:"Ontoloji testleri",exp:"her gün, canlı",back:"Platforma dön",bul:"Kalkış bülteni",dec:"Kararlar",loading:"Yükleniyor…",
   intro:"Tirion tek bir soruyu cevaplamak için var: ne zaman, ve bedeli ne? Ontoloji mühendisliği (Gruninger ve Fox, 1995) bir ontolojinin kapsamını cevaplaması gereken sorularla belirler ve onu bu soruları cevaplayarak doğrular. Site her gün aşağıdaki soruları kendi canlı API'sine sorar ve her cevabı kontrol eder: odaktaki iki deniz için, artı her doğru cevabın uyması gereken aksiyomlar.",
   pass:"geçti",weak:"zayıf",fail:"kaldı",gap:"boşluk",error:"hata",
@@ -2506,16 +2530,29 @@ const T={
   black_sea:"Karadeniz",baltic:"Baltık Denizi",core:"Her cevap için aksiyomlar",axiom:"aksiyom",checks:"Kontroller",
   nyet:"Henüz yayımlanmadı: ontoloji iş akışının ilk çalışması üretecek.",nreach:"Şu an okunamadı.",
   run:"{t} tarihinde canlı siteye karşı çalıştı, {s} sn.",
-  stale:"Son kontrol {h} saat önce çalıştı: günlük koşu gecikti, bu cevaplar güncel olmayabilir.",late:"günlük kontrol gecikti"}};
+  stale:"Son kontrol {h} saat önce çalıştı: günlük koşu gecikti, bu cevaplar güncel olmayabilir.",late:"günlük kontrol gecikti",
+  x_kinds:"Zaman türleri",x_events:"Olaylar",x_tirion:"Tirion / DCSA",x_acdm:"Havalimanı CDM",x_match:"Ne kadar yakın",x_note:"Not",x_src:"Kaynaklar",x_rev:"Gözden geçirildi: {d}. Her gün T11 aksiyomuyla denetleniyor.",x_none:"—"}};
 let L=(new URLSearchParams(location.search).get("lang"))||(((navigator.language||"").toLowerCase().slice(0,2))==="tr"?"tr":"en");
 if(!T[L])L="en";
-let DATA=null;
+let DATA=null,XW=null;
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const t=k=>(T[L]&&T[L][k])||T.en[k]||k;
 const fill=(s,o)=>s.replace(/\{(\w+)\}/g,(m,k)=>o[k]!=null?o[k]:m);
 function card(v,k,c){return `<div class="card ${c||""}"><div class="v">${v}</div><div class="k">${k}</div></div>`;}
+function renderXW(){
+  const el=document.getElementById("xw");if(!XW||!XW.classifiers){el.innerHTML="";return;}
+  const lv=XW.match_levels||{};const lvl=m=>`<span class="pill m-${esc(m)}">${esc((lv[m]&&(lv[m][L]||lv[m].en))||m)}</span>`;
+  const nt=r=>esc((r.note&&(r.note[L]||r.note.en))||"");
+  const tir=r=>r.tirion?`<span class="mono">${esc(r.tirion)}</span>${r.dcsa_word?` <span style="color:var(--mute)">${esc(r.dcsa_word)}</span>`:""}`:t("x_none");
+  const head=`<tr><th>${t("x_tirion")}</th><th>${t("x_acdm")}</th><th>${t("x_match")}</th><th>${t("x_note")}</th></tr>`;
+  let h=`<h2>${esc((XW.title&&(XW.title[L]||XW.title.en))||"")}</h2><p class="sub" style="white-space:normal">${esc((XW.intro&&(XW.intro[L]||XW.intro.en))||"")}</p>`;
+  h+=`<h3 style="margin-top:18px;font-size:15px">${t("x_kinds")}</h3><div class="xwrap"><table class="xw">${head}`+XW.classifiers.map(r=>`<tr><td>${tir(r)}</td><td>${r.acdm?`<span class="mono">${esc(r.acdm)}</span>`:t("x_none")}</td><td>${lvl(r.match)}</td><td>${nt(r)}</td></tr>`).join("")+`</table></div>`;
+  h+=`<h3 style="margin-top:18px;font-size:15px">${t("x_events")}</h3><div class="xwrap"><table class="xw">${head}`+(XW.events||[]).map(r=>`<tr><td><span class="mono">${esc(r.tirion)}</span></td><td>${r.acdm?esc(r.acdm):t("x_none")}</td><td>${lvl(r.match)}</td><td>${nt(r)}</td></tr>`).join("")+`</table></div>`;
+  h+=`<div class="xsrc">${t("x_src")}: `+(XW.sources||[]).map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>`).join(" · ")+`<br>${esc(fill(t("x_rev"),{d:(XW.reviewed_utc||"").slice(0,10)}))} <a href="/api/crosswalk">/api/crosswalk</a></div>`;
+  el.innerHTML=h;
+}
 function render(){
-  document.documentElement.lang=L;
+  document.documentElement.lang=L;renderXW();
   document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
   ["en","tr"].forEach(x=>document.getElementById("l_"+x).classList.toggle("on",L===x));
   document.getElementById("nav_bul").href="/bulletin?lang="+L;document.getElementById("nav_dec").href="/decisions?lang="+L;
@@ -2544,7 +2581,8 @@ function render(){
 }
 function setLang(l){L=l;render();}
 async function load(){try{const r=await fetch("/api/competency");DATA=await r.json();}catch(e){DATA={error:"x"};}render();}
-render();load();
+async function loadXW(){try{const r=await fetch("/api/crosswalk");XW=await r.json();}catch(e){XW=null;}renderXW();}
+render();load();loadXW();
 </script>
 </body>
 </html>
