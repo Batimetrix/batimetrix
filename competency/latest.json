@@ -1,7 +1,7 @@
 {
- "made_utc": "2027-01-01T14:40:14Z",
+ "made_utc": "2027-01-01T20:31:32Z",
  "base": "https://batimetrix.onrender.com",
- "seconds": 123,
+ "seconds": 107,
  "method": "Gruninger & Fox (1995): an ontology is scoped and validated by the questions it must answer. Each question is asked of the live public API and its answer checked.",
  "counts": {
   "pass": 24,
@@ -23,19 +23,19 @@
    },
    "status": "pass",
    "answer": {
-    "en": "Istanbul → Trabzon: leaving now changes the voyage time by −1.9 % against calm water; best hour within 24 h 01-01 15:00 UTC (−1.9 %), 0.0 points better → advice: now.",
-    "tr": "Istanbul → Trabzon: şimdi çıkmak sefer süresini sakin denize göre −%1,9 değiştiriyor; 24 saat içindeki en iyi saat 01-01 15:00 UTC (−%1,9), 0,0 puan daha iyi → tavsiye: şimdi çık."
+    "en": "Istanbul → Trabzon: leaving now changes the voyage time by −1.5 % against calm water; best hour within 24 h 01-01 21:00 UTC (−1.5 %), 0.0 points better → advice: now.",
+    "tr": "Istanbul → Trabzon: şimdi çıkmak sefer süresini sakin denize göre −%1,5 değiştiriyor; 24 saat içindeki en iyi saat 01-01 21:00 UTC (−%1,5), 0,0 puan daha iyi → tavsiye: şimdi çık."
    },
    "checks": [
     {
      "name": "istanbul_trabzon: best24 within 24 h of now",
      "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-01T15:00:00Z"
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-01T21:00:00Z"
     },
     {
      "name": "istanbul_trabzon: otd <= best24 <= now (extra %)",
      "ok": true,
-     "detail": "-1.9 / -1.9 / -1.9"
+     "detail": "-1.5 / -1.5 / -1.5"
     },
     {
      "name": "istanbul_trabzon: gain24 = now - best24",
@@ -63,8 +63,8 @@
    },
    "status": "pass",
    "answer": {
-    "en": "REQ departure 01-01 15:00 UTC (slack 24 h, voyage time −1.9 %), EST arrival 01-03 09:04 UTC.",
-    "tr": "REQ kalkış 01-01 15:00 UTC (bekleme payı 24 sa, sefer süresi −%1,9), EST varış 01-03 09:04 UTC."
+    "en": "REQ departure 01-01 21:00 UTC (slack 24 h, voyage time −1.5 %), EST arrival 01-03 15:14 UTC.",
+    "tr": "REQ kalkış 01-01 21:00 UTC (bekleme payı 24 sa, sefer süresi −%1,5), EST varış 01-03 15:14 UTC."
    },
    "checks": [
     {
@@ -75,7 +75,7 @@
     {
      "name": "events returned",
      "ok": true,
-     "detail": "28 events"
+     "detail": "26 events"
     },
     {
      "name": "every event in the time language",
@@ -90,12 +90,12 @@
     {
      "name": "REQ inside [now, now + slack]",
      "ok": true,
-     "detail": "2027-01-01T15:00:00Z .. 2027-01-01T15:00:00Z"
+     "detail": "2027-01-01T21:00:00Z .. 2027-01-01T21:00:00Z"
     },
     {
      "name": "an EST ARRIVAL after the REQ departure",
      "ok": true,
-     "detail": "2027-01-03T09:04:00Z"
+     "detail": "2027-01-03T15:14:00Z"
     }
    ],
    "evidence": {
@@ -193,14 +193,14 @@
    },
    "status": "pass",
    "answer": {
-    "en": "Forecast issued 2027-01-01T13:00:00Z, 2 h ago; every issue stays in the git history as issued.",
-    "tr": "Tahmin 2027-01-01T13:00:00Z tarihinde üretildi, 2 saat önce; her sürüm git geçmişinde üretildiği hâliyle duruyor."
+    "en": "Forecast issued 2027-01-01T13:00:00Z, 8 h ago; every issue stays in the git history as issued.",
+    "tr": "Tahmin 2027-01-01T13:00:00Z tarihinde üretildi, 8 saat önce; her sürüm git geçmişinde üretildiği hâliyle duruyor."
    },
    "checks": [
     {
      "name": "forecast younger than 48 h",
      "ok": true,
-     "detail": "1.7 h"
+     "detail": "7.5 h"
     }
    ],
    "evidence": {
@@ -230,12 +230,12 @@
     {
      "name": "forecast younger than 36 h",
      "ok": true,
-     "detail": "1.4 h"
+     "detail": "2.1 h"
     },
     {
      "name": "the forecast reaches at least 3 days ahead",
      "ok": true,
-     "detail": "9.4 d"
+     "detail": "9.1 d"
     },
     {
      "name": "day status matches its hours above the threshold and its highest wave (watch 0.3 m below)",
@@ -265,12 +265,12 @@
     {
      "name": "the latest port report is at most 10 days old (Camport may be silent on holidays)",
      "ok": true,
-     "detail": "1.9 d (2026-12-30T14:00 Chile time)"
+     "detail": "2.1 d (2026-12-30T14:00 Chile time)"
     },
     {
      "name": "the score was made within 36 h",
      "ok": true,
-     "detail": "0.0 h"
+     "detail": "1.1 h"
     },
     {
      "name": "every port of the latest report has the result the rule gives",
@@ -290,7 +290,7 @@
     {
      "name": "the latest port report is at most 4 days old",
      "ok": true,
-     "detail": "1.9 d"
+     "detail": "2.1 d"
     }
    ],
    "evidence": {
@@ -308,8 +308,8 @@
    },
    "status": "pass",
    "answer": {
-    "en": "At the Bosphorus north approach a 2-hour pilot transfer (Hs <= 1.5 m, wind <= 33.0 kn) can start 2027-01-01T16:00:00Z, 0.0 h after an arrival at 2027-01-01T16:00:00Z; the window stays open until 2027-01-06T03:00:00Z.",
-    "tr": "Boğaz kuzey girişinde 2 saatlik bir kılavuz kaptan transferi (Hs <= 1.5 m, rüzgâr <= 33.0 knot) 2027-01-01T16:00:00Z varışından 0.0 saat sonra, 2027-01-01T16:00:00Z saatinde başlayabilir; pencere 2027-01-06T03:00:00Z saatine kadar açık."
+    "en": "At the Bosphorus north approach a 2-hour pilot transfer (Hs <= 1.5 m, wind <= 33.0 kn) can start 2027-01-01T22:00:00Z, 0.0 h after an arrival at 2027-01-01T22:00:00Z; the window stays open until 2027-01-06T03:00:00Z.",
+    "tr": "Boğaz kuzey girişinde 2 saatlik bir kılavuz kaptan transferi (Hs <= 1.5 m, rüzgâr <= 33.0 knot) 2027-01-01T22:00:00Z varışından 0.0 saat sonra, 2027-01-01T22:00:00Z saatinde başlayabilir; pencere 2027-01-06T03:00:00Z saatine kadar açık."
    },
    "checks": [
     {
@@ -320,7 +320,7 @@
     {
      "name": "forecast younger than 48 h",
      "ok": true,
-     "detail": "1.7 h"
+     "detail": "7.5 h"
     },
     {
      "name": "every step of the operation is within the limits (checked from the steps)",
@@ -330,12 +330,12 @@
     {
      "name": "the start is not before the ETA",
      "ok": true,
-     "detail": "2027-01-01T16:00:00Z"
+     "detail": "2027-01-01T22:00:00Z"
     },
     {
      "name": "the start is the earliest the steps allow (worked out again here)",
      "ok": true,
-     "detail": "site 2027-01-01T16:00:00Z, here 2027-01-01T16:00:00Z"
+     "detail": "site 2027-01-01T22:00:00Z, here 2027-01-01T22:00:00Z"
     },
     {
      "name": "the operation ends before the window closes",
@@ -363,8 +363,8 @@
    },
    "status": "weak",
    "answer": {
-    "en": "Last report (2026-12-04, Riverlake via Reuters (Baird Maritime)): 12 days round trip → about 6 days per passage. An Aframax with ETA 01-03 14:00 UTC: REQ arrival 01-04 08:01, transit 01-10 05:28 (daylight), delay 6.6 days ≈ $1,661,189; a slower approach spends 18 h at sea and saves 22.5 t fuel. Daylight today 9.27 h. The report is 28 days old: the figure may be out of date.",
-    "tr": "Son rapor (2026-12-04, Riverlake via Reuters (Baird Maritime)): gidiş-dönüş 12 gün → geçiş başına yaklaşık 6,0 gün. 01-03 14:00 UTC ETA'lı bir Aframax: REQ varış 01-04 08:01, geçiş 01-10 05:28 (gündüz), gecikme 6,6 gün ≈ 1.661.189 $; yavaş yaklaşma 18 saati denizde geçirir, 22,5 t yakıt kurtarır. Bugün gün ışığı 9,27 sa. Rapor 28 gün önceye ait: rakam eski olabilir."
+    "en": "Last report (2026-12-04, Riverlake via Reuters (Baird Maritime)): 12 days round trip → about 6 days per passage. An Aframax with ETA 01-03 20:00 UTC: REQ arrival 01-04 14:01, transit 01-10 05:28 (daylight), delay 6.4 days ≈ $1,598,689; a slower approach spends 18 h at sea and saves 22.5 t fuel. Daylight today 9.27 h. The report is 28 days old: the figure may be out of date.",
+    "tr": "Son rapor (2026-12-04, Riverlake via Reuters (Baird Maritime)): gidiş-dönüş 12 gün → geçiş başına yaklaşık 6,0 gün. 01-03 20:00 UTC ETA'lı bir Aframax: REQ varış 01-04 14:01, geçiş 01-10 05:28 (gündüz), gecikme 6,4 gün ≈ 1.598.689 $; yavaş yaklaşma 18 saati denizde geçirir, 22,5 t yakıt kurtarır. Bugün gün ışığı 9,27 sa. Rapor 28 gün önceye ait: rakam eski olabilir."
    },
    "checks": [
     {
@@ -390,7 +390,7 @@
     {
      "name": "ETA <= REQ arrival <= transit start",
      "ok": true,
-     "detail": "2027-01-03T14:00:00Z / 2027-01-04T08:01:26Z / 2027-01-10T05:28:27Z"
+     "detail": "2027-01-03T20:00:00Z / 2027-01-04T14:01:26Z / 2027-01-10T05:28:27Z"
     },
     {
      "name": "a large ship's transit starts in daylight, 2 h before sunset",
@@ -400,16 +400,16 @@
     {
      "name": "delay cost = delay days x day rate",
      "ok": true,
-     "detail": "1661189.0 vs 1661458"
+     "detail": "1598689.0 vs 1598958"
     },
     {
      "name": "hours at sea + hours at anchor = delay",
      "ok": true,
-     "detail": "18.0 + 141.5 vs 159.5"
+     "detail": "18.0 + 135.5 vs 153.5"
     }
    ],
    "evidence": {
-    "call": "/api/time-events?loc=tr_bosphorus&eta=2027-01-03T14%3A00%3A00Z&ship=aframax"
+    "call": "/api/time-events?loc=tr_bosphorus&eta=2027-01-03T20%3A00%3A00Z&ship=aframax"
    }
   },
   {
@@ -423,8 +423,8 @@
    },
    "status": "pass",
    "answer": {
-    "en": "Helsinki → Gdansk: leaving now changes the voyage time by +9.5 % against calm water; best hour within 24 h 01-02 15:00 UTC (+2.8 %), 6.7 points better → advice: wait.",
-    "tr": "Helsinki → Gdansk: şimdi çıkmak sefer süresini sakin denize göre +%9,5 değiştiriyor; 24 saat içindeki en iyi saat 01-02 15:00 UTC (+%2,8), 6,7 puan daha iyi → tavsiye: bekle."
+    "en": "Rauma → EEKND: leaving now changes the voyage time by +5.1 % against calm water; best hour within 24 h 01-02 21:00 UTC (−0.1 %), 5.2 points better → advice: wait.",
+    "tr": "Rauma → EEKND: şimdi çıkmak sefer süresini sakin denize göre +%5,1 değiştiriyor; 24 saat içindeki en iyi saat 01-02 21:00 UTC (−%0,1), 5,2 puan daha iyi → tavsiye: bekle."
    },
    "checks": [
     {
@@ -433,694 +433,654 @@
      "detail": "39 routes"
     },
     {
-     "name": "FIHEL-PLGDN: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T15:00:00Z"
-    },
-    {
-     "name": "FIHEL-PLGDN: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "0.33 / 2.8 / 9.54"
-    },
-    {
-     "name": "FIHEL-PLGDN: gain24 = now - best24",
-     "ok": true,
-     "detail": "6.7 vs 6.74"
-    },
-    {
-     "name": "FIHEL-PLGDN: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=6.7"
-    },
-    {
-     "name": "FIECK-SEGRH: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T13:00:00Z"
-    },
-    {
-     "name": "FIECK-SEGRH: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "-2.0 / -1.82 / 4.37"
-    },
-    {
-     "name": "FIECK-SEGRH: gain24 = now - best24",
-     "ok": true,
-     "detail": "6.2 vs 6.19"
-    },
-    {
-     "name": "FIECK-SEGRH: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=6.2"
-    },
-    {
-     "name": "FIKTK-FIHKO: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T08:00:00Z"
-    },
-    {
-     "name": "FIKTK-FIHKO: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "-0.73 / -0.62 / 4.71"
-    },
-    {
-     "name": "FIKTK-FIHKO: gain24 = now - best24",
-     "ok": true,
-     "detail": "5.3 vs 5.33"
-    },
-    {
-     "name": "FIKTK-FIHKO: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=5.3"
-    },
-    {
-     "name": "FITKU-PLGDN: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T15:00:00Z"
-    },
-    {
-     "name": "FITKU-PLGDN: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "0.37 / 3.94 / 9.22"
-    },
-    {
-     "name": "FITKU-PLGDN: gain24 = now - best24",
-     "ok": true,
-     "detail": "5.3 vs 5.28"
-    },
-    {
-     "name": "FITKU-PLGDN: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=5.3"
-    },
-    {
-     "name": "FIMHQ-SESTO: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T13:00:00Z"
-    },
-    {
-     "name": "FIMHQ-SESTO: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "-0.42 / 0.11 / 5.36"
-    },
-    {
-     "name": "FIMHQ-SESTO: gain24 = now - best24",
-     "ok": true,
-     "detail": "5.2 vs 5.25"
-    },
-    {
-     "name": "FIMHQ-SESTO: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=5.2"
-    },
-    {
-     "name": "FIHKO-SEOXE: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T15:00:00Z"
-    },
-    {
-     "name": "FIHKO-SEOXE: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "-0.77 / -0.28 / 4.73"
-    },
-    {
-     "name": "FIHKO-SEOXE: gain24 = now - best24",
-     "ok": true,
-     "detail": "5.0 vs 5.01"
-    },
-    {
-     "name": "FIHKO-SEOXE: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=5.0"
-    },
-    {
-     "name": "FIKTK-LVRIX: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T08:00:00Z"
-    },
-    {
-     "name": "FIKTK-LVRIX: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "-0.0 / 1.56 / 6.16"
-    },
-    {
-     "name": "FIKTK-LVRIX: gain24 = now - best24",
-     "ok": true,
-     "detail": "4.6 vs 4.6"
-    },
-    {
-     "name": "FIKTK-LVRIX: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=4.6"
-    },
-    {
-     "name": "FIHKO-PLGDY: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T15:00:00Z"
-    },
-    {
-     "name": "FIHKO-PLGDY: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "-0.34 / 4.05 / 8.5"
-    },
-    {
-     "name": "FIHKO-PLGDY: gain24 = now - best24",
-     "ok": true,
-     "detail": "4.5 vs 4.45"
-    },
-    {
-     "name": "FIHKO-PLGDY: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=4.5"
-    },
-    {
-     "name": "FIKTK-LTKLJ: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T08:00:00Z"
-    },
-    {
-     "name": "FIKTK-LTKLJ: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "0.09 / 1.81 / 6.25"
-    },
-    {
-     "name": "FIKTK-LTKLJ: gain24 = now - best24",
-     "ok": true,
-     "detail": "4.4 vs 4.44"
-    },
-    {
-     "name": "FIKTK-LTKLJ: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=4.4"
-    },
-    {
-     "name": "FIHKO-DERSK: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T15:00:00Z"
-    },
-    {
-     "name": "FIHKO-DERSK: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "0.64 / 0.89 / 4.82"
-    },
-    {
-     "name": "FIHKO-DERSK: gain24 = now - best24",
-     "ok": true,
-     "detail": "3.9 vs 3.93"
-    },
-    {
-     "name": "FIHKO-DERSK: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=3.9"
-    },
-    {
-     "name": "FIHEL-FIMHQ: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T14:00:00Z"
-    },
-    {
-     "name": "FIHEL-FIMHQ: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "-0.51 / -0.51 / 3.34"
-    },
-    {
-     "name": "FIHEL-FIMHQ: gain24 = now - best24",
-     "ok": true,
-     "detail": "3.8 vs 3.85"
-    },
-    {
-     "name": "FIHEL-FIMHQ: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=3.8"
-    },
-    {
-     "name": "FIHEL-DETRV: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T12:00:00Z"
-    },
-    {
-     "name": "FIHEL-DETRV: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "0.13 / 0.34 / 3.89"
-    },
-    {
-     "name": "FIHEL-DETRV: gain24 = now - best24",
-     "ok": true,
-     "detail": "3.6 vs 3.55"
-    },
-    {
-     "name": "FIHEL-DETRV: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=3.6"
-    },
-    {
-     "name": "FIRAU-FIKTK: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T15:00:00Z"
-    },
-    {
-     "name": "FIRAU-FIKTK: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "-0.24 / 0.81 / 3.87"
-    },
-    {
-     "name": "FIRAU-FIKTK: gain24 = now - best24",
-     "ok": true,
-     "detail": "3.1 vs 3.06"
-    },
-    {
-     "name": "FIRAU-FIKTK: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=3.1"
-    },
-    {
-     "name": "FIHEL-DEWVN: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T14:00:00Z"
-    },
-    {
-     "name": "FIHEL-DEWVN: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "-0.11 / -0.11 / 2.85"
-    },
-    {
-     "name": "FIHEL-DEWVN: gain24 = now - best24",
-     "ok": true,
-     "detail": "3.0 vs 2.96"
-    },
-    {
-     "name": "FIHEL-DEWVN: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=3.0"
-    },
-    {
-     "name": "FIANK-FIUKI: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T08:00:00Z"
-    },
-    {
-     "name": "FIANK-FIUKI: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "-0.72 / 0.09 / 2.99"
-    },
-    {
-     "name": "FIANK-FIUKI: gain24 = now - best24",
-     "ok": true,
-     "detail": "2.9 vs 2.9"
-    },
-    {
-     "name": "FIANK-FIUKI: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=2.9"
-    },
-    {
-     "name": "FIHKO-DELBC: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T15:00:00Z"
-    },
-    {
-     "name": "FIHKO-DELBC: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "-0.73 / -0.07 / 2.81"
-    },
-    {
-     "name": "FIHKO-DELBC: gain24 = now - best24",
-     "ok": true,
-     "detail": "2.9 vs 2.88"
-    },
-    {
-     "name": "FIHKO-DELBC: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=2.9"
-    },
-    {
-     "name": "FIHKO-BEANR: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T11:00:00Z"
-    },
-    {
-     "name": "FIHKO-BEANR: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "-0.79 / -0.79 / 2.02"
-    },
-    {
-     "name": "FIHKO-BEANR: gain24 = now - best24",
-     "ok": true,
-     "detail": "2.8 vs 2.81"
-    },
-    {
-     "name": "FIHKO-BEANR: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=2.8"
-    },
-    {
      "name": "FIRAU-EEKND: best24 within 24 h of now",
      "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T15:00:00Z"
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T21:00:00Z"
     },
     {
      "name": "FIRAU-EEKND: otd <= best24 <= now (extra %)",
      "ok": true,
-     "detail": "-0.55 / 1.11 / 3.79"
+     "detail": "-0.55 / -0.15 / 5.1"
     },
     {
      "name": "FIRAU-EEKND: gain24 = now - best24",
      "ok": true,
-     "detail": "2.7 vs 2.68"
+     "detail": "5.2 vs 5.25"
     },
     {
      "name": "FIRAU-EEKND: advice follows the 1-point / 3-point rules",
      "ok": true,
-     "detail": "advice=wait, gain24=2.7"
+     "detail": "advice=wait, gain24=5.2"
     },
     {
-     "name": "FITKU-FIMHQ: best24 within 24 h of now",
+     "name": "FIHEL-PLGDN: best24 within 24 h of now",
      "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T15:00:00Z"
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T19:00:00Z"
     },
     {
-     "name": "FITKU-FIMHQ: otd <= best24 <= now (extra %)",
+     "name": "FIHEL-PLGDN: otd <= best24 <= now (extra %)",
      "ok": true,
-     "detail": "-0.22 / 0.4 / 2.95"
+     "detail": "0.29 / 2.78 / 7.85"
     },
     {
-     "name": "FITKU-FIMHQ: gain24 = now - best24",
+     "name": "FIHEL-PLGDN: gain24 = now - best24",
      "ok": true,
-     "detail": "2.6 vs 2.55"
+     "detail": "5.1 vs 5.07"
     },
     {
-     "name": "FITKU-FIMHQ: advice follows the 1-point / 3-point rules",
+     "name": "FIHEL-PLGDN: advice follows the 1-point / 3-point rules",
      "ok": true,
-     "detail": "advice=wait, gain24=2.6"
+     "detail": "advice=wait, gain24=5.1"
     },
     {
-     "name": "FIKTK-DEBRV: best24 within 24 h of now",
+     "name": "FIRAU-FIKTK: best24 within 24 h of now",
      "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T09:00:00Z"
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T21:00:00Z"
     },
     {
-     "name": "FIKTK-DEBRV: otd <= best24 <= now (extra %)",
+     "name": "FIRAU-FIKTK: otd <= best24 <= now (extra %)",
      "ok": true,
-     "detail": "-0.19 / -0.19 / 2.2"
+     "detail": "-0.27 / 0.19 / 5.21"
     },
     {
-     "name": "FIKTK-DEBRV: gain24 = now - best24",
+     "name": "FIRAU-FIKTK: gain24 = now - best24",
      "ok": true,
-     "detail": "2.4 vs 2.39"
+     "detail": "5.0 vs 5.02"
     },
     {
-     "name": "FIKTK-DEBRV: advice follows the 1-point / 3-point rules",
+     "name": "FIRAU-FIKTK: advice follows the 1-point / 3-point rules",
      "ok": true,
-     "detail": "advice=wait, gain24=2.4"
-    },
-    {
-     "name": "FIKTK-NLAMS: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T09:00:00Z"
-    },
-    {
-     "name": "FIKTK-NLAMS: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "-0.19 / -0.19 / 2.2"
-    },
-    {
-     "name": "FIKTK-NLAMS: gain24 = now - best24",
-     "ok": true,
-     "detail": "2.4 vs 2.39"
-    },
-    {
-     "name": "FIKTK-NLAMS: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=2.4"
-    },
-    {
-     "name": "FIRAU-DERSK: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T15:00:00Z"
-    },
-    {
-     "name": "FIRAU-DERSK: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "-0.79 / -0.55 / 1.79"
-    },
-    {
-     "name": "FIRAU-DERSK: gain24 = now - best24",
-     "ok": true,
-     "detail": "2.3 vs 2.34"
-    },
-    {
-     "name": "FIRAU-DERSK: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=2.3"
-    },
-    {
-     "name": "FIRAU-FIHEL: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T15:00:00Z"
-    },
-    {
-     "name": "FIRAU-FIHEL: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "-0.46 / 1.09 / 3.37"
-    },
-    {
-     "name": "FIRAU-FIHEL: gain24 = now - best24",
-     "ok": true,
-     "detail": "2.3 vs 2.28"
-    },
-    {
-     "name": "FIRAU-FIHEL: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=2.3"
-    },
-    {
-     "name": "FIKTK-EEKND: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T09:00:00Z"
-    },
-    {
-     "name": "FIKTK-EEKND: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "1.06 / 3.64 / 5.85"
-    },
-    {
-     "name": "FIKTK-EEKND: gain24 = now - best24",
-     "ok": true,
-     "detail": "2.2 vs 2.21"
-    },
-    {
-     "name": "FIKTK-EEKND: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=2.2"
-    },
-    {
-     "name": "FIANK-FISKV: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T08:00:00Z"
-    },
-    {
-     "name": "FIANK-FISKV: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "-0.1 / 0.99 / 3.08"
-    },
-    {
-     "name": "FIANK-FISKV: gain24 = now - best24",
-     "ok": true,
-     "detail": "2.1 vs 2.09"
-    },
-    {
-     "name": "FIANK-FISKV: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=2.1"
-    },
-    {
-     "name": "FIKTK-EESLM: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T08:00:00Z"
-    },
-    {
-     "name": "FIKTK-EESLM: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "-0.48 / 2.78 / 4.17"
-    },
-    {
-     "name": "FIKTK-EESLM: gain24 = now - best24",
-     "ok": true,
-     "detail": "1.4 vs 1.39"
-    },
-    {
-     "name": "FIKTK-EESLM: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=wait, gain24=1.4"
+     "detail": "advice=wait, gain24=5.0"
     },
     {
      "name": "FIHEL-EETLL: best24 within 24 h of now",
      "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T13:00:00Z"
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T12:00:00Z"
     },
     {
      "name": "FIHEL-EETLL: otd <= best24 <= now (extra %)",
      "ok": true,
-     "detail": "0.14 / 1.53 / 2.84"
+     "detail": "-0.44 / 1.4 / 6.06"
     },
     {
      "name": "FIHEL-EETLL: gain24 = now - best24",
      "ok": true,
-     "detail": "1.3 vs 1.31"
+     "detail": "4.7 vs 4.66"
     },
     {
      "name": "FIHEL-EETLL: advice follows the 1-point / 3-point rules",
      "ok": true,
-     "detail": "advice=wait, gain24=1.3"
+     "detail": "advice=wait, gain24=4.7"
     },
     {
-     "name": "FIMHQ-FITKU: best24 within 24 h of now",
+     "name": "FIHEL-FIMHQ: best24 within 24 h of now",
      "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-01T21:00:00Z"
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T14:00:00Z"
     },
     {
-     "name": "FIMHQ-FITKU: otd <= best24 <= now (extra %)",
+     "name": "FIHEL-FIMHQ: otd <= best24 <= now (extra %)",
      "ok": true,
-     "detail": "-0.82 / 0.91 / 2.0"
+     "detail": "-0.58 / -0.58 / 3.85"
     },
     {
-     "name": "FIMHQ-FITKU: gain24 = now - best24",
+     "name": "FIHEL-FIMHQ: gain24 = now - best24",
      "ok": true,
-     "detail": "1.1 vs 1.09"
+     "detail": "4.4 vs 4.43"
     },
     {
-     "name": "FIMHQ-FITKU: advice follows the 1-point / 3-point rules",
+     "name": "FIHEL-FIMHQ: advice follows the 1-point / 3-point rules",
      "ok": true,
-     "detail": "advice=wait, gain24=1.1"
+     "detail": "advice=wait, gain24=4.4"
     },
     {
-     "name": "FIHEL-FIRAU: best24 within 24 h of now",
+     "name": "FITKU-PLGDN: best24 within 24 h of now",
      "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T15:00:00Z"
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T21:00:00Z"
     },
     {
-     "name": "FIHEL-FIRAU: otd <= best24 <= now (extra %)",
+     "name": "FITKU-PLGDN: otd <= best24 <= now (extra %)",
      "ok": true,
-     "detail": "0.23 / 0.82 / 1.68"
+     "detail": "0.34 / 2.92 / 7.26"
     },
     {
-     "name": "FIHEL-FIRAU: gain24 = now - best24",
+     "name": "FITKU-PLGDN: gain24 = now - best24",
      "ok": true,
-     "detail": "0.9 vs 0.86"
+     "detail": "4.3 vs 4.34"
     },
     {
-     "name": "FIHEL-FIRAU: advice follows the 1-point / 3-point rules",
+     "name": "FITKU-PLGDN: advice follows the 1-point / 3-point rules",
      "ok": true,
-     "detail": "advice=now, gain24=0.9"
+     "detail": "advice=wait, gain24=4.3"
     },
     {
-     "name": "FIMHQ-EETLL: best24 within 24 h of now",
+     "name": "FIRAU-FIHEL: best24 within 24 h of now",
      "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-01T21:00:00Z"
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T21:00:00Z"
     },
     {
-     "name": "FIMHQ-EETLL: otd <= best24 <= now (extra %)",
+     "name": "FIRAU-FIHEL: otd <= best24 <= now (extra %)",
      "ok": true,
-     "detail": "-0.61 / 2.63 / 3.51"
+     "detail": "-0.48 / -0.19 / 4.02"
     },
     {
-     "name": "FIMHQ-EETLL: gain24 = now - best24",
+     "name": "FIRAU-FIHEL: gain24 = now - best24",
      "ok": true,
-     "detail": "0.9 vs 0.88"
+     "detail": "4.2 vs 4.21"
     },
     {
-     "name": "FIMHQ-EETLL: advice follows the 1-point / 3-point rules",
+     "name": "FIRAU-FIHEL: advice follows the 1-point / 3-point rules",
      "ok": true,
-     "detail": "advice=later, gain24=0.9"
-    },
-    {
-     "name": "FIVAA-SEHLD: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T06:00:00Z"
-    },
-    {
-     "name": "FIVAA-SEHLD: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "-0.98 / -0.48 / 0.4"
-    },
-    {
-     "name": "FIVAA-SEHLD: gain24 = now - best24",
-     "ok": true,
-     "detail": "0.9 vs 0.88"
-    },
-    {
-     "name": "FIVAA-SEHLD: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=now, gain24=0.9"
-    },
-    {
-     "name": "FIMHQ-FIHEL: best24 within 24 h of now",
-     "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-01T20:00:00Z"
-    },
-    {
-     "name": "FIMHQ-FIHEL: otd <= best24 <= now (extra %)",
-     "ok": true,
-     "detail": "-0.5 / 2.52 / 3.18"
-    },
-    {
-     "name": "FIMHQ-FIHEL: gain24 = now - best24",
-     "ok": true,
-     "detail": "0.7 vs 0.66"
-    },
-    {
-     "name": "FIMHQ-FIHEL: advice follows the 1-point / 3-point rules",
-     "ok": true,
-     "detail": "advice=later, gain24=0.7"
+     "detail": "advice=wait, gain24=4.2"
     },
     {
      "name": "FIHEL-EEMUG: best24 within 24 h of now",
      "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T13:00:00Z"
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T12:00:00Z"
     },
     {
      "name": "FIHEL-EEMUG: otd <= best24 <= now (extra %)",
      "ok": true,
-     "detail": "0.2 / 2.37 / 2.78"
+     "detail": "-0.42 / 2.33 / 6.43"
     },
     {
      "name": "FIHEL-EEMUG: gain24 = now - best24",
      "ok": true,
-     "detail": "0.4 vs 0.41"
+     "detail": "4.1 vs 4.1"
     },
     {
      "name": "FIHEL-EEMUG: advice follows the 1-point / 3-point rules",
      "ok": true,
-     "detail": "advice=now, gain24=0.4"
+     "detail": "advice=wait, gain24=4.1"
+    },
+    {
+     "name": "FIHKO-SEOXE: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T17:00:00Z"
+    },
+    {
+     "name": "FIHKO-SEOXE: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-0.94 / -0.44 / 3.52"
+    },
+    {
+     "name": "FIHKO-SEOXE: gain24 = now - best24",
+     "ok": true,
+     "detail": "4.0 vs 3.96"
+    },
+    {
+     "name": "FIHKO-SEOXE: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=wait, gain24=4.0"
+    },
+    {
+     "name": "FIHKO-PLGDY: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T19:00:00Z"
+    },
+    {
+     "name": "FIHKO-PLGDY: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-0.48 / 3.78 / 7.64"
+    },
+    {
+     "name": "FIHKO-PLGDY: gain24 = now - best24",
+     "ok": true,
+     "detail": "3.9 vs 3.86"
+    },
+    {
+     "name": "FIHKO-PLGDY: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=wait, gain24=3.9"
+    },
+    {
+     "name": "FIMHQ-SESTO: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T20:00:00Z"
+    },
+    {
+     "name": "FIMHQ-SESTO: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-0.43 / -0.28 / 3.5"
+    },
+    {
+     "name": "FIMHQ-SESTO: gain24 = now - best24",
+     "ok": true,
+     "detail": "3.8 vs 3.78"
+    },
+    {
+     "name": "FIMHQ-SESTO: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=wait, gain24=3.8"
+    },
+    {
+     "name": "FIKTK-FIHKO: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T08:00:00Z"
+    },
+    {
+     "name": "FIKTK-FIHKO: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-1.5 / -0.61 / 3.03"
+    },
+    {
+     "name": "FIKTK-FIHKO: gain24 = now - best24",
+     "ok": true,
+     "detail": "3.6 vs 3.64"
+    },
+    {
+     "name": "FIKTK-FIHKO: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=wait, gain24=3.6"
+    },
+    {
+     "name": "FIHKO-DERSK: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T21:00:00Z"
+    },
+    {
+     "name": "FIHKO-DERSK: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "0.62 / 0.67 / 4.22"
+    },
+    {
+     "name": "FIHKO-DERSK: gain24 = now - best24",
+     "ok": true,
+     "detail": "3.5 vs 3.55"
+    },
+    {
+     "name": "FIHKO-DERSK: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=wait, gain24=3.5"
+    },
+    {
+     "name": "FITKU-FIMHQ: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T21:00:00Z"
+    },
+    {
+     "name": "FITKU-FIMHQ: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-0.23 / -0.13 / 3.21"
+    },
+    {
+     "name": "FITKU-FIMHQ: gain24 = now - best24",
+     "ok": true,
+     "detail": "3.3 vs 3.34"
+    },
+    {
+     "name": "FITKU-FIMHQ: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=wait, gain24=3.3"
+    },
+    {
+     "name": "FIECK-SEGRH: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T13:00:00Z"
+    },
+    {
+     "name": "FIECK-SEGRH: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-1.94 / -1.79 / 1.12"
+    },
+    {
+     "name": "FIECK-SEGRH: gain24 = now - best24",
+     "ok": true,
+     "detail": "2.9 vs 2.91"
+    },
+    {
+     "name": "FIECK-SEGRH: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=wait, gain24=2.9"
+    },
+    {
+     "name": "FIHEL-DETRV: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T13:00:00Z"
+    },
+    {
+     "name": "FIHEL-DETRV: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "0.12 / 0.29 / 2.86"
+    },
+    {
+     "name": "FIHEL-DETRV: gain24 = now - best24",
+     "ok": true,
+     "detail": "2.6 vs 2.57"
+    },
+    {
+     "name": "FIHEL-DETRV: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=wait, gain24=2.6"
+    },
+    {
+     "name": "FIKTK-EEKND: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T11:00:00Z"
+    },
+    {
+     "name": "FIKTK-EEKND: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-0.38 / 3.12 / 5.57"
+    },
+    {
+     "name": "FIKTK-EEKND: gain24 = now - best24",
+     "ok": true,
+     "detail": "2.5 vs 2.45"
+    },
+    {
+     "name": "FIKTK-EEKND: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=wait, gain24=2.5"
+    },
+    {
+     "name": "FIHKO-DELBC: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T20:00:00Z"
+    },
+    {
+     "name": "FIHKO-DELBC: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-0.69 / -0.29 / 2.13"
+    },
+    {
+     "name": "FIHKO-DELBC: gain24 = now - best24",
+     "ok": true,
+     "detail": "2.4 vs 2.42"
+    },
+    {
+     "name": "FIHKO-DELBC: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=wait, gain24=2.4"
+    },
+    {
+     "name": "FIKTK-LTKLJ: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T07:00:00Z"
+    },
+    {
+     "name": "FIKTK-LTKLJ: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-0.14 / 1.78 / 4.15"
+    },
+    {
+     "name": "FIKTK-LTKLJ: gain24 = now - best24",
+     "ok": true,
+     "detail": "2.4 vs 2.37"
+    },
+    {
+     "name": "FIKTK-LTKLJ: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=wait, gain24=2.4"
+    },
+    {
+     "name": "FIKTK-LVRIX: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T08:00:00Z"
+    },
+    {
+     "name": "FIKTK-LVRIX: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-0.54 / 1.57 / 3.99"
+    },
+    {
+     "name": "FIKTK-LVRIX: gain24 = now - best24",
+     "ok": true,
+     "detail": "2.4 vs 2.42"
+    },
+    {
+     "name": "FIKTK-LVRIX: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=wait, gain24=2.4"
+    },
+    {
+     "name": "FIHEL-DEWVN: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T11:00:00Z"
+    },
+    {
+     "name": "FIHEL-DEWVN: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-0.15 / -0.15 / 2.18"
+    },
+    {
+     "name": "FIHEL-DEWVN: gain24 = now - best24",
+     "ok": true,
+     "detail": "2.3 vs 2.33"
+    },
+    {
+     "name": "FIHEL-DEWVN: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=wait, gain24=2.3"
+    },
+    {
+     "name": "FIHEL-FIRAU: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T14:00:00Z"
+    },
+    {
+     "name": "FIHEL-FIRAU: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-0.49 / 0.74 / 2.81"
+    },
+    {
+     "name": "FIHEL-FIRAU: gain24 = now - best24",
+     "ok": true,
+     "detail": "2.1 vs 2.07"
+    },
+    {
+     "name": "FIHEL-FIRAU: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=wait, gain24=2.1"
+    },
+    {
+     "name": "FIHKO-BEANR: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T10:00:00Z"
+    },
+    {
+     "name": "FIHKO-BEANR: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-0.75 / -0.75 / 1.22"
+    },
+    {
+     "name": "FIHKO-BEANR: gain24 = now - best24",
+     "ok": true,
+     "detail": "2.0 vs 1.97"
+    },
+    {
+     "name": "FIHKO-BEANR: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=wait, gain24=2.0"
     },
     {
      "name": "FIHKO-EEPLS: best24 within 24 h of now",
      "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-01T15:00:00Z"
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T10:00:00Z"
     },
     {
      "name": "FIHKO-EEPLS: otd <= best24 <= now (extra %)",
      "ok": true,
-     "detail": "-0.15 / 2.85 / 2.85"
+     "detail": "-0.23 / 4.03 / 5.75"
     },
     {
      "name": "FIHKO-EEPLS: gain24 = now - best24",
      "ok": true,
-     "detail": "0.0 vs 0.0"
+     "detail": "1.7 vs 1.72"
     },
     {
      "name": "FIHKO-EEPLS: advice follows the 1-point / 3-point rules",
      "ok": true,
-     "detail": "advice=later, gain24=0.0"
+     "detail": "advice=wait, gain24=1.7"
+    },
+    {
+     "name": "FIANK-FISKV: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T08:00:00Z"
+    },
+    {
+     "name": "FIANK-FISKV: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-0.44 / 0.98 / 2.54"
+    },
+    {
+     "name": "FIANK-FISKV: gain24 = now - best24",
+     "ok": true,
+     "detail": "1.6 vs 1.56"
+    },
+    {
+     "name": "FIANK-FISKV: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=wait, gain24=1.6"
+    },
+    {
+     "name": "FIANK-FIUKI: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T08:00:00Z"
+    },
+    {
+     "name": "FIANK-FIUKI: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-0.9 / 0.08 / 1.73"
+    },
+    {
+     "name": "FIANK-FIUKI: gain24 = now - best24",
+     "ok": true,
+     "detail": "1.6 vs 1.65"
+    },
+    {
+     "name": "FIANK-FIUKI: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=wait, gain24=1.6"
+    },
+    {
+     "name": "FIRAU-DERSK: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T21:00:00Z"
+    },
+    {
+     "name": "FIRAU-DERSK: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-0.78 / -0.78 / 0.74"
+    },
+    {
+     "name": "FIRAU-DERSK: gain24 = now - best24",
+     "ok": true,
+     "detail": "1.5 vs 1.52"
+    },
+    {
+     "name": "FIRAU-DERSK: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=wait, gain24=1.5"
+    },
+    {
+     "name": "FIVAA-SEHLD: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T21:00:00Z"
+    },
+    {
+     "name": "FIVAA-SEHLD: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-1.04 / -1.04 / 0.01"
+    },
+    {
+     "name": "FIVAA-SEHLD: gain24 = now - best24",
+     "ok": true,
+     "detail": "1.1 vs 1.05"
+    },
+    {
+     "name": "FIVAA-SEHLD: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=wait, gain24=1.1"
+    },
+    {
+     "name": "FIKTK-DEBRV: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T08:00:00Z"
+    },
+    {
+     "name": "FIKTK-DEBRV: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-0.15 / -0.15 / 0.78"
+    },
+    {
+     "name": "FIKTK-DEBRV: gain24 = now - best24",
+     "ok": true,
+     "detail": "0.9 vs 0.93"
+    },
+    {
+     "name": "FIKTK-DEBRV: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=now, gain24=0.9"
+    },
+    {
+     "name": "FIKTK-NLAMS: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T08:00:00Z"
+    },
+    {
+     "name": "FIKTK-NLAMS: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-0.15 / -0.15 / 0.78"
+    },
+    {
+     "name": "FIKTK-NLAMS: gain24 = now - best24",
+     "ok": true,
+     "detail": "0.9 vs 0.93"
+    },
+    {
+     "name": "FIKTK-NLAMS: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=now, gain24=0.9"
+    },
+    {
+     "name": "FIKTK-EESLM: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T08:00:00Z"
+    },
+    {
+     "name": "FIKTK-EESLM: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-0.77 / 3.15 / 3.74"
+    },
+    {
+     "name": "FIKTK-EESLM: gain24 = now - best24",
+     "ok": true,
+     "detail": "0.6 vs 0.59"
+    },
+    {
+     "name": "FIKTK-EESLM: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=later, gain24=0.6"
+    },
+    {
+     "name": "FIMHQ-FIHEL: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T21:00:00Z"
+    },
+    {
+     "name": "FIMHQ-FIHEL: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-0.5 / 2.55 / 2.62"
+    },
+    {
+     "name": "FIMHQ-FIHEL: gain24 = now - best24",
+     "ok": true,
+     "detail": "0.1 vs 0.07"
+    },
+    {
+     "name": "FIMHQ-FIHEL: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=later, gain24=0.1"
     },
     {
      "name": "FIHKO-FIKTK: best24 within 24 h of now",
      "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-01T15:00:00Z"
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-01T21:00:00Z"
     },
     {
      "name": "FIHKO-FIKTK: otd <= best24 <= now (extra %)",
      "ok": true,
-     "detail": "0.27 / 0.91 / 0.91"
+     "detail": "0.21 / 2.66 / 2.66"
     },
     {
      "name": "FIHKO-FIKTK: gain24 = now - best24",
@@ -1135,12 +1095,12 @@
     {
      "name": "FIHEL-FIKTK: best24 within 24 h of now",
      "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-01T15:00:00Z"
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-01T21:00:00Z"
     },
     {
      "name": "FIHEL-FIKTK: otd <= best24 <= now (extra %)",
      "ok": true,
-     "detail": "-0.91 / -0.31 / -0.31"
+     "detail": "-0.92 / -0.38 / -0.38"
     },
     {
      "name": "FIHEL-FIKTK: gain24 = now - best24",
@@ -1153,19 +1113,59 @@
      "detail": "advice=now, gain24=0.0"
     },
     {
+     "name": "FIMHQ-EETLL: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-01T21:00:00Z"
+    },
+    {
+     "name": "FIMHQ-EETLL: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-0.61 / 2.69 / 2.69"
+    },
+    {
+     "name": "FIMHQ-EETLL: gain24 = now - best24",
+     "ok": true,
+     "detail": "0.0 vs 0.0"
+    },
+    {
+     "name": "FIMHQ-EETLL: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=later, gain24=0.0"
+    },
+    {
+     "name": "FIMHQ-FITKU: best24 within 24 h of now",
+     "ok": true,
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-01T21:00:00Z"
+    },
+    {
+     "name": "FIMHQ-FITKU: otd <= best24 <= now (extra %)",
+     "ok": true,
+     "detail": "-0.83 / 0.97 / 0.97"
+    },
+    {
+     "name": "FIMHQ-FITKU: gain24 = now - best24",
+     "ok": true,
+     "detail": "0.0 vs 0.0"
+    },
+    {
+     "name": "FIMHQ-FITKU: advice follows the 1-point / 3-point rules",
+     "ok": true,
+     "detail": "advice=now, gain24=0.0"
+    },
+    {
      "name": "FIKTK-FIKOK: best24 within 24 h of now",
      "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-01T19:00:00Z"
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T21:00:00Z"
     },
     {
      "name": "FIKTK-FIKOK: otd <= best24 <= now (extra %)",
      "ok": true,
-     "detail": "-0.72 / 1.85 / 2.12"
+     "detail": "-0.92 / 1.73 / 2.01"
     },
     {
      "name": "FIKTK-FIKOK: gain24 = now - best24",
      "ok": true,
-     "detail": "0.3 vs 0.27"
+     "detail": "0.3 vs 0.28"
     },
     {
      "name": "FIKTK-FIKOK: advice follows the 1-point / 3-point rules",
@@ -1175,37 +1175,37 @@
     {
      "name": "FIRAA-SELLA: best24 within 24 h of now",
      "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-01T20:00:00Z"
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-01T21:00:00Z"
     },
     {
      "name": "FIRAA-SELLA: otd <= best24 <= now (extra %)",
      "ok": true,
-     "detail": "-0.17 / -0.17 / 0.07"
+     "detail": "-0.09 / -0.09 / -0.09"
     },
     {
      "name": "FIRAA-SELLA: gain24 = now - best24",
      "ok": true,
-     "detail": "0.2 vs 0.24"
+     "detail": "0.0 vs 0.0"
     },
     {
      "name": "FIRAA-SELLA: advice follows the 1-point / 3-point rules",
      "ok": true,
-     "detail": "advice=now, gain24=0.2"
+     "detail": "advice=now, gain24=0.0"
     },
     {
      "name": "FITOR-NLTNZ: best24 within 24 h of now",
      "ok": true,
-     "detail": "2027-01-01T15:00:00Z -> 2027-01-02T15:00:00Z"
+     "detail": "2027-01-01T21:00:00Z -> 2027-01-02T18:00:00Z"
     },
     {
      "name": "FITOR-NLTNZ: otd <= best24 <= now (extra %)",
      "ok": true,
-     "detail": "-0.22 / -0.04 / 0.63"
+     "detail": "-0.23 / -0.23 / 0.49"
     },
     {
      "name": "FITOR-NLTNZ: gain24 = now - best24",
      "ok": true,
-     "detail": "0.7 vs 0.67"
+     "detail": "0.7 vs 0.72"
     },
     {
      "name": "FITOR-NLTNZ: advice follows the 1-point / 3-point rules",
@@ -1228,19 +1228,19 @@
    },
    "status": "pass",
    "answer": {
-    "en": "REQ departure 01-02 15:00 UTC (slack 24 h, voyage time +2.8 %), EST arrival 01-04 05:29 UTC.",
-    "tr": "REQ kalkış 01-02 15:00 UTC (bekleme payı 24 sa, sefer süresi +%2,8), EST varış 01-04 05:29 UTC."
+    "en": "REQ departure 01-02 21:00 UTC (slack 24 h, voyage time −0.1 %), EST arrival 01-03 20:45 UTC.",
+    "tr": "REQ kalkış 01-02 21:00 UTC (bekleme payı 24 sa, sefer süresi −%0,1), EST varış 01-03 20:45 UTC."
    },
    "checks": [
     {
      "name": "route listed by /api/time-events",
      "ok": true,
-     "detail": "baltic:FIHEL-PLGDN:out"
+     "detail": "baltic:FIRAU-EEKND:out"
     },
     {
      "name": "events returned",
      "ok": true,
-     "detail": "74 events"
+     "detail": "73 events"
     },
     {
      "name": "every event in the time language",
@@ -1255,16 +1255,16 @@
     {
      "name": "REQ inside [now, now + slack]",
      "ok": true,
-     "detail": "2027-01-01T15:00:00Z .. 2027-01-02T15:00:00Z"
+     "detail": "2027-01-01T21:00:00Z .. 2027-01-02T21:00:00Z"
     },
     {
      "name": "an EST ARRIVAL after the REQ departure",
      "ok": true,
-     "detail": "2027-01-04T05:29:00Z"
+     "detail": "2027-01-03T20:45:00Z"
     }
    ],
    "evidence": {
-    "call": "/api/time-events?route=baltic%3AFIHEL-PLGDN%3Aout"
+    "call": "/api/time-events?route=baltic%3AFIRAU-EEKND%3Aout"
    }
   },
   {
@@ -1278,33 +1278,33 @@
    },
    "status": "pass",
    "answer": {
-    "en": "Waiting 24 h saves 1.76 t fuel ≈ €1,882; it pays while the ship's day costs less than €1,882 (or for free inside its slack).",
-    "tr": "24 saat beklemek 1.76 t yakıt ≈ 1.882 € kazandırır; geminin günlük maliyeti 1.882 €'dan azsa (ya da bekleme payı içindeyse) kârlı."
+    "en": "Waiting 24 h saves 0.87 t fuel ≈ €932; it pays while the ship's day costs less than €932 (or for free inside its slack).",
+    "tr": "24 saat beklemek 0.87 t yakıt ≈ 932 € kazandırır; geminin günlük maliyeti 932 €'dan azsa (ya da bekleme payı içindeyse) kârlı."
    },
    "checks": [
     {
      "name": "fuel saved >= 0 t",
      "ok": true,
-     "detail": "1.756"
+     "detail": "0.869"
     },
     {
      "name": "value >= 0 EUR",
      "ok": true,
-     "detail": "1882.0"
+     "detail": "932.0"
     },
     {
      "name": "value = fuel saved x (fuel price + CO2 x EUA x ETS share)",
      "ok": true,
-     "detail": "1882.0 vs 1882"
+     "detail": "932.0 vs 931"
     },
     {
      "name": "break-even day cost = value / delay days",
      "ok": true,
-     "detail": "1882.0 vs 1882"
+     "detail": "932.0 vs 932"
     }
    ],
    "evidence": {
-    "call": "/api/time-events?route=baltic%3AFIHEL-PLGDN%3Aout"
+    "call": "/api/time-events?route=baltic%3AFIRAU-EEKND%3Aout"
    }
   },
   {
@@ -1365,7 +1365,7 @@
     {
      "name": "report younger than 8 days",
      "ok": true,
-     "detail": "0.9 d"
+     "detail": "1.1 d"
     },
     {
      "name": "waiting hours (total, median)",
@@ -1393,14 +1393,14 @@
    },
    "status": "pass",
    "answer": {
-    "en": "Forecast issued 2027-01-01T13:56:03Z, 1 h ago; every issue stays in the git history as issued.",
-    "tr": "Tahmin 2027-01-01T13:56:03Z tarihinde üretildi, 1 saat önce; her sürüm git geçmişinde üretildiği hâliyle duruyor."
+    "en": "Forecast issued 2027-01-01T18:30:45Z, 2 h ago; every issue stays in the git history as issued.",
+    "tr": "Tahmin 2027-01-01T18:30:45Z tarihinde üretildi, 2 saat önce; her sürüm git geçmişinde üretildiği hâliyle duruyor."
    },
    "checks": [
     {
      "name": "forecast younger than 48 h",
      "ok": true,
-     "detail": "0.8 h"
+     "detail": "2.0 h"
     }
    ],
    "evidence": {
@@ -1418,8 +1418,8 @@
    },
    "status": "pass",
    "answer": {
-    "en": "OULU: an IA ship of 3,000 t qualifies for icebreaker assistance at ETA 01-03 14:00 (in force: II 2000); no stricter restriction announced. Now 18 winter ports have a restriction in force, 0 only an announced one, and 100 list only last winter's, all ended (live). Ice chart of 2026-12-31 (FMI/SMHI): 86 % ice within 20 km, 10 cm thick; the model shows 6.8 %.",
-    "tr": "OULU: IA sınıfı 3.000 t'luk bir gemi 01-03 14:00 ETA'sında buzkıran yardımı alabilir (yürürlükte: II 2000); daha sıkı bir kısıtlama duyurulmadı. Şu an 18 kış limanında yürürlükte kısıtlama var, 0 limanda yalnızca duyurulmuş bir kısıtlama var, 100 liman ise yalnızca geçen kışın bitmiş kısıtlamalarını listeliyor (canlı). 2026-12-31 tarihli buz haritası (FMI/SMHI): 20 km çevrede %86 buz, 10 cm kalınlık; model %6.8 gösteriyor."
+    "en": "OULU: an IA ship of 3,000 t qualifies for icebreaker assistance at ETA 01-03 20:00 (in force: II 2000); no stricter restriction announced. Now 18 winter ports have a restriction in force, 0 only an announced one, and 100 list only last winter's, all ended (live). Ice chart of 2027-01-01 (FMI/SMHI): 84 % ice within 20 km, 10 cm thick; the model shows 26.3 %.",
+    "tr": "OULU: IA sınıfı 3.000 t'luk bir gemi 01-03 20:00 ETA'sında buzkıran yardımı alabilir (yürürlükte: II 2000); daha sıkı bir kısıtlama duyurulmadı. Şu an 18 kış limanında yürürlükte kısıtlama var, 0 limanda yalnızca duyurulmuş bir kısıtlama var, 100 liman ise yalnızca geçen kışın bitmiş kısıtlamalarını listeliyor (canlı). 2027-01-01 tarihli buz haritası (FMI/SMHI): 20 km çevrede %84 buz, 10 cm kalınlık; model %26.3 gösteriyor."
    },
    "checks": [
     {
@@ -1435,7 +1435,7 @@
     {
      "name": "qualifies at ETA → REQ = ETA, window closes after it",
      "ok": true,
-     "detail": "REQ 2027-01-03T14:00:00Z, until None"
+     "detail": "REQ 2027-01-03T20:00:00Z, until None"
     },
     {
      "name": "axiom: a higher ice class never qualifies less (IA Super ≥ IA ≥ IC ≥ II)",
@@ -1460,11 +1460,11 @@
     {
      "name": "observed ice at the port approaches is physical (0-100 %, thickness ≥ 0 cm)",
      "ok": true,
-     "detail": "18 ports, chart 2026-12-31T00:00:00Z"
+     "detail": "18 ports, chart 2027-01-01T00:00:00Z"
     }
    ],
    "evidence": {
-    "call": "/api/time-events?ice=FIOUL&ice_class=IA&dwt=3000&eta=2027-01-03T14%3A00%3A00Z"
+    "call": "/api/time-events?ice=FIOUL&ice_class=IA&dwt=3000&eta=2027-01-03T20%3A00%3A00Z"
    }
   },
   {
@@ -1485,7 +1485,7 @@
     {
      "name": "read within 9 days",
      "ok": true,
-     "detail": "2.4 d"
+     "detail": "2.7 d"
     },
     {
      "name": "the detector was scored on ships it was not fitted on",
@@ -1530,7 +1530,7 @@
     {
      "name": "the check is at most 9 days old (it runs every Monday)",
      "ok": true,
-     "detail": "0.9 d"
+     "detail": "1.1 d"
     },
     {
      "name": "the report uses the same rules as this check",
@@ -1568,14 +1568,14 @@
    },
    "status": "pass",
    "answer": {
-    "en": "888 events checked: ACT PORT_CLOSURE, EST ARRIVAL, EST DAYLIGHT_WINDOW, EST DEPARTURE_OPTION, EST ICE_RESTRICTION, EST PORT_CLOSURE, EST STRAIT_TRANSIT, EST STRAIT_WAITING, REQ ARRIVAL, REQ DEPARTURE.",
-    "tr": "888 olay kontrol edildi: ACT PORT_CLOSURE, EST ARRIVAL, EST DAYLIGHT_WINDOW, EST DEPARTURE_OPTION, EST ICE_RESTRICTION, EST PORT_CLOSURE, EST STRAIT_TRANSIT, EST STRAIT_WAITING, REQ ARRIVAL, REQ DEPARTURE."
+    "en": "865 events checked: ACT PORT_CLOSURE, EST ARRIVAL, EST DAYLIGHT_WINDOW, EST DEPARTURE_OPTION, EST ICE_RESTRICTION, EST PORT_CLOSURE, EST STRAIT_TRANSIT, EST STRAIT_WAITING, REQ ARRIVAL, REQ DEPARTURE.",
+    "tr": "865 olay kontrol edildi: ACT PORT_CLOSURE, EST ARRIVAL, EST DAYLIGHT_WINDOW, EST DEPARTURE_OPTION, EST ICE_RESTRICTION, EST PORT_CLOSURE, EST STRAIT_TRANSIT, EST STRAIT_WAITING, REQ ARRIVAL, REQ DEPARTURE."
    },
    "checks": [
     {
      "name": "events checked",
      "ok": true,
-     "detail": "888"
+     "detail": "865"
     },
     {
      "name": "schema, classifier EST/REQ/PLN/ACT, ISO times, id and location on every event",
@@ -1628,14 +1628,14 @@
    },
    "status": "pass",
    "answer": {
-    "en": "cl_quintero, ETA 01-09 00:00 (event chance 10% in that 6-hour slot): C/L 0.1 / 0.3 / 0.6 / 0.9 → REQ 01-09 12:00 / 01-09 00:00 / 01-09 00:00 / 01-09 00:00.",
-    "tr": "cl_quintero, ETA 01-09 00:00 (o 6 saatlik dilimde olay olasılığı %10): C/L 0,1 / 0,3 / 0,6 / 0,9 → REQ 01-09 12:00 / 01-09 00:00 / 01-09 00:00 / 01-09 00:00."
+    "en": "cl_quintero, ETA 01-09 00:00 (event chance 6% in that 6-hour slot): C/L 0.1 / 0.3 / 0.6 / 0.9 → REQ 01-09 00:00 / 01-09 00:00 / 01-09 00:00 / 01-09 00:00.",
+    "tr": "cl_quintero, ETA 01-09 00:00 (o 6 saatlik dilimde olay olasılığı %6): C/L 0,1 / 0,3 / 0,6 / 0,9 → REQ 01-09 00:00 / 01-09 00:00 / 01-09 00:00 / 01-09 00:00."
    },
    "checks": [
     {
      "name": "a higher C/L never gives a later request",
      "ok": true,
-     "detail": "0.1: 2027-01-09T12:00:00Z, 0.3: 2027-01-09T00:00:00Z, 0.6: 2027-01-09T00:00:00Z, 0.9: 2027-01-09T00:00:00Z"
+     "detail": "0.1: 2027-01-09T00:00:00Z, 0.3: 2027-01-09T00:00:00Z, 0.6: 2027-01-09T00:00:00Z, 0.9: 2027-01-09T00:00:00Z"
     }
    ],
    "evidence": {
@@ -1653,19 +1653,19 @@
    },
    "status": "pass",
    "answer": {
-    "en": "Slack 0/6/12/24/48 h → voyage time istanbul_trabzon −1.9 % / −1.9 % / −1.9 % / −1.9 % / −1.9 %; FIHEL-PLGDN +9.5 % / +7.7 % / +5.7 % / +2.8 % / +1.8 %.",
-    "tr": "Bekleme payı 0/6/12/24/48 sa → sefer süresi istanbul_trabzon −%1,9 / −%1,9 / −%1,9 / −%1,9 / −%1,9; FIHEL-PLGDN +%9,5 / +%7,7 / +%5,7 / +%2,8 / +%1,8."
+    "en": "Slack 0/6/12/24/48 h → voyage time istanbul_trabzon −1.5 % / −1.5 % / −1.5 % / −1.5 % / −1.5 %; FIRAU-EEKND +5.1 % / +5.1 % / +3.6 % / −0.1 % / −0.6 %.",
+    "tr": "Bekleme payı 0/6/12/24/48 sa → sefer süresi istanbul_trabzon −%1,5 / −%1,5 / −%1,5 / −%1,5 / −%1,5; FIRAU-EEKND +%5,1 / +%5,1 / +%3,6 / −%0,1 / −%0,6."
    },
    "checks": [
     {
      "name": "black_sea:istanbul_trabzon:out: extra % of the requested departure never rises with a bigger slack",
      "ok": true,
-     "detail": "0 h: -1.9, 6 h: -1.9, 12 h: -1.9, 24 h: -1.9, 48 h: -1.9"
+     "detail": "0 h: -1.5, 6 h: -1.5, 12 h: -1.5, 24 h: -1.5, 48 h: -1.5"
     },
     {
-     "name": "baltic:FIHEL-PLGDN:out: extra % of the requested departure never rises with a bigger slack",
+     "name": "baltic:FIRAU-EEKND:out: extra % of the requested departure never rises with a bigger slack",
      "ok": true,
-     "detail": "0 h: 9.54, 6 h: 7.73, 12 h: 5.7, 24 h: 2.8, 48 h: 1.8"
+     "detail": "0 h: 5.1, 6 h: 5.1, 12 h: 3.65, 24 h: -0.15, 48 h: -0.55"
     }
    ],
    "evidence": {
