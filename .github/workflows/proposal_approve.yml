@@ -1,4 +1,5 @@
-# Applies a rule change Tirion proposed (ice_rules.py apply). Runs when the label "proposal-approved"
+# Applies a rule change Tirion proposed (ice_rules.py apply; Chile threshold proposals are handed to
+# chile_rules.py). Runs when the label "proposal-approved"
 # is added to an issue - only maintainers (triage or write access) can add labels. The script checks
 # that Tirion opened the issue, that it is open and that it names a known rule and port; then rules.json
 # is committed to main, the site redeploys and the issue is closed with a note. B4 and T9 check daily

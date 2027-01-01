@@ -47,7 +47,8 @@ WINDOW_H = 24
 MEANINGFUL = 1.0
 FAR_GAIN = 3.0
 ICE_LIMIT = 0.15
-KNOWN_RULES = {"ice_chart_floor"}
+KNOWN_RULES = {"ice_chart_floor", "chile_threshold"}
+CHILE_STEP = (0.10, 0.50)        # the size a Chile threshold raise may have (chile_rules.py MIN_STEP, MAX_STEP)
 CHART_RULE_MAX_D = 3
 FRESH_H, STALE_H = 30, 48
 ETS_CO2 = 3.151
@@ -657,17 +658,20 @@ def cq_chile_check(site, ctx):
     made = p(r.get("made_utc"))
     made_h = (now_utc() - made).total_seconds() / 3600 if made else 99
     n, sw = r.get("reports") or 0, r.get("swell_observations") or 0
-    checks = [check("the latest port report is at most 4 days old", age_d <= CHECK_MAX_D, f"{age_d:.1f} d ({last.get('report_local')} Chile time)"),
+    checks = [check("the latest port report is at most 10 days old (Camport may be silent on holidays)", age_d <= 10,
+                    f"{age_d:.1f} d ({last.get('report_local')} Chile time)"),
               check("the score was made within 36 h", made_h <= 36, f"{made_h:.1f} h"),
               check("every port of the latest report has the result the rule gives", not bad and bool(rows), "; ".join(bad[:3]) or f"{len(rows)} ports"),
               check("the tallies add up by port, and POD/FAR follow from them", sums_ok and pod_ok and far_ok,
                     f"POD {r.get('pod')}, FAR {r.get('far')}"),
               check(f"enough record to judge (at least {CHECK_MIN_REPORTS} reports and {CHECK_MIN_SWELL} swell closures)",
                     n >= CHECK_MIN_REPORTS and sw >= CHECK_MIN_SWELL, f"{n} reports, {sw} swell closures")]
+    checks.append(check(f"the latest port report is at most {CHECK_MAX_D} days old", age_d <= CHECK_MAX_D,
+                        f"{age_d:.1f} d: Camport has published nothing newer" if age_d > CHECK_MAX_D else f"{age_d:.1f} d"))
     if not all(c_["ok"] for c_ in checks[:4]):
         st_ = "fail"
     else:
-        st_ = "pass" if checks[4]["ok"] else "weak"
+        st_ = "pass" if checks[4]["ok"] and checks[5]["ok"] else "weak"
     fa_ports = [x["port"] for x in rows if (x.get("outcome") or "").startswith("false alarm")]
     mi_ports = [x["port"] for x in rows if (x.get("outcome") or "").startswith("miss")]
     en = (f"{n} Camport reports since {str(r.get('from') or '')[:10]}: {h} hits, {m} misses, {fa} false alarms, "
@@ -803,19 +807,43 @@ def cq_rules(site, ctx):
     s = sea(ctx.get("bulletin") or {}, "baltic") or {}
     cited = [r for r in s.get("routes") or [] if r.get("ice_rule")] + list(body.get("applied_routes") or [])
     orphan = sorted({x.get("key") for x in cited if (x.get("ice_rule") or x).get("rule") not in ids})
+    # Chile: a raised threshold only where a raise is in force, by exactly its size; every raise applied
+    # once the outlook has run after the approval
+    chi = site.get("/api/chile").get("outlook") or {}
+    cports = {p_.get("port"): p_ for p_ in chi.get("ports") or []}
+    craises = {r.get("port"): r for r in rs if r.get("rule") == "chile_threshold"}
+    c_bad = []
+    for name, p_ in cports.items():
+        xr = p_.get("x_rule")
+        if not xr:
+            continue
+        ru = craises.get(name)
+        if not ru or xr.get("id") != ru.get("id") or abs(float(xr.get("dx_m") or 0) - float(ru.get("dx_m") or 0)) > 1e-6:
+            c_bad.append(f"{name}: raise without a matching rule in force")
+        elif p_.get("x_before_rule_m") is None or abs(p_["x_m"] - p_["x_before_rule_m"] - ru["dx_m"]) > 0.011:
+            c_bad.append(f"{name}: X {p_.get('x_m')} is not {p_.get('x_before_rule_m')} + {ru['dx_m']}")
+    issued = p(chi.get("issued_utc"))
+    for name, ru in craises.items():
+        if not (CHILE_STEP[0] <= float(ru.get("dx_m") or 0) <= CHILE_STEP[1]):
+            c_bad.append(f"{name}: raise of {ru.get('dx_m')} m is outside {CHILE_STEP[0]}-{CHILE_STEP[1]} m")
+        ran_after = issued and p(ru.get("approved_utc")) and issued > p(ru["approved_utc"])
+        if ran_after and not (cports.get(name) or {}).get("x_rule"):
+            c_bad.append(f"{name}: approved raise not applied by the outlook of {chi.get('issued_utc')}")
     checks = [check("every rule in force carries its approval (issue, who, when)", not no_appr, ", ".join(no_appr)),
               check("every rule is a known kind", not unknown, ", ".join(unknown)),
               check("approved after it was proposed", not order, ", ".join(order)),
               check(f"applied only with an ice chart at most {max_d} days old", not stale, ", ".join(stale)),
-              check("every changed value cites a rule in force", not orphan, ", ".join(orphan))]
+              check("every changed value cites a rule in force", not orphan, ", ".join(orphan)),
+              check("Chile: a raised swell threshold only where a raise is in force, by its size, and every raise "
+                    "applied once the outlook has run", not c_bad, "; ".join(c_bad[:4]))]
     names = ", ".join(f"{r.get('port') or r.get('locode')} (#{r.get('issue')}, {str(r.get('approved_utc'))[:10]})" for r in rs)
-    napp = len(body.get("applied_routes") or [])
+    napp = len(body.get("applied_routes") or []) + len(body.get("applied_chile") or [])
     ans = {"en": (f"{len(rs)} rule change(s) in force, each proposed by Tirion and approved by a person: {names}; "
-                  f"{napp} route value(s) changed by them now." if rs else
+                  f"{napp} route or port value(s) changed by them now." if rs else
                   "No rule change in force: Tirion proposes one on a GitHub issue when the evidence holds, and nothing "
                   "changes before a person approves it."),
            "tr": (f"Yürürlükte {len(rs)} kural değişikliği var; her biri Tirion'un önerisi ve bir insanın onayı: {names}; "
-                  f"şu an {napp} rota değeri bunlarla değişti." if rs else
+                  f"şu an {napp} rota ya da liman değeri bunlarla değişti." if rs else
                   "Yürürlükte kural değişikliği yok: kanıt yeterli olunca Tirion GitHub'da öneri açar; bir insan onaylamadan "
                   "hiçbir şey değişmez.")}
     return status_of(checks), ans, checks, {"call": "/api/rules"}

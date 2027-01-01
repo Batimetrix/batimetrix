@@ -2,7 +2,8 @@
 # Tirion's swell-closure outlook scored against it (chile_events.py). Only facts are kept: each
 # port's state and the kind of reason, with the report time; no text of the report. robots.txt is
 # asked first. Saves events/camport.jsonl and events/score.json on the "chile-data" branch, which
-# the /chile page reads. Standard library only: no secrets needed.
+# the /chile page reads. When the reports show a port's threshold too low, chile_rules.py proposes raising
+# it on a GitHub issue; nothing changes before a person approves. Standard library only: no secrets needed.
 name: Chile port reports (Camport check)
 
 on:
@@ -12,6 +13,7 @@ on:
 
 permissions:
   contents: write
+  issues: write       # chile_rules.py opens, refreshes or withdraws threshold proposals
   actions: write      # heartbeat.py starts runs that GitHub's scheduler skipped
 
 concurrency:
@@ -36,6 +38,12 @@ jobs:
 
       - name: Read the report and score the outlook
         run: python chile_events.py --branch chilebranch
+
+      - name: Threshold proposals (nothing changes before a person approves)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python chile_rules.py propose --branch chilebranch --rules rules.json
 
       - name: Save it on the chile-data branch
         run: |

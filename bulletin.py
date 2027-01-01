@@ -321,7 +321,8 @@ def rules_in_force():
         if mt != _rules_cache["mtime"]:
             with open(RULES_PATH, encoding="utf-8") as f:
                 d = json.load(f)
-            ok = [r for r in d.get("rules") or [] if isinstance(r, dict) and r.get("rule") and r.get("locode")
+            ok = [r for r in d.get("rules") or [] if isinstance(r, dict) and r.get("rule")
+                  and (r.get("locode") or r.get("port"))
                   and r.get("issue") and r.get("approved_by") and r.get("approved_utc")]
             _rules_cache.update(mtime=mt, data={"rules": ok, "note": d.get("note")})
     except (OSError, ValueError):
@@ -1136,7 +1137,12 @@ def register(app, limiter, routes_meta):
         applied = [{"key": r["key"], "rule": r["ice_rule"]["rule"], "locode": r["ice_rule"]["locode"],
                     "issue": r["ice_rule"]["issue"], "ice_model": r.get("ice_max"), "ice_eff": r.get("ice_eff")}
                    for r in b.get("routes") or [] if r.get("ice_rule")]
+        chi = (chile_outlook().get("outlook") or {}).get("ports") or []
+        applied_chile = [{"port": p["port"], "rule": (p["x_rule"] or {}).get("id"), "issue": (p["x_rule"] or {}).get("issue"),
+                          "dx_m": (p["x_rule"] or {}).get("dx_m"), "x_m": p.get("x_m"), "x_before_rule_m": p.get("x_before_rule_m")}
+                         for p in chi if p.get("x_rule")]
         resp = jsonify({"rules": rs["rules"], "note": rs.get("note"), "applies_now": fl, "applied_routes": applied,
+                        "applied_chile": applied_chile,
                         "chart_max_days": CHART_RULE_MAX_D, "proposals": PROPOSALS_URL})
         resp.headers["Cache-Control"] = "public, max-age=600"
         return resp
@@ -1746,7 +1752,7 @@ const T={
   reopen:"reopens",close:"closes",none:"no change in the forecast",gen:"Forecast of",nyet:"The first outlook is made by the next run. Come back later.",nreach:"The outlook could not be read right now.",
   m1:"Method: closure likely when the wave height off the port reaches its threshold, calibrated on published yearly closure days (Camport 2021) with the Copernicus 2016-2021 reanalysis. Wave direction, period and wind are not used yet.",
   m2:"Checked day by day against the ports' own reports since 30 December 2026 (below): too short a record to judge yet. Decision support only: the port captain's decision is the official status.",official:"Official port status:",
-  was:"was",yh:"San Antonio: real closure hours, year by year",
+  was:"was",xrule:"approved rule",yh:"San Antonio: real closure hours, year by year",
   yi:"Puerto San Antonio publishes its closure hours every year, and its operating limit rose after 2021 (December 2021: 1.8 to 2.0 m for ships of 300 m and more). So the threshold is refitted year by year on one and the same wave reanalysis.",
   yy:"Year",yrep:"Reported closure hours",yd:"= days",yx:"Threshold that fits (m)",yw:"Days the {b} threshold would give",yo:"Operations effect (days)",
   ysum:"Threshold {xb} m ({b}) → {xr} m ({r}). Closure days per year {rb} → {rr} ({ch}): {wp} from calmer or rougher seas, {op} from operations (rules, breakwater, procedures).",
@@ -1768,7 +1774,7 @@ const T={
   reopen:"açılır",close:"kapanır",none:"tahminde değişim yok",gen:"Tahmin zamanı",nyet:"İlk tahmin bir sonraki çalışmada üretilecek. Sonra tekrar bakın.",nreach:"Tahmin şu an okunamadı.",
   m1:"Yöntem: liman açığındaki dalga yüksekliği limanın eşiğine ulaşınca kapanma olası sayılır; eşikler yayımlanmış yıllık kapanma günlerine (Camport 2021) Copernicus 2016-2021 yeniden analiziyle kalibre edildi. Dalga yönü, periyodu ve rüzgâr henüz kullanılmıyor.",
   m2:"30 Aralık 2026'dan bu yana limanların kendi raporlarıyla gün gün sınanıyor (aşağıda): kayıt henüz yargılamak için çok kısa. Yalnızca karar desteğidir: resmî durum liman başkanlığının kararıdır.",official:"Resmî liman durumu:",
-  was:"önce",yh:"San Antonio: yıl yıl gerçek kapanma saatleri",
+  was:"önce",xrule:"onaylı kural",yh:"San Antonio: yıl yıl gerçek kapanma saatleri",
   yi:"Puerto San Antonio kapanma saatlerini her yıl yayımlıyor ve 2021'den sonra işletme sınırı yükseldi (Aralık 2021: 300 m ve üzeri gemiler için 1,8 m'den 2,0 m'ye). Bu yüzden eşik, hep aynı dalga yeniden analiziyle, yıl yıl yeniden kalibre ediliyor.",
   yy:"Yıl",yrep:"Bildirilen kapanma saati",yd:"= gün",yx:"Uyan eşik (m)",yw:"{b} eşiğinin vereceği gün",yo:"İşletme etkisi (gün)",
   ysum:"Eşik {xb} m ({b}) → {xr} m ({r}). Yılda kapalı gün {rb} → {rr} ({ch}): {wp} daha sakin ya da daha sert denizden, {op} işletmeden (kurallar, mendirek, prosedürler).",
@@ -1790,7 +1796,7 @@ const T={
   reopen:"reabre",close:"cierra",none:"sin cambio en el pronóstico",gen:"Pronóstico de",nyet:"El primer pronóstico se genera en la próxima ejecución. Vuelva más tarde.",nreach:"No se pudo leer el pronóstico ahora.",
   m1:"Método: cierre probable cuando la altura de ola frente al puerto alcanza su umbral, calibrado con los días de cierre anuales publicados (Camport 2021) y el reanálisis Copernicus 2016-2021. Aún no se usan la dirección, el período ni el viento.",
   m2:"Contrastado día a día con los reportes de los propios puertos desde el 30 de diciembre de 2026 (abajo): registro aún muy corto para juzgar. Solo apoyo a la decisión: el estado oficial lo decide la Capitanía de Puerto.",official:"Estado oficial de los puertos:",
-  was:"antes",yh:"San Antonio: horas reales de cierre, año por año",
+  was:"antes",xrule:"regla aprobada",yh:"San Antonio: horas reales de cierre, año por año",
   yi:"Puerto San Antonio publica cada año sus horas de cierre, y su límite operacional subió después de 2021 (diciembre de 2021: de 1,8 a 2,0 m para naves de 300 m o más). Por eso el umbral se recalibra año por año con un mismo reanálisis de oleaje.",
   yy:"Año",yrep:"Horas de cierre informadas",yd:"= días",yx:"Umbral que ajusta (m)",yw:"Días con el umbral {b}",yo:"Efecto operacional (días)",
   ysum:"Umbral {xb} m ({b}) → {xr} m ({r}). Días de cierre por año {rb} → {rr} ({ch}): {wp} por mar más calmo o más bravo, {op} por la operación (reglas, molo, procedimientos).",
@@ -1826,7 +1832,7 @@ function body(){
     h+=`<tr><td class="route">${esc(p.port)}${p.sheltered?`<small>${L==="tr"?"korunaklı":L==="es"?"protegido":"sheltered"}</small>`:""}</td>
       <td><span class="badge b-${p.status_now}">${label(p.status_now)}</span><div class="t">Hs ${num(p.hs_now,2)} m</div></td>
       <td>${nc}</td><td><div class="strip">${strip}</div></td>
-      <td class="num hide-s">${num(p.x_m,2)} m${p.x_previous_m!=null?`<small>${t("was")} ${num(p.x_previous_m,2)} m</small>`:""}</td><td class="num hide-s">${num(p.camport_days_per_year)}</td></tr>`;
+      <td class="num hide-s">${num(p.x_m,2)} m${p.x_previous_m!=null?`<small>${t("was")} ${num(p.x_previous_m,2)} m</small>`:""}${p.x_rule?`<small>${t("xrule")} #${esc(p.x_rule.issue)}: +${num(p.x_rule.dx_m,2)} m</small>`:""}</td><td class="num hide-s">${num(p.camport_days_per_year)}</td></tr>`;
   });
   return h+`</tbody></table></div>`;
 }

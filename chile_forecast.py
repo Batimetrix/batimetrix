@@ -199,16 +199,34 @@ def port_outlook(name, ser, x, now_ts):
     }
 
 
+def approved_raises(path, log):
+    """{port: rule} for the chile_threshold rules in rules.json that carry their approval."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            rules = json.load(f).get("rules") or []
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for r in rules:
+        if (r.get("rule") == "chile_threshold" and r.get("port") in X_MY and r.get("issue") and r.get("approved_by")
+                and r.get("approved_utc") and isinstance(r.get("dx_m"), (int, float)) and 0.1 <= r["dx_m"] <= 0.5):
+            out[r["port"]] = r
+            log(f"Rule {r['id']}: X +{r['dx_m']:.2f} m (issue #{r['issue']}, approved by {r['approved_by']})")
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="chilebranch")
     ap.add_argument("--now", help="ISO time to run as (tests)")
+    ap.add_argument("--rules", default="rules.json", help="approved rule changes (chile_rules.py)")
     a = ap.parse_args()
     now = datetime.fromisoformat(a.now.replace("Z", "+00:00")) if a.now else datetime.now(timezone.utc)
     os.makedirs(a.out, exist_ok=True)
     log = lambda s: print(s, flush=True)
     th = map_thresholds(os.path.join(a.out, "thresholds.json"), log)
     ov, yearly = yearly_overrides(a.out, log)
+    raises = approved_raises(a.rules, log)
     t0 = (now - timedelta(hours=6)).timestamp()
     t1 = (now + timedelta(days=FORECAST_DAYS)).timestamp()
     ports, cache, used, why = [], {}, set(), {}
@@ -226,6 +244,12 @@ def main():
             row.update({"x_previous_m": x, "x_m": r["x_forecast_m"], "x_reanalysis_m": r["x_recent_m"],
                         "x_basis": f"refitted on reported closure hours {r['recent_years'][0]}-{r['recent_years'][1]}"})
             x = r["x_forecast_m"]
+        if name in raises:                     # a raise a person approved on a Tirion proposal (chile_rules.py)
+            ru = raises[name]
+            row.update({"x_before_rule_m": x, "x_m": round(x + ru["dx_m"], 2),
+                        "x_rule": {"id": ru["id"], "issue": ru["issue"], "dx_m": ru["dx_m"],
+                                   "approved_utc": ru["approved_utc"]}})
+            x = row["x_m"]
         if ser is None:
             row["error"] = "no forecast data"
             row["error_detail"] = " | ".join(why.get(p["pt"]) or [])[:300]
@@ -244,13 +268,17 @@ def main():
            "watch_m": WATCH_M, "reopen_h": REOPEN_H, "experimental": True,
            "method": "Closure likely when the significant wave height off the port reaches the port's threshold X, "
                      "calibrated on published yearly closure days (Camport 2021) with the 2016-2021 reanalysis "
-                     "and carried over to the forecast product. Not yet validated day by day.",
+                     "and carried over to the forecast product. Checked day by day against the Camport port reports since "
+                     "30 December 2026 (chile_events.py).",
            "attribution": ATTRIBUTION, "ports": ports}
     if yearly:
         rep["yearly"] = yearly
     if ov:
         rep["method"] += (" " + ", ".join(sorted(ov)) + ": threshold refitted on the latest published yearly "
                           "closure hours (operating rules changed after 2021).")
+    if raises:
+        rep["method"] += (" " + ", ".join(sorted(raises)) + ": threshold raised by an approved rule, proposed by "
+                          "Tirion from the Camport reports (chile_rules.py).")
     day_dir = os.path.join(a.out, "forecasts", now.strftime("%Y-%m-%d"))
     os.makedirs(day_dir, exist_ok=True)
     with gzip.open(os.path.join(day_dir, now.strftime("%H%M") + ".json.gz"), "wt", encoding="utf-8") as f:
@@ -266,7 +294,8 @@ def main():
                     "- `forecasts/<day>/<HHMM>.json.gz`: every outlook as issued, never changed (for scoring)\n"
                     "- `thresholds.json`: offshore wave-height thresholds per port\n"
                     "- `yearly/`: thresholds refitted on published yearly closure hours (San Antonio)\n\n"
-                    "Experimental: thresholds calibrated on yearly closure counts, not yet validated day by day.\n\n"
+                    "Experimental: thresholds calibrated on yearly closure counts; checked day by day against the Camport "
+                    "port reports since 30 December 2026 (events/).\n\n"
                     f"{ATTRIBUTION}\n")
     log(f"Outlook -> {a.out}/latest.json ({len(ports)} ports)")
     return 0

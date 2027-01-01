@@ -18,7 +18,8 @@ closing the issue. Nothing changes before that.
            a rejection, nor a rule already in force
   apply    run by proposal_approve.yml on the label: checks that the issue was opened by Tirion, is
            open and names a known rule and a Finnish or Swedish port, then writes rules.json (the
-           workflow commits it to main and the site redeploys) and closes the issue with a note
+           workflow commits it to main and the site redeploys) and closes the issue with a note.
+           A Chile threshold proposal (chile_rules.py) is handed to chile_rules.apply_issue.
 
 The issue text is never executed: only a fixed marker is read from it with a strict pattern.
 The site applies a rule only while the chart is fresh (3 days) and in season; competency.py
@@ -375,6 +376,9 @@ def main():
         sys.exit("SENDER must be the GitHub login that added the label")
     issue = json.loads(gh("issue", "view", str(a.issue), "--repo", REPO, "--json",
                           "number,state,body,labels,author,createdAt,url"))
+    import chile_rules                                  # Chile threshold proposals are checked and applied there
+    if chile_rules.is_chile(issue.get("body")):
+        return chile_rules.apply_issue(issue, a.rules, sender, a.dry_run)
     rules = load(a.rules, {"schema": RULES_SCHEMA, "rules": []})
     probs, rec = check_issue(issue, rules)
     if probs == ["this rule is already in force"]:     # labelled twice: nothing to do, not an error
