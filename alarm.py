@@ -14,7 +14,7 @@ A problem is
   - a run that did not finish (the newest result is more than 3 hours old);
   - an ACT report that held something like an IMO or MMSI number ("act-identity"): GitHub keeps the
     issue's earlier version visible until a maintainer deletes it;
-  - a self-running loop that stopped: the newest finished run of an ACT, calibration, discovery or
+  - a self-running loop that stopped: the newest finished run of an ACT, calibration, discovery, after-deploy or
     approval workflow (ledger or rule proposal) failed; an ACT report that the intake never answered (neither "act-recorded"
     nor "act-invalid" an hour after it was opened); calibration.json older than 2 days;
     discovery that has not had an answer from GDELT for 7 days.
@@ -37,7 +37,8 @@ ALARM_WEAK = {"T6", "K5", "B6"}
 SITE = "https://batimetrix.onrender.com/ontology"
 MARK = re.compile(r"<!-- alarm-ids: (.*?) -->")
 ACT_BASE = os.environ.get("ACT_BASE", "https://raw.githubusercontent.com/Batimetrix/batimetrix/act-data")
-LOOPS = ("act_intake.yml", "calibrate.yml", "ledger_discovery.yml", "ledger_approve.yml", "proposal_approve.yml")
+LOOPS = ("act_intake.yml", "calibrate.yml", "ledger_discovery.yml", "ledger_approve.yml", "proposal_approve.yml",
+         "after_deploy.yml")
 BAD_END = {"failure", "timed_out", "startup_failure"}
 UNANSWERED_H = 1
 CALIBRATION_MAX_H = 50      # calibrate.yml runs daily at 14:23, heartbeat.py retries a missed slot

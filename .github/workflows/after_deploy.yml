@@ -1,0 +1,62 @@
+# After every code push to main: wait until Render serves that commit (or a later one that
+# contains it), then start the ontology check against the new site, so nobody has to start it
+# by hand. If Render never serves the commit, this run fails and says so; alarm.py then raises
+# the "tirion-alarm" issue at the next daily check. A newer push cancels the older wait.
+# Bot pushes made with GITHUB_TOKEN (data files) do not start workflows, so this cannot loop.
+name: After deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**.py"
+      - "crosswalk.json"
+      - "gates.json"
+      - "rules.json"
+      - "requirements.txt"
+      - "static/**"
+      - ".github/workflows/after_deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write      # to start ontology_check.yml (workflow_dispatch works with GITHUB_TOKEN)
+
+concurrency:
+  group: after-deploy
+  cancel-in-progress: true
+
+jobs:
+  wait-and-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Wait until the live site serves this commit
+        env:
+          WANT: ${{ github.sha }}
+          SITE: https://batimetrix.onrender.com
+        run: |
+          for i in $(seq 1 60); do
+            live=$(curl -fsS --max-time 30 "$SITE/api/version" 2>/dev/null \
+                   | python3 -c "import json,sys; print(json.load(sys.stdin).get('commit') or '')" 2>/dev/null || true)
+            if [ -n "$live" ]; then
+              if [ "$live" = "$WANT" ]; then echo "Live site runs $live."; exit 0; fi
+              git fetch -q origin main || true
+              if git cat-file -e "$live^{commit}" 2>/dev/null && git merge-base --is-ancestor "$WANT" "$live"; then
+                echo "Live site runs $live, which contains $WANT."; exit 0
+              fi
+            fi
+            echo "Waiting for the deploy ($i/60): live site runs ${live:-an older version}."
+            sleep 30
+          done
+          echo "::error::Render did not serve $WANT within 30 minutes. Open the deploy log on Render."
+          exit 1
+
+      - name: Start the ontology check on the new site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ontology_check.yml --ref main --repo "$GITHUB_REPOSITORY"

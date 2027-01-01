@@ -624,6 +624,15 @@ def gates_data():
         return json.load(f)
 
 
+STARTED_UTC = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def version_data():
+    """Which commit the live site is running (Render sets RENDER_GIT_COMMIT on every deploy)."""
+    return {"commit": os.environ.get("RENDER_GIT_COMMIT") or None, "branch": os.environ.get("RENDER_GIT_BRANCH") or None,
+            "started_utc": STARTED_UTC}
+
+
 def crosswalk_data():
     """Tirion's time language set beside Airport CDM (crosswalk.json), with how close each pair is."""
     with open(os.path.join(HERE, "crosswalk.json"), encoding="utf-8") as f:
@@ -1212,6 +1221,11 @@ def register(app, limiter, routes_meta):
         resp.headers["Cache-Control"] = "public, max-age=3600"
         return resp
 
+    def api_version():
+        resp = jsonify(version_data())
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
     def api_crosswalk():
         resp = jsonify(crosswalk_data())
         resp.headers["Cache-Control"] = "public, max-age=3600"
@@ -1257,6 +1271,7 @@ def register(app, limiter, routes_meta):
     app.add_url_rule("/api/act/report", "api_act_report", report_limit(api_act_report), methods=["POST"])
     app.add_url_rule("/api/gates", "api_gates", limiter.limit("30 per minute")(api_gates))
     app.add_url_rule("/api/crosswalk", "api_crosswalk", limiter.limit("30 per minute")(api_crosswalk))
+    app.add_url_rule("/api/version", "api_version", limiter.limit("60 per minute")(api_version))
     app.add_url_rule("/ice", "page_ice", limiter.limit("60 per minute")(page_ice))
     app.add_url_rule("/bosphorus", "page_bosphorus", limiter.limit("60 per minute")(page_bosphorus))
     app.add_url_rule("/ontology", "page_ontology", limiter.limit("60 per minute")(page_ontology))
