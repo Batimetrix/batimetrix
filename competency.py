@@ -1240,7 +1240,7 @@ SOURCE_VOCAB = ["NASA", "NOAA", "PO.DAAC", "SWOT", "GPM", "MODIS", "VIIRS", "Sen
                 "ECMWF", "ERA5", "GFS", "HYCOM", "Fintraffic", "Digitraffic", "EMSA", "MRV", "THETIS", "GEBCO", "OSCAR",
                 "Open-Meteo", "AISHub", "aisstream", "MarineTraffic", "Spire", "FMI", "SMHI", "Danish Maritime Authority",
                 "Camport"]
-PUBLIC_PAGES = ["/", "/bulletin", "/decisions", "/arrivals", "/chile", "/latam", "/oceania", "/bosphorus", "/ice", "/act", "/window"]
+PUBLIC_PAGES = ["/", "/bulletin", "/decisions", "/arrivals", "/chile", "/latam", "/oceania", "/bosphorus", "/ice", "/act", "/window", "/lab"]
 SAT_CLAIMS = [re.compile(r"(\d+)\s+(?:NASA\s+)?(?:satellites?|satellite sources|NASA sources|uydu\w*)\b", re.I),
               re.compile(r"\+(\d+)\s*SATS?\b")]
 

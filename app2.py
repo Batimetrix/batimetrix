@@ -2049,7 +2049,8 @@ label{color:#6E6E73!important;text-transform:none!important;letter-spacing:0!imp
         <div class="tab" onclick="showTab('ets_tab',this)">&#127758; EU ETS</div>
         <div class="tab" onclick="showTab('speed_tab',this)">&#9889; Speed AI</div>
         <div class="tab" onclick="showTab('fueleu_tab',this)">&#127807; FuelEU</div>
-        <div class="tab" onclick="showTab('gap_tab',this)">&#9883; Gap Analyzer</div>
+        <div class="tab" onclick="showTab('gap_tab',this)">&#9883; Gap Analyzer</div>
+
         <div class="tab" onclick="showTab('ship_tab',this)">&#128199; Ship Card</div>
       </div>
 
@@ -6015,8 +6016,9 @@ if SSH_LIVE_ZONES:
     HTML = _re.sub(r'(\{name:"([^"]+)",\s*region:"[^"]*",\s*)ssh:[-\d.]+,\s*base:[-\d.]+', _tsub, HTML)
     print("Live SSH zones injected:", len(SSH_LIVE_ZONES))
 
-@app.route("/")
+@app.route("/lab")
 def index():
+    """The earlier V3 model demo; the home page is site_home.py."""
     return render_template_string(HTML)
 
 @app.route("/route_data/<route_key>")

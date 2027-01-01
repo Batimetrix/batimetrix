@@ -31,6 +31,7 @@ app2.py turns them on with:  import bulletin; bulletin.register(app, limiter, RO
 import json
 import os
 import threading
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -1247,6 +1248,11 @@ def register(app, limiter, routes_meta):
     app.add_url_rule("/ice", "page_ice", limiter.limit("60 per minute")(page_ice))
     app.add_url_rule("/bosphorus", "page_bosphorus", limiter.limit("60 per minute")(page_bosphorus))
     app.add_url_rule("/ontology", "page_ontology", limiter.limit("60 per minute")(page_ontology))
+    try:   # the home page and the shell around these pages (site_home.py); the pages work without it
+        import site_home
+        site_home.register(app, limiter, sys.modules[__name__])
+    except Exception as e:  # noqa
+        print("Site shell not loaded:", e)
 
 
 PAGE = r"""<!DOCTYPE html>
