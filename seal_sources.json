@@ -1,0 +1,118 @@
+{
+ "schema": "tirion.seal-sources/1",
+ "note": "The files seal.py fingerprints (SHA-256) as soon as a new version appears on its branch. kind: forecast = a statement about the future; record = what was observed or reported; check = the daily self-test.",
+ "sources": [
+  {
+   "id": "bs_waves",
+   "branch": "main",
+   "path": "waves_blacksea.json",
+   "kind": "forecast",
+   "label": "Black Sea wave forecast",
+   "label_tr": "Karadeniz dalga tahmini"
+  },
+  {
+   "id": "bs_departures",
+   "branch": "data",
+   "path": "departure_log.csv",
+   "kind": "forecast",
+   "label": "Black Sea departure advice log",
+   "label_tr": "Karadeniz kalkış önerileri kaydı"
+  },
+  {
+   "id": "baltic",
+   "branch": "ais-baltic",
+   "path": "forecasts/latest.json",
+   "kind": "forecast",
+   "label": "Baltic departure forecast",
+   "label_tr": "Baltık kalkış tahmini"
+  },
+  {
+   "id": "chile",
+   "branch": "chile-data",
+   "path": "latest.json",
+   "kind": "forecast",
+   "label": "Chile port-closure outlook",
+   "label_tr": "Şili liman kapanma görünümü"
+  },
+  {
+   "id": "decisions",
+   "branch": "decisions-data",
+   "path": "latest.json",
+   "kind": "forecast",
+   "label": "Event probabilities for decisions",
+   "label_tr": "Kararlar için olay olasılıkları"
+  },
+  {
+   "id": "cook",
+   "branch": "oceania-data",
+   "path": "cook/latest.json",
+   "kind": "forecast",
+   "label": "Cook Strait sailing outlook",
+   "label_tr": "Cook Boğazı sefer görünümü"
+  },
+  {
+   "id": "tides",
+   "branch": "oceania-data",
+   "path": "tides/latest.json",
+   "kind": "forecast",
+   "label": "Tide windows",
+   "label_tr": "Gelgit pencereleri"
+  },
+  {
+   "id": "chile_reports",
+   "branch": "chile-data",
+   "path": "events/camport.jsonl",
+   "kind": "record",
+   "label": "Chilean port reports (facts only)",
+   "label_tr": "Şili liman raporları (yalnızca olgular)"
+  },
+  {
+   "id": "chile_score",
+   "branch": "chile-data",
+   "path": "events/score.json",
+   "kind": "record",
+   "label": "Chile outlook scored against the reports",
+   "label_tr": "Şili görünümünün raporlarla puanı"
+  },
+  {
+   "id": "truth",
+   "branch": "decisions-data",
+   "path": "truth.json",
+   "kind": "record",
+   "label": "What happened, for decisions",
+   "label_tr": "Kararlar için gerçekleşenler"
+  },
+  {
+   "id": "verification",
+   "branch": "decisions-data",
+   "path": "verification.json",
+   "kind": "record",
+   "label": "Decisions scored against what happened",
+   "label_tr": "Kararların gerçekleşenlerle puanı"
+  },
+  {
+   "id": "ice",
+   "branch": "ais-baltic",
+   "path": "winter/latest.json",
+   "kind": "record",
+   "label": "Baltic ice and winter navigation",
+   "label_tr": "Baltık buzu ve kış seyri"
+  },
+  {
+   "id": "dk_waits",
+   "branch": "ais-baltic",
+   "path": "dk/latest.json",
+   "kind": "record",
+   "label": "Danish anchor waits (counts only)",
+   "label_tr": "Danimarka demir beklemeleri (yalnızca sayımlar)"
+  },
+  {
+   "id": "checks",
+   "branch": "ontology-data",
+   "path": "competency/latest.json",
+   "kind": "check",
+   "label": "Daily competency check",
+   "label_tr": "Günlük ontoloji denetimi"
+  }
+ ]
+}

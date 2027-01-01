@@ -35,6 +35,7 @@ SLOTS = {
     "oceania_data.yml": [("daily", "09:13"), ("daily", "21:13")],
     "ensemble_decisions.yml": [("daily", "11:07"), ("daily", "23:07")],
     "ontology_check.yml": [("daily", "13:47")],
+    "seal.yml": [("every", 420)],
     "calibrate.yml": [("daily", "14:23")],
     "ledger_discovery.yml": [("daily", "06:31")],
 }

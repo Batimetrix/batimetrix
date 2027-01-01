@@ -11,6 +11,7 @@ on:
     paths:
       - "**.py"
       - "crosswalk.json"
+      - "seal_sources.json"
       - "gates.json"
       - "rules.json"
       - "requirements.txt"

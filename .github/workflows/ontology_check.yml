@@ -43,6 +43,8 @@ jobs:
           fi
 
       - name: Ask the live site its competency questions
+        env:
+          GITHUB_TOKEN: ${{ github.token }}   # read-only use: T12 lists each sealed file's newest commit
         run: python competency.py --base https://batimetrix.onrender.com --out ontologybranch
 
       - name: Save it on the ontology-data branch

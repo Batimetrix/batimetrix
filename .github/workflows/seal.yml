@@ -1,0 +1,92 @@
+# Tirion sealed record (seal.py): after every data workflow, and every 6 hours to collect the
+# Bitcoin proofs, fingerprint each new version of the forecasts and records (SHA-256), chain the
+# batch to the one before, and stamp it with OpenTimestamps. Saves the record on the "seal-data"
+# branch, which /api/seals and the /decisions page read. Only hashes go to the timestamp
+# calendars, never the files. Pushes made with GITHUB_TOKEN start no workflow, so this cannot loop.
+name: Seal the record
+
+on:
+  push:               # a change to what is sealed takes effect at once
+    branches: [main]
+    paths: ["seal.py", "seal_sources.json", ".github/workflows/seal.yml"]
+  workflow_run:
+    workflows: ["Refresh Black Sea forecast", "Baltic forecast log", "Chile port-closure risk",
+                "Chile port reports (Camport check)", "Ensemble decisions", "Oceania data",
+                "Danish AIS waits", "Ontology check"]
+    types: [completed]
+  schedule:
+    - cron: "52 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write      # heartbeat.py starts runs that GitHub's scheduler skipped
+
+concurrency:
+  group: seal-data
+  cancel-in-progress: false
+
+jobs:
+  seal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install the OpenTimestamps client
+        run: pip install opentimestamps-client
+
+      - name: Fetch every data branch
+        run: git fetch -q origin '+refs/heads/*:refs/remotes/origin/*'
+
+      - name: Open the seal-data branch
+        run: |
+          if git ls-remote --exit-code --heads origin seal-data >/dev/null 2>&1; then
+            git worktree add -B seal-data sealbranch origin/seal-data
+          else
+            git worktree add --detach sealbranch
+            cd sealbranch
+            git checkout -q --orphan seal-data
+            git rm -rfq . || true
+          fi
+
+      - name: Seal the new versions
+        run: python seal.py --out sealbranch
+
+      - name: Save it on the seal-data branch
+        run: |
+          cd sealbranch
+          cat > README.md <<'MD'
+          # seal-data
+          Written by .github/workflows/seal.yml (seal.py). Every new version of Tirion's forecasts and
+          records (seal_sources.json on main) is fingerprinted with SHA-256 when it appears; the entries
+          of one run form a batch under seals/, each batch names the SHA-256 of the one before, and each
+          is stamped with OpenTimestamps (.ots, anchored in Bitcoin). index.json is the summary,
+          log.jsonl one line per sealed version. To check a version:
+              git show <commit>:<path> | sha256sum
+              ots verify seals/<...>.json.ots
+          MD
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md index.json log.jsonl seals
+          git commit -q -m "Seal the record" || exit 0
+          for i in 1 2 3; do
+            git push -q origin seal-data && exit 0
+            git pull -q --rebase origin seal-data || true
+            sleep 5
+          done
+          exit 1
+
+      - name: Start missed scheduled runs (heartbeat)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+        run: python3 heartbeat.py

@@ -30,6 +30,7 @@ Writes <out>/competency/latest.json, history.jsonl and README.md.
 import argparse
 import csv
 import gzip
+import hashlib
 import io
 import json
 import os
@@ -1519,6 +1520,149 @@ def cq_crosswalk(site, ctx):
     return status, ans, checks, {"call": "/api/crosswalk, /api/time-events"}
 
 
+SEAL_RAW = os.environ.get("SEAL_RAW", "https://raw.githubusercontent.com/Batimetrix/batimetrix")
+SEAL_GH_API = os.environ.get("SEAL_GH_API", "https://api.github.com/repos/Batimetrix/batimetrix")
+SEAL_SOURCES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "seal_sources.json")
+SEAL_STALE_H = 8          # seal.yml runs after every data workflow and at least every 6 hours
+SEAL_LAG_H = 8            # a version older than this must be sealed
+SEAL_PENDING_H = 30       # a batch should be anchored in Bitcoin within about a day
+SEAL_SAMPLE = 6
+TAG_BITCOIN = bytes.fromhex("0588960d73d71901")
+
+
+def _get_bytes(url, token=None):
+    h = {"User-Agent": "tirion-competency"}
+    if token and url.startswith("https://api.github.com"):
+        h["Authorization"] = f"Bearer {token}"
+    with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=60) as r:
+        return r.read()
+
+
+def _newest_commit(branch, path):
+    """(sha, commit time) of the newest commit on branch that touched path, from GitHub's API."""
+    if SEAL_GH_API.startswith("file://"):
+        url = f"{SEAL_GH_API}/{branch}/{path}.json"
+    else:
+        url = (f"{SEAL_GH_API}/commits?sha={urllib.parse.quote(branch)}&path={urllib.parse.quote(path)}&per_page=1")
+    d = json.loads(_get_bytes(url, os.environ.get("GITHUB_TOKEN")))
+    c = d[0]
+    return c["sha"], p(c["commit"]["committer"]["date"])
+
+
+def cq_seals(site, ctx):
+    """T12: the sealed record. Every forecast and record in seal_sources.json is sealed within hours of
+    being made; the fingerprints are recomputed here from the files GitHub serves; the batches chain;
+    and the proofs reach Bitcoin."""
+    api = site.get("/api/seals")
+    ix = api.get("index")
+    if not ix:
+        checks = [check("the sealed record is published", False, api.get("error") or "none")]
+        ans = {"en": "The sealed record is not published yet: seal.yml makes it on its first run.",
+               "tr": "Mühürlü kayıt henüz yayımlanmadı: seal.yml ilk çalışmasında üretecek."}
+        return "weak", ans, checks, {"call": "/api/seals"}
+    with open(SEAL_SOURCES, encoding="utf-8") as f:
+        manifest = json.load(f)["sources"]
+    st = ix.get("sources") or {}
+    missing = [m["id"] for m in manifest if (st.get(m["id"]) or {}).get("branch") != m["branch"]
+               or (st.get(m["id"]) or {}).get("path") != m["path"] or not (st.get(m["id"]) or {}).get("last")]
+    made = p(ix["made_utc"]) if ix.get("made_utc") else None
+    age_h = (now_utc() - made).total_seconds() / 3600 if made else None
+    # fingerprints recomputed from the bytes GitHub serves for each sealed commit
+    sample = []
+    for e in ix.get("recent") or []:
+        if e.get("source") not in {x["source"] for x in sample}:
+            sample.append(e)
+        if len(sample) >= SEAL_SAMPLE:
+            break
+    wrong, unread = [], []
+    for e in sample:
+        try:
+            b = _get_bytes(f"{SEAL_RAW}/{e['commit']}/{e['path']}")
+            if hashlib.sha256(b).hexdigest() != e.get("sha256"):
+                wrong.append(f"{e['source']} {e['commit'][:10]}")
+        except Exception as x:  # noqa
+            unread.append(f"{e['source']}: {type(x).__name__}")
+    # the newest batches: their own fingerprints, and each names the one before
+    bs = (ix.get("batches") or [])[-3:]
+    chain_bad, files = [], {}
+    for b in bs:
+        try:
+            files[b["path"]] = _get_bytes(f"{SEAL_RAW}/seal-data/{b['path']}")
+        except Exception as x:  # noqa
+            chain_bad.append(f"{b['path']}: {type(x).__name__}")
+    for k, b in enumerate(bs):
+        body = files.get(b["path"])
+        if body is None:
+            continue
+        if hashlib.sha256(body).hexdigest() != b.get("sha256"):
+            chain_bad.append(f"{b['path']}: fingerprint")
+        try:
+            inner = json.loads(body)
+            if len(inner.get("entries") or []) != b.get("entries") or inner.get("prev") != b.get("prev"):
+                chain_bad.append(f"{b['path']}: contents")
+        except ValueError:
+            chain_bad.append(f"{b['path']}: not JSON")
+        if k > 0 and bs[k - 1]["path"] in files and b.get("prev") != hashlib.sha256(files[bs[k - 1]["path"]]).hexdigest():
+            chain_bad.append(f"{b['path']}: prev")
+    # the newest version of every source, as GitHub lists it, is sealed once it is a few hours old
+    unsealed, api_err = [], []
+    for m in manifest:
+        last = (st.get(m["id"]) or {}).get("last") or {}
+        try:
+            sha, when = _newest_commit(m["branch"], m["path"])
+        except Exception as x:  # noqa
+            api_err.append(f"{m['id']}: {type(x).__name__}")
+            continue
+        if sha == last.get("commit") or now_utc() - when <= timedelta(hours=SEAL_LAG_H):
+            continue
+        try:
+            fp = hashlib.sha256(_get_bytes(f"{SEAL_RAW}/{sha}/{m['path']}")).hexdigest()
+        except Exception as x:  # noqa
+            api_err.append(f"{m['id']}: {type(x).__name__}")
+            continue
+        if fp != last.get("sha256"):
+            unsealed.append(f"{m['id']} {sha[:10]} ({(now_utc() - when).total_seconds() / 3600:.0f} h)")
+    # Bitcoin: the proof files themselves hold the attestation
+    late = []
+    for b in ix.get("batches") or []:
+        if now_utc() - p(b["made_utc"]) <= timedelta(hours=SEAL_PENDING_H):
+            continue
+        if b.get("ots") != "complete":
+            late.append(b["path"])
+    last_b = bs[-1] if bs else None
+    proof_ok = None
+    if last_b and last_b.get("ots") == "complete":
+        try:
+            proof_ok = TAG_BITCOIN in _get_bytes(f"{SEAL_RAW}/seal-data/{last_b['path']}.ots")
+        except Exception:  # noqa
+            proof_ok = False
+    checks = [check("the sealed record is published and lists every source in seal_sources.json", not missing,
+                    ", ".join(missing[:4]) or f"{len(manifest)} sources"),
+              check(f"the seal loop ran within {SEAL_STALE_H} h", age_h is not None and age_h <= SEAL_STALE_H,
+                    "—" if age_h is None else f"{age_h:.1f} h ago"),
+              check("fingerprints recomputed from the files GitHub serves match the record", bool(sample) and not wrong
+                    and not unread, ", ".join((wrong + unread)[:3]) or f"{len(sample)} checked"),
+              check("the newest batches are intact and each names the one before", bool(bs) and not chain_bad,
+                    ", ".join(chain_bad[:3]) or f"{len(bs)} batches"),
+              check(f"the newest version of every source is sealed once it is {SEAL_LAG_H} h old", not unsealed,
+                    ", ".join(unsealed[:3]) or "all sealed"),
+              check("a proof marked as anchored in Bitcoin holds the Bitcoin attestation", proof_ok is not False,
+                    "not yet anchored" if proof_ok is None else ("ok" if proof_ok else last_b["path"]))]
+    weak_checks = [check(f"every batch older than {SEAL_PENDING_H} h is anchored in Bitcoin", not late,
+                         ", ".join(late[:3]) or "all anchored"),
+                   check("GitHub's list of commits could be read for every source", not api_err, ", ".join(api_err[:3]))]
+    status = status_of(checks, weak=not all(c["ok"] for c in weak_checks))
+    c = ix.get("counts") or {}
+    lag = (ix.get("lag_h") or {}).get("median")
+    ans = {"en": f"{c.get('versions', 0)} versions sealed in {c.get('batches', 0)} batches since {str(ix.get('started_utc'))[:10]}; "
+                 f"{c.get('bitcoin', 0)} batches anchored in Bitcoin, {c.get('pending', 0)} waiting. Median time to seal: "
+                 + ("—" if lag is None else f"{lag} h") + ".",
+           "tr": f"{str(ix.get('started_utc'))[:10]} tarihinden bu yana {c.get('batches', 0)} pakette {c.get('versions', 0)} sürüm mühürlendi; "
+                 f"{c.get('bitcoin', 0)} paket Bitcoin'e bağlandı, {c.get('pending', 0)} paket bekliyor. Mühre ortanca süre: "
+                 + ("—" if lag is None else f"{lag} sa") + "."}
+    return status, ans, checks + weak_checks, {"call": "/api/seals, raw.githubusercontent.com, api.github.com"}
+
+
 def gap(keywords, plan):
     def run(site, ctx):
         body = site.get("/api/time-events")
@@ -1651,6 +1795,10 @@ QUESTIONS = [
      "q": {"tr": "Aksiyom: Tirion'un zaman dili satır satır havalimanı CDM'inin yanına konur; iki standart aynı kelimeyi kullanmadıkça hiçbir çift 'aynı' sayılmaz.",
            "en": "Axiom: Tirion's time language is set beside Airport CDM row by row, and no pair is called the same unless both standards use the same word."},
      "run": lambda s, c: cq_crosswalk(s, c), "last": True},
+    {"id": "T12", "sea": "core", "branch": "axiom", "kind": "axiom",
+     "q": {"tr": "Aksiyom: her tahmin ve kayıt, yayımlandıktan birkaç saat içinde değiştirilemez biçimde mühürlenir ve mühür herkesçe doğrulanabilir.",
+           "en": "Axiom: every forecast and record is sealed within hours of being published, so anyone can check it was not changed later."},
+     "run": lambda s, c: cq_seals(s, c)},
     {"id": "T8", "sea": "core", "branch": "axiom", "kind": "axiom",
      "q": {"tr": "Aksiyom: kayıt defterindeki her odak kapıyı bugün cevap veren bir soru kapsıyor.",
            "en": "Axiom: every focus gate in the registry is covered by a question that answered today."},

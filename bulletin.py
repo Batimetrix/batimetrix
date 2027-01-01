@@ -53,6 +53,9 @@ MODEL_CHECK_MAX_D = 9         # the check runs every Monday
 CHILE_URL = os.environ.get(
     "CHILE_URL", "https://raw.githubusercontent.com/Batimetrix/batimetrix/chile-data/latest.json")
 CHILE_CACHE_S = 1800
+SEAL_URL = os.environ.get("SEAL_URL", "https://raw.githubusercontent.com/Batimetrix/batimetrix/seal-data/index.json")
+SEAL_CACHE_S = 600
+SEAL_BATCHES_SHOWN = 30
 CHILE_CHECK_URL = os.environ.get(
     "CHILE_CHECK_URL", "https://raw.githubusercontent.com/Batimetrix/batimetrix/chile-data/events/score.json")
 LATAM_BASE = os.environ.get(
@@ -113,6 +116,7 @@ _cache = {"black": (None, None), "baltic": {"t": 0.0, "data": None, "err": None}
           "dk_waits": {"t": 0.0, "data": None, "err": None},
           "chile": {"t": 0.0, "data": None, "err": None},
           "chile_check": {"t": 0.0, "data": None, "err": None},
+          "seals": {"t": 0.0, "data": None, "err": None},
           "model_check": {"t": 0.0, "data": None, "err": None},
           "latam_brazil": {"t": 0.0, "data": None, "err": None},
           "latam_panama": {"t": 0.0, "data": None, "err": None},
@@ -349,6 +353,19 @@ def chart_floors(now_ts=None):
             out[r["locode"]] = {"pct": float(p["conc_mean"]), "chart_time": ch.get("chart_time"),
                                 "issue": r["issue"], "rule": r["id"] if r.get("id") else f"ice_chart_floor:{r['locode']}"}
     return out
+
+
+def seals_data(now_wall=None):
+    """The sealed record (seal.py, seal-data branch): SHA-256 of every new version of the forecasts and
+    records, batched, chained and stamped with OpenTimestamps."""
+    data, err = _fetch_json("seals", SEAL_URL, SEAL_CACHE_S, time.time() if now_wall is None else now_wall,
+                            lambda d: isinstance(d, dict) and d.get("schema") == "tirion.seals/1")
+    if not data:
+        return {"index": None, "error": err or "not_published_yet"}
+    d = dict(data)
+    d["batches"] = (data.get("batches") or [])[-SEAL_BATCHES_SHOWN:]
+    return {"index": d, "error": None, "repo": "https://github.com/Batimetrix/batimetrix",
+            "raw": "https://raw.githubusercontent.com/Batimetrix/batimetrix"}
 
 
 def chile_check(now_wall=None):
@@ -1221,6 +1238,11 @@ def register(app, limiter, routes_meta):
         resp.headers["Cache-Control"] = "public, max-age=3600"
         return resp
 
+    def api_seals():
+        resp = jsonify(seals_data())
+        resp.headers["Cache-Control"] = "public, max-age=300"
+        return resp
+
     def api_version():
         resp = jsonify(version_data())
         resp.headers["Cache-Control"] = "no-store"
@@ -1272,6 +1294,7 @@ def register(app, limiter, routes_meta):
     app.add_url_rule("/api/gates", "api_gates", limiter.limit("30 per minute")(api_gates))
     app.add_url_rule("/api/crosswalk", "api_crosswalk", limiter.limit("30 per minute")(api_crosswalk))
     app.add_url_rule("/api/version", "api_version", limiter.limit("60 per minute")(api_version))
+    app.add_url_rule("/api/seals", "api_seals", limiter.limit("30 per minute")(api_seals))
     app.add_url_rule("/ice", "page_ice", limiter.limit("60 per minute")(page_ice))
     app.add_url_rule("/bosphorus", "page_bosphorus", limiter.limit("60 per minute")(page_bosphorus))
     app.add_url_rule("/ontology", "page_ontology", limiter.limit("60 per minute")(page_ontology))
@@ -2339,6 +2362,8 @@ DECISIONS_PAGE = r"""<!DOCTYPE html>
 .dbox .p{font-size:20px;font-weight:700}.dbox .d{font-size:11px;color:var(--mute)}.dbox .a{font-size:11px;font-weight:600;margin-top:2px}
 .go{background:#E8F8EE;color:#14532D}.act{background:#FDE2E1;color:#8E1B1B}
 .code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;background:var(--panel);border-radius:12px;padding:12px;white-space:pre-wrap;word-break:break-all;margin-top:8px;max-height:320px;overflow:auto}
+.sl{width:100%;border-collapse:collapse;font-size:13px;min-width:620px}.sl th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:0.03em;color:var(--mute);font-weight:600;padding:9px 10px;border-bottom:1px solid var(--line)}
+.sl td{padding:9px 10px;border-bottom:1px solid var(--line2);vertical-align:top}.sl tr:last-child td{border-bottom:none}.sl .h{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}.sl .nw{white-space:nowrap}
 .leg{display:flex;gap:16px;font-size:12px;color:var(--mute);margin-top:6px;flex-wrap:wrap}.leg i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px}</style>
 </head>
 <body>
@@ -2363,6 +2388,7 @@ DECISIONS_PAGE = r"""<!DOCTYPE html>
   <span class="t" id="clr" style="align-self:center"></span>
 </div>
 <div id="out"><p class="sub" style="margin-top:20px" data-t="loading">Loading…</p></div>
+<div id="seal"></div>
 <div class="foot" id="foot"></div>
 </div>
 <script>
@@ -2465,12 +2491,48 @@ function render(){
   document.getElementById("foot").innerHTML=`<p>${esc(D.attribution||"")}. Method: ${esc(D.method&&D.method.probability)}; ${esc(D.method&&D.method.scale)}. Cost-loss model: Thompson (1952), Murphy (1977); relative economic value: Richardson (2000). Time language: DCSA Port Call Standard 2.0 and IMO FAL.5/Circ.52 (ERP pattern).</p>`;
 }
 function save(){try{localStorage.setItem("decisions_settings",JSON.stringify(ST));}catch(e){}}
-function setLang(l){L=l;render();}
+const TS={
+ en:{h:"Sealed record",intro:"Every forecast and record on this site is fingerprinted with SHA-256 as soon as a new version appears. The fingerprints of one run are batched, each batch names the fingerprint of the one before, and each is stamped with OpenTimestamps, which anchors it in the Bitcoin blockchain within hours. So anyone can check that a forecast was not changed after the fact. Only the fingerprints are sent to the timestamp calendars. The record starts on {d}; versions before that are not sealed after the fact.",
+  v:"versions sealed",b:"batches",btc:"anchored in Bitcoin",pend:"waiting for Bitcoin",lag:"median time from publication to seal",
+  src:"What",kind:"Kind",n:"Versions",last:"Newest version",when:"made → sealed",fp:"SHA-256",links:"Check it",
+  forecast:"forecast",record:"record",check:"check",file:"file",batch:"batch",proof:"proof",
+  how:"To check a version yourself: the first command gives the version's SHA-256, the second a batch's (which the next batch names as prev), the third checks the Bitcoin proof",nyet:"The first seal has not been published yet.",nreach:"The sealed record could not be read right now.",h_:"h"},
+ tr:{h:"Mühürlü kayıt",intro:"Bu sitedeki her tahmin ve kayıt, yeni bir sürümü çıkar çıkmaz SHA-256 ile parmak izi alınarak mühürleniyor. Bir çalışmanın parmak izleri bir pakette toplanıyor, her paket bir öncekinin parmak izini taşıyor ve her biri OpenTimestamps ile damgalanıyor; damga birkaç saat içinde Bitcoin blok zincirine bağlanıyor. Böylece herkes bir tahminin sonradan değiştirilmediğini kontrol edebiliyor. Zaman damgası sunucularına yalnızca parmak izleri gidiyor. Kayıt {d} tarihinde başlıyor; ondan önceki sürümler sonradan mühürlenmiyor.",
+  v:"mühürlenen sürüm",b:"paket",btc:"Bitcoin'e bağlandı",pend:"Bitcoin bekleniyor",lag:"yayımlanmadan mühre ortanca süre",
+  src:"Ne",kind:"Tür",n:"Sürüm",last:"En yeni sürüm",when:"üretildi → mühürlendi",fp:"SHA-256",links:"Kontrol et",
+  forecast:"tahmin",record:"kayıt",check:"denetim",file:"dosya",batch:"paket",proof:"kanıt",
+  how:"Bir sürümü kendiniz kontrol etmek için: ilk komut sürümün SHA-256'sını, ikincisi paketinkini (bir sonraki paket bunu prev olarak taşır) verir, üçüncüsü Bitcoin kanıtını doğrular",nyet:"İlk mühür henüz yayımlanmadı.",nreach:"Mühürlü kayıt şu an okunamadı.",h_:"sa"},
+ es:{h:"Registro sellado",intro:"Cada pronóstico y registro de este sitio recibe una huella SHA-256 en cuanto aparece una nueva versión. Las huellas de cada ejecución forman un lote, cada lote nombra la huella del anterior y cada uno se sella con OpenTimestamps, que lo ancla en la cadena de bloques de Bitcoin en pocas horas. Así cualquiera puede comprobar que un pronóstico no se cambió después. Solo las huellas se envían a los calendarios de sellado. El registro empieza el {d}; las versiones anteriores no se sellan a posteriori.",
+  v:"versiones selladas",b:"lotes",btc:"anclados en Bitcoin",pend:"esperando a Bitcoin",lag:"tiempo mediano de publicación a sello",
+  src:"Qué",kind:"Tipo",n:"Versiones",last:"Versión más reciente",when:"hecha → sellada",fp:"SHA-256",links:"Compruébelo",
+  forecast:"pronóstico",record:"registro",check:"control",file:"archivo",batch:"lote",proof:"prueba",
+  how:"Para comprobar una versión usted mismo: el primer comando da el SHA-256 de la versión, el segundo el del lote (que el lote siguiente nombra como prev), el tercero comprueba la prueba de Bitcoin",nyet:"El primer sello aún no se ha publicado.",nreach:"El registro sellado no se pudo leer ahora.",h_:"h"}};
+let SEAL=null;
+const ts=k=>(TS[L]&&TS[L][k])||TS.en[k]||k;
+const sesc=x=>String(x==null?"":x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function renderSeal(){
+  const el=document.getElementById("seal");if(!el)return;
+  if(!SEAL){el.innerHTML="";return;}
+  const I=SEAL.index;
+  if(!I){el.innerHTML=`<h2>${ts("h")}</h2><p class="sub">${SEAL.error&&SEAL.error!=="not_published_yet"?ts("nreach"):ts("nyet")}</p>`;return;}
+  const c=I.counts||{},lag=(I.lag_h||{}).median;const repo=SEAL.repo,raw=SEAL.raw;
+  let h=`<h2>${ts("h")}</h2><p class="sub" style="white-space:normal">${sesc(ts("intro").replace("{d}",(I.started_utc||"").slice(0,10)))}</p>`;
+  h+=`<div class="cards">`+[[c.versions,ts("v")],[c.batches,ts("b")],[c.bitcoin,ts("btc")],[c.pending,ts("pend")],[lag==null?"—":lag+" "+ts("h_"),ts("lag")]].map(x=>`<div class="card"><div class="v">${sesc(x[0]==null?"—":x[0])}</div><div class="k">${x[1]}</div></div>`).join("")+`</div>`;
+  const S=I.sources||{};const B={};(I.batches||[]).forEach(b=>B[b.path]=b);
+  h+=`<div style="overflow-x:auto;margin-top:12px;border-radius:16px;background:var(--panel)"><table class="sl"><tr><th>${ts("src")}</th><th>${ts("kind")}</th><th>${ts("n")}</th><th>${ts("when")}</th><th>${ts("fp")}</th><th>${ts("links")}</th></tr>`;
+  (I.order||Object.keys(S)).filter(id=>S[id]).forEach(id=>{const s=S[id],l=s.last||{};const b=B[l.batch]||{};
+    h+=`<tr><td>${sesc((L==="tr"&&s.label_tr)||s.label||id)}</td><td>${ts(s.kind)}</td><td>${sesc(s.versions||0)}</td><td class="h nw">${sesc((l.commit_utc||"").replace("T"," ").replace("Z",""))}<br>${sesc((l.sealed_utc||"").replace("T"," ").replace("Z",""))}</td><td class="h" title="${sesc(l.sha256)}">${sesc((l.sha256||"").slice(0,16))}…</td><td>`+
+      (l.commit?`<a href="${repo}/blob/${sesc(l.commit)}/${sesc(s.path)}" target="_blank" rel="noopener">${ts("file")}</a> · <a href="${raw}/seal-data/${sesc(l.batch)}" target="_blank" rel="noopener">${ts("batch")}</a> · <a href="${raw}/seal-data/${sesc(l.batch)}.ots">${ts("proof")}</a>${b.ots==="complete"?" ✓":""}`:"—")+`</td></tr>`;});
+  h+=`</table></div><p class="sub" style="margin-top:12px">${ts("how")}:</p><div class="code">${(I.verify||[]).map(sesc).join("\n")}</div>`;
+  el.innerHTML=h;
+}
+async function loadSeal(){try{const r=await fetch("/api/seals");SEAL=await r.json();}catch(e){SEAL={index:null,error:"x"};}renderSeal();}
+function setLang(l){L=l;render();renderSeal();}
 document.getElementById("in_loc").addEventListener("change",e=>{ST.loc=e.target.value;save();render();});
 document.getElementById("in_c").addEventListener("change",e=>{const v=parseFloat(e.target.value);if(v>=0){ST.c=v;save();render();}});
 document.getElementById("in_l").addEventListener("change",e=>{const v=parseFloat(e.target.value);if(v>0){ST.l=v;save();render();}});
 async function load(){try{const r=await fetch("/api/decisions");DATA=await r.json();}catch(e){DATA={errors:{latest:"x"}};}render();}
-render();load();setInterval(load,30*60*1000);
+render();load();loadSeal();setInterval(load,30*60*1000);
 </script>
 </body>
 </html>
