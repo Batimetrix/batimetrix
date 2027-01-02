@@ -1,0 +1,95 @@
+{
+ "entries": [
+  {
+   "branch": "main",
+   "bytes": 169698,
+   "commit": "469ed3de8fe31ba570b0b8eb9fa204f93b68e967",
+   "commit_utc": "2027-01-02T07:20:23Z",
+   "kind": "forecast",
+   "path": "waves_blacksea.json",
+   "sealed_utc": "2027-01-02T11:59:55Z",
+   "sha256": "34965ece9f9cdd3e4d44561e87e25e5b50cd8e0d8b60d9a708da9a94253c98a4",
+   "source": "bs_waves"
+  },
+  {
+   "branch": "main",
+   "bytes": 168105,
+   "commit": "413f0d2e30ca83b0145fff904be8d02cd2624401",
+   "commit_utc": "2027-01-02T11:59:18Z",
+   "kind": "forecast",
+   "path": "waves_blacksea.json",
+   "sealed_utc": "2027-01-02T11:59:55Z",
+   "sha256": "94187a903444272c513804104e523549b92e72825c8a918d63edbb0e25bb7d47",
+   "source": "bs_waves"
+  },
+  {
+   "branch": "data",
+   "bytes": 72131,
+   "commit": "7e1fb0ad96a417ce31fd02a1cef99052f8e39536",
+   "commit_utc": "2027-01-02T07:20:26Z",
+   "kind": "forecast",
+   "path": "departure_log.csv",
+   "sealed_utc": "2027-01-02T11:59:55Z",
+   "sha256": "4fb7e15976298ce4a01dd90967ed8077654281f198ad60a4b77652e00e87e6df",
+   "source": "bs_departures"
+  },
+  {
+   "branch": "data",
+   "bytes": 74452,
+   "commit": "e4826b0ae0324c5d49bb2d3b1982276ce90e03fe",
+   "commit_utc": "2027-01-02T11:59:22Z",
+   "kind": "forecast",
+   "path": "departure_log.csv",
+   "sealed_utc": "2027-01-02T11:59:55Z",
+   "sha256": "4f12eb3741412763058c25487577118bdb6b046debaf0fda88351708150a7c1f",
+   "source": "bs_departures"
+  },
+  {
+   "branch": "ais-baltic",
+   "bytes": 24752,
+   "commit": "9e7a0946d3cd47a120c9e3b10c92960a51de8675",
+   "commit_utc": "2027-01-02T07:19:07Z",
+   "kind": "forecast",
+   "path": "forecasts/latest.json",
+   "sealed_utc": "2027-01-02T11:59:55Z",
+   "sha256": "26f13ed5fd533b8360a9f1c62fc741f831805b636f19df70759d5e77432864c9",
+   "source": "baltic"
+  },
+  {
+   "branch": "oceania-data",
+   "bytes": 10039,
+   "commit": "ca501760d1c3962e57b457d13b89b0bba7ea1748",
+   "commit_utc": "2027-01-02T10:19:34Z",
+   "kind": "forecast",
+   "path": "cook/latest.json",
+   "sealed_utc": "2027-01-02T11:59:55Z",
+   "sha256": "0c987e1c52cf8a62133b8ee059aa47484d5554f35123cc1ca446f38de28f9533",
+   "source": "cook"
+  },
+  {
+   "branch": "oceania-data",
+   "bytes": 115427,
+   "commit": "ca501760d1c3962e57b457d13b89b0bba7ea1748",
+   "commit_utc": "2027-01-02T10:19:34Z",
+   "kind": "forecast",
+   "path": "tides/latest.json",
+   "sealed_utc": "2027-01-02T11:59:55Z",
+   "sha256": "3c506524abcedeb566b3a74a0e9d578e02e45af5bb99030f728ff07491a96714",
+   "source": "tides"
+  },
+  {
+   "branch": "ais-baltic",
+   "bytes": 132503,
+   "commit": "9e7a0946d3cd47a120c9e3b10c92960a51de8675",
+   "commit_utc": "2027-01-02T07:19:07Z",
+   "kind": "record",
+   "path": "winter/latest.json",
+   "sealed_utc": "2027-01-02T11:59:55Z",
+   "sha256": "b7fd844f7394ea80f2754d70b23ec2ef7de718d0b5c97f03dde202737c845938",
+   "source": "ice"
+  }
+ ],
+ "made_utc": "2027-01-02T11:59:55Z",
+ "prev": "60a5865fd545df00346b58c5c2a1793fdfefbb67b481285070be90323e30357c",
+ "schema": "tirion.seal-batch/1"
+}
