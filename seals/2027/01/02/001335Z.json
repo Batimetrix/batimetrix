@@ -1,0 +1,51 @@
+{
+ "entries": [
+  {
+   "branch": "decisions-data",
+   "bytes": 82422,
+   "commit": "bb2638231d97e9399d608f41d90eefa6bad27858",
+   "commit_utc": "2027-01-02T00:05:44Z",
+   "kind": "forecast",
+   "path": "latest.json",
+   "sealed_utc": "2027-01-02T00:13:35Z",
+   "sha256": "a4c72ba50e2c50a3765f5842ca16c74b7287344c409ec131e9198e6f7570d241",
+   "source": "decisions"
+  },
+  {
+   "branch": "chile-data",
+   "bytes": 6489,
+   "commit": "3f7e53744b2c70bb78c07e2f359340982d4c80d7",
+   "commit_utc": "2027-01-02T00:13:08Z",
+   "kind": "record",
+   "path": "events/score.json",
+   "sealed_utc": "2027-01-02T00:13:35Z",
+   "sha256": "006dee67cfce6f632cf7c13f65e1ac91111fcac6dedb1b3e9d712bfc0ae94e2e",
+   "source": "chile_score"
+  },
+  {
+   "branch": "decisions-data",
+   "bytes": 4855,
+   "commit": "bb2638231d97e9399d608f41d90eefa6bad27858",
+   "commit_utc": "2027-01-02T00:05:44Z",
+   "kind": "record",
+   "path": "verification.json",
+   "sealed_utc": "2027-01-02T00:13:35Z",
+   "sha256": "71e4b37daef2c96baf8bb876aa963e9a3e447618b69920cdabb0370c3eeb2c46",
+   "source": "verification"
+  },
+  {
+   "branch": "ontology-data",
+   "bytes": 63672,
+   "commit": "6a4995e6f7dd9f55108c2a29498dae6f1ecb53ce",
+   "commit_utc": "2027-01-01T23:48:48Z",
+   "kind": "check",
+   "path": "competency/latest.json",
+   "sealed_utc": "2027-01-02T00:13:35Z",
+   "sha256": "8c41d97c38f285568c466e1413e4d3b75cdf82e8a4aa6e75378d6f67e4f78515",
+   "source": "checks"
+  }
+ ],
+ "made_utc": "2027-01-02T00:13:35Z",
+ "prev": "e80df728833e47d34de08b7b4ea02460e788ecd7a6133a166a3c7ba86dfbe28e",
+ "schema": "tirion.seal-batch/1"
+}
