@@ -1,6 +1,6 @@
 {
  "schema": "tirion.seals/1",
- "made_utc": "2027-01-02T11:59:55Z",
+ "made_utc": "2027-01-02T12:39:58Z",
  "started_utc": "2027-01-01T23:45:36Z",
  "method": "SHA-256 of the exact bytes of each version, batched, each batch chained to the one before and stamped with OpenTimestamps (Bitcoin). Only hashes are sent to the calendars.",
  "verify": [
@@ -25,10 +25,10 @@
   "checks"
  ],
  "counts": {
-  "versions": 32,
-  "batches": 6,
+  "versions": 37,
+  "batches": 7,
   "bitcoin": 5,
-  "pending": 1,
+  "pending": 2,
   "unstamped": 0
  },
  "lag_h": {
@@ -72,14 +72,14 @@
   },
   "baltic": {
    "last": {
-    "commit": "9e7a0946d3cd47a120c9e3b10c92960a51de8675",
-    "commit_utc": "2027-01-02T07:19:07Z",
-    "sha256": "26f13ed5fd533b8360a9f1c62fc741f831805b636f19df70759d5e77432864c9",
-    "bytes": 24752,
-    "sealed_utc": "2027-01-02T11:59:55Z",
-    "batch": "seals/2027/01/02/115955Z.json"
+    "commit": "93bdc6a3705fdf7dbecb3dd197212d361191ff1a",
+    "commit_utc": "2027-01-02T12:39:35Z",
+    "sha256": "beb09e6c7f8f95a2d859fcb8cc469e49031597f17884d449a0643417c3a9adbd",
+    "bytes": 24931,
+    "sealed_utc": "2027-01-02T12:39:58Z",
+    "batch": "seals/2027/01/02/123958Z.json"
    },
-   "versions": 2,
+   "versions": 3,
    "branch": "ais-baltic",
    "path": "forecasts/latest.json",
    "kind": "forecast",
@@ -88,14 +88,14 @@
   },
   "chile": {
    "last": {
-    "commit": "b6a23d49c359b025ae7067bd56d2607f3c690d97",
-    "commit_utc": "2027-01-02T02:55:31Z",
-    "sha256": "13fffdb427abfe4913be2404ef8c3d358070554af010971caf00d63ef2040a46",
-    "bytes": 50127,
-    "sealed_utc": "2027-01-02T02:55:57Z",
-    "batch": "seals/2027/01/02/025557Z.json"
+    "commit": "0c2fbd5d31c084d56c7c51638d835228b42286aa",
+    "commit_utc": "2027-01-02T12:01:08Z",
+    "sha256": "3c013d4022f6cb2cd7376e17f74ff0726692d6feae6d9018cc9101c6d2c33163",
+    "bytes": 51914,
+    "sealed_utc": "2027-01-02T12:39:58Z",
+    "batch": "seals/2027/01/02/123958Z.json"
    },
-   "versions": 2,
+   "versions": 3,
    "branch": "chile-data",
    "path": "latest.json",
    "kind": "forecast",
@@ -104,14 +104,14 @@
   },
   "decisions": {
    "last": {
-    "commit": "964eb0954e9fc86b289ceb824296c5aac4e0ddfd",
-    "commit_utc": "2027-01-02T04:09:54Z",
-    "sha256": "14543e273b6de39247e94bebd55e97fd8adbae3d9f419236cc7ab4643c03cb62",
-    "bytes": 79901,
-    "sealed_utc": "2027-01-02T04:10:21Z",
-    "batch": "seals/2027/01/02/041021Z.json"
+    "commit": "b3a0bfd2658eef11f571878a7676fc985b810e47",
+    "commit_utc": "2027-01-02T12:27:20Z",
+    "sha256": "c8ac661c14c08fa6e20f4acee64c5b41d9230143d77cb0ac739109e6aecd401c",
+    "bytes": 80668,
+    "sealed_utc": "2027-01-02T12:39:58Z",
+    "batch": "seals/2027/01/02/123958Z.json"
    },
-   "versions": 3,
+   "versions": 4,
    "branch": "decisions-data",
    "path": "latest.json",
    "kind": "forecast",
@@ -200,14 +200,14 @@
   },
   "verification": {
    "last": {
-    "commit": "964eb0954e9fc86b289ceb824296c5aac4e0ddfd",
-    "commit_utc": "2027-01-02T04:09:54Z",
-    "sha256": "e974c1cc7507a45aad31852c4afa02cc3e7d74ae475dc9445422f77c9a0a22e4",
+    "commit": "b3a0bfd2658eef11f571878a7676fc985b810e47",
+    "commit_utc": "2027-01-02T12:27:20Z",
+    "sha256": "c000463a407f43803eccff8dfb879da3509dadfb4a0d9fbd7cbe71965b634ea2",
     "bytes": 4971,
-    "sealed_utc": "2027-01-02T04:10:21Z",
-    "batch": "seals/2027/01/02/041021Z.json"
+    "sealed_utc": "2027-01-02T12:39:58Z",
+    "batch": "seals/2027/01/02/123958Z.json"
    },
-   "versions": 3,
+   "versions": 4,
    "branch": "decisions-data",
    "path": "verification.json",
    "kind": "record",
@@ -216,14 +216,14 @@
   },
   "ice": {
    "last": {
-    "commit": "9e7a0946d3cd47a120c9e3b10c92960a51de8675",
-    "commit_utc": "2027-01-02T07:19:07Z",
-    "sha256": "b7fd844f7394ea80f2754d70b23ec2ef7de718d0b5c97f03dde202737c845938",
+    "commit": "93bdc6a3705fdf7dbecb3dd197212d361191ff1a",
+    "commit_utc": "2027-01-02T12:39:35Z",
+    "sha256": "263a3eab93083c5c32a79cd7f07846ff25c56bd9d35cb84a7f3bbf8178d60d4d",
     "bytes": 132503,
-    "sealed_utc": "2027-01-02T11:59:55Z",
-    "batch": "seals/2027/01/02/115955Z.json"
+    "sealed_utc": "2027-01-02T12:39:58Z",
+    "batch": "seals/2027/01/02/123958Z.json"
    },
-   "versions": 2,
+   "versions": 3,
    "branch": "ais-baltic",
    "path": "winter/latest.json",
    "kind": "record",
@@ -317,9 +317,78 @@
    "prev": "60a5865fd545df00346b58c5c2a1793fdfefbb67b481285070be90323e30357c",
    "ots": "pending",
    "stamped_utc": "2027-01-02T11:59:55Z"
+  },
+  {
+   "path": "seals/2027/01/02/123958Z.json",
+   "made_utc": "2027-01-02T12:39:58Z",
+   "entries": 5,
+   "sha256": "396ee2518cfdaa9a3f53b149b94bd52952926895bf89bb416fd9bd0c6e6df351",
+   "prev": "ff0aef7d6515640eb5f53f40736c73f1319ccd42726e4ded61e6bd3abf76cf35",
+   "ots": "pending",
+   "stamped_utc": "2027-01-02T12:39:58Z"
   }
  ],
  "recent": [
+  {
+   "batch": "seals/2027/01/02/123958Z.json",
+   "branch": "ais-baltic",
+   "bytes": 132503,
+   "commit": "93bdc6a3705fdf7dbecb3dd197212d361191ff1a",
+   "commit_utc": "2027-01-02T12:39:35Z",
+   "kind": "record",
+   "path": "winter/latest.json",
+   "sealed_utc": "2027-01-02T12:39:58Z",
+   "sha256": "263a3eab93083c5c32a79cd7f07846ff25c56bd9d35cb84a7f3bbf8178d60d4d",
+   "source": "ice"
+  },
+  {
+   "batch": "seals/2027/01/02/123958Z.json",
+   "branch": "decisions-data",
+   "bytes": 4971,
+   "commit": "b3a0bfd2658eef11f571878a7676fc985b810e47",
+   "commit_utc": "2027-01-02T12:27:20Z",
+   "kind": "record",
+   "path": "verification.json",
+   "sealed_utc": "2027-01-02T12:39:58Z",
+   "sha256": "c000463a407f43803eccff8dfb879da3509dadfb4a0d9fbd7cbe71965b634ea2",
+   "source": "verification"
+  },
+  {
+   "batch": "seals/2027/01/02/123958Z.json",
+   "branch": "decisions-data",
+   "bytes": 80668,
+   "commit": "b3a0bfd2658eef11f571878a7676fc985b810e47",
+   "commit_utc": "2027-01-02T12:27:20Z",
+   "kind": "forecast",
+   "path": "latest.json",
+   "sealed_utc": "2027-01-02T12:39:58Z",
+   "sha256": "c8ac661c14c08fa6e20f4acee64c5b41d9230143d77cb0ac739109e6aecd401c",
+   "source": "decisions"
+  },
+  {
+   "batch": "seals/2027/01/02/123958Z.json",
+   "branch": "chile-data",
+   "bytes": 51914,
+   "commit": "0c2fbd5d31c084d56c7c51638d835228b42286aa",
+   "commit_utc": "2027-01-02T12:01:08Z",
+   "kind": "forecast",
+   "path": "latest.json",
+   "sealed_utc": "2027-01-02T12:39:58Z",
+   "sha256": "3c013d4022f6cb2cd7376e17f74ff0726692d6feae6d9018cc9101c6d2c33163",
+   "source": "chile"
+  },
+  {
+   "batch": "seals/2027/01/02/123958Z.json",
+   "branch": "ais-baltic",
+   "bytes": 24931,
+   "commit": "93bdc6a3705fdf7dbecb3dd197212d361191ff1a",
+   "commit_utc": "2027-01-02T12:39:35Z",
+   "kind": "forecast",
+   "path": "forecasts/latest.json",
+   "sealed_utc": "2027-01-02T12:39:58Z",
+   "sha256": "beb09e6c7f8f95a2d859fcb8cc469e49031597f17884d449a0643417c3a9adbd",
+   "source": "baltic"
+  },
   {
    "batch": "seals/2027/01/02/115955Z.json",
    "branch": "ais-baltic",
