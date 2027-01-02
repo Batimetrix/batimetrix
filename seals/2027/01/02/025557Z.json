@@ -1,0 +1,18 @@
+{
+ "entries": [
+  {
+   "branch": "chile-data",
+   "bytes": 50127,
+   "commit": "b6a23d49c359b025ae7067bd56d2607f3c690d97",
+   "commit_utc": "2027-01-02T02:55:31Z",
+   "kind": "forecast",
+   "path": "latest.json",
+   "sealed_utc": "2027-01-02T02:55:57Z",
+   "sha256": "13fffdb427abfe4913be2404ef8c3d358070554af010971caf00d63ef2040a46",
+   "source": "chile"
+  }
+ ],
+ "made_utc": "2027-01-02T02:55:57Z",
+ "prev": "dfc7205cf0159252adf15c95f62c3b2706cd721ed7f19258e83310c029b6d2b0",
+ "schema": "tirion.seal-batch/1"
+}

@@ -1,6 +1,6 @@
 {
  "schema": "tirion.seals/1",
- "made_utc": "2027-01-02T01:59:23Z",
+ "made_utc": "2027-01-02T02:55:57Z",
  "started_utc": "2027-01-01T23:45:36Z",
  "method": "SHA-256 of the exact bytes of each version, batched, each batch chained to the one before and stamped with OpenTimestamps (Bitcoin). Only hashes are sent to the calendars.",
  "verify": [
@@ -25,14 +25,14 @@
   "checks"
  ],
  "counts": {
-  "versions": 20,
-  "batches": 3,
+  "versions": 21,
+  "batches": 4,
   "bitcoin": 2,
-  "pending": 1,
+  "pending": 2,
   "unstamped": 0
  },
  "lag_h": {
-  "median": 0.13,
+  "median": 0.01,
   "max": 0.41,
   "days": 30
  },
@@ -88,14 +88,14 @@
   },
   "chile": {
    "last": {
-    "commit": "d81c10b9b48988ddc36da8bde229f0521696cc87",
-    "commit_utc": "2027-01-01T23:14:42Z",
-    "sha256": "f5bb2a355b1ae44dfa9af68d57837988d02e5b3acab362edb3f69832d679837d",
-    "bytes": 50577,
-    "sealed_utc": "2027-01-01T23:45:36Z",
-    "batch": "seals/2027/01/01/234536Z.json"
+    "commit": "b6a23d49c359b025ae7067bd56d2607f3c690d97",
+    "commit_utc": "2027-01-02T02:55:31Z",
+    "sha256": "13fffdb427abfe4913be2404ef8c3d358070554af010971caf00d63ef2040a46",
+    "bytes": 50127,
+    "sealed_utc": "2027-01-02T02:55:57Z",
+    "batch": "seals/2027/01/02/025557Z.json"
    },
-   "versions": 1,
+   "versions": 2,
    "branch": "chile-data",
    "path": "latest.json",
    "kind": "forecast",
@@ -290,9 +290,30 @@
    "prev": "5a5c6faab304991b4038ab376bd1a608f1b6f5d1db487dbe4f73b3328f6162b3",
    "ots": "pending",
    "stamped_utc": "2027-01-02T01:59:23Z"
+  },
+  {
+   "path": "seals/2027/01/02/025557Z.json",
+   "made_utc": "2027-01-02T02:55:57Z",
+   "entries": 1,
+   "sha256": "772b34766fab434b2e8e8c47efeca92add093e9ef9ab537e4889919c18682c31",
+   "prev": "dfc7205cf0159252adf15c95f62c3b2706cd721ed7f19258e83310c029b6d2b0",
+   "ots": "pending",
+   "stamped_utc": "2027-01-02T02:55:57Z"
   }
  ],
  "recent": [
+  {
+   "batch": "seals/2027/01/02/025557Z.json",
+   "branch": "chile-data",
+   "bytes": 50127,
+   "commit": "b6a23d49c359b025ae7067bd56d2607f3c690d97",
+   "commit_utc": "2027-01-02T02:55:31Z",
+   "kind": "forecast",
+   "path": "latest.json",
+   "sealed_utc": "2027-01-02T02:55:57Z",
+   "sha256": "13fffdb427abfe4913be2404ef8c3d358070554af010971caf00d63ef2040a46",
+   "source": "chile"
+  },
   {
    "batch": "seals/2027/01/02/015923Z.json",
    "branch": "oceania-data",
