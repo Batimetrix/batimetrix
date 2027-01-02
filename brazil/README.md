@@ -1,6 +1,6 @@
 # Brazil waiting-to-berth ledger
 
-Issued 2027-01-01T21:43:29Z. Latest full year 2025.
+Issued 2027-01-02T16:16:00Z. Latest full year 2025.
 
 - Sea ports: 43,858 berthings, 107,865 ship-days at anchor (296 ship-years), mean 59.0 h per call.
 - All installations: 94,104 berthings, 161,824 ship-days.
