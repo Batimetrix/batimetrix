@@ -12,7 +12,7 @@ on:
   workflow_run:
     workflows: ["Refresh Black Sea forecast", "Baltic forecast log", "Chile port-closure risk",
                 "Chile port reports (Camport check)", "Ensemble decisions", "Oceania data",
-                "Danish AIS waits", "Ontology check"]
+                "Danish AIS waits", "Ontology check", "Satellite wave check"]
     types: [completed]
   schedule:
     - cron: "52 */6 * * *"

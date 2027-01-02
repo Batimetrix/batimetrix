@@ -1,0 +1,91 @@
+# Black Sea wave forecasts checked against satellite altimeters (sat_truth.py): the along-track wave
+# heights of Copernicus Marine WAVE_GLO_PHY_SWH_L3_NRT_014_001 (about 3 hours after each pass) are
+# collocated with the Black Sea bulletin's route points and matched with every forecast version in
+# main's history that was issued before the pass. Saves passes.jsonl, matchups.jsonl and latest.json
+# on the "sat-data" branch, which /api/sat, the bulletin and the daily check (K8) read.
+name: Satellite wave check
+
+on:
+  push:
+    branches: [main]
+    paths: ["sat_truth.py", ".github/workflows/sat_truth.yml"]
+  schedule:
+    - cron: "19 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write      # heartbeat.py starts runs that GitHub's scheduler skipped
+
+concurrency:
+  group: sat-data
+  cancel-in-progress: false
+
+jobs:
+  sat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0      # every issued version of waves_blacksea.json is in main's history
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install "copernicusmarine>=2.5,<3" numpy pandas
+
+      - name: Open the sat-data branch
+        run: |
+          if git ls-remote --exit-code --heads origin sat-data >/dev/null 2>&1; then
+            git fetch -q origin sat-data:sat-data
+            git worktree add satbranch sat-data
+          else
+            git worktree add --detach satbranch
+            cd satbranch
+            git checkout -q --orphan sat-data
+            git rm -rfq . || true
+          fi
+
+      - name: Collocate the satellite passes with the issued forecasts
+        env:
+          COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUS_USERNAME }}
+          COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUS_PASSWORD }}
+        run: |
+          git fetch -q origin main
+          python sat_truth.py --out satbranch --hours 36
+
+      - name: Save it on the sat-data branch
+        run: |
+          cd satbranch
+          cat > README.md <<'MD'
+          # sat-data
+          Written by .github/workflows/sat_truth.yml (sat_truth.py). Generated using E.U. Copernicus
+          Marine Service Information (WAVE_GLO_PHY_SWH_L3_NRT_014_001, filtered VAVH).
+          passes.jsonl: one line per satellite pass near a Black Sea route point (median of the pass's
+          measurements within 15 km). matchups.jsonl: each pass against every forecast version issued
+          before it (commit of waves_blacksea.json on main, lead in hours). latest.json: the scores.
+          A measured bias is reported, never applied to the forecasts.
+          MD
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md latest.json
+          [ -f passes.jsonl ] && git add passes.jsonl
+          [ -f matchups.jsonl ] && git add matchups.jsonl
+          git commit -q -m "Satellite wave check" || exit 0
+          for i in 1 2 3; do
+            git push -q origin sat-data && exit 0
+            git pull -q --rebase origin sat-data || true
+            sleep 5
+          done
+          exit 1
+
+      - name: Start missed scheduled runs (heartbeat)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+        run: python3 heartbeat.py

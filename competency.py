@@ -33,6 +33,7 @@ import gzip
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import time
@@ -1521,6 +1522,164 @@ def cq_crosswalk(site, ctx):
 
 
 SEAL_RAW = os.environ.get("SEAL_RAW", "https://raw.githubusercontent.com/Batimetrix/batimetrix")
+SAT_RAW = os.environ.get("SAT_RAW", SEAL_RAW + "/sat-data")
+SAT_RULES = {"radius_km": 15.0, "min_n": 3, "end_km": 30.0, "max_lead_h": 120, "window_d": 30}
+SAT_LEADS = [("0-24", 0, 24), ("24-48", 24, 48), ("48-72", 48, 72), ("72-120", 72, 120)]
+SAT_WEAK_H, SAT_FAIL_H = 30, 72       # sat_truth.yml runs every 6 hours
+SAT_VERDICT_N = 30
+SAT_SAMPLE = 6
+
+
+def _km(a, b):
+    la1, lo1, la2, lo2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 2 * 6371.0 * math.asin(math.sqrt(h))
+
+
+def _fc_at(data, route, idx, t):
+    """Hs (m) of one forecast version at a route point and time, written again here (not imported)."""
+    r = (data.get("routes") or {}).get(route) or {}
+    ts = [p(x) for x in r.get("times") or []]
+    hs = r.get("hs") or []
+    for k in range(len(ts) - 1):
+        if ts[k] <= t <= ts[k + 1]:
+            w = (t - ts[k]).total_seconds() / (ts[k + 1] - ts[k]).total_seconds()
+            return (hs[k][idx] + w * (hs[k + 1][idx] - hs[k][idx])) / 10.0
+    return None
+
+
+def _sat_scores(ms):
+    out = {}
+    for name, lo, hi in SAT_LEADS:
+        xs = [m for m in ms if lo <= m["lead_h"] < hi]
+        if not xs:
+            out[name] = {"n": 0}
+            continue
+        d = [m["hs_fc"] - m["hs_sat"] for m in xs]
+        out[name] = {"n": len(xs), "bias_m": sum(d) / len(d), "rmse_m": math.sqrt(sum(x * x for x in d) / len(d))}
+    return out
+
+
+def cq_sat_check(site, ctx):
+    """K8: the Black Sea wave forecasts against what satellite altimeters measured. The scores are
+    recomputed here from matchups.jsonl; a sample of forecast values is read again from the issued
+    waves_blacksea.json at its commit; every matchup keeps the rules (issued before the pass, lead,
+    distance, away from the ends of the route)."""
+    api = site.get("/api/sat")
+    r = api.get("report")
+    if not r:
+        err = api.get("error") or "none"
+        chk = [check("the satellite check is published", False, err)]
+        ans = {"en": "The satellite check is not published yet: sat_truth.yml makes it on its first run.",
+               "tr": "Uydu kontrolü henüz yayımlanmadı: sat_truth.yml ilk çalışmasında üretir."}
+        return ("weak" if err == "not_published_yet" else "fail"), ans, chk, {"call": "/api/sat"}
+    made = p(r.get("made_utc"))
+    age_h = (now_utc() - made).total_seconds() / 3600 if made else None
+    n_total = (r.get("counts") or {}).get("matchups") or 0
+    read_err = None
+    try:
+        lines = [json.loads(l) for l in _get_bytes(f"{SAT_RAW}/matchups.jsonl").decode().splitlines() if l.strip()]
+        passes = [json.loads(l) for l in _get_bytes(f"{SAT_RAW}/passes.jsonl").decode().splitlines() if l.strip()]
+    except Exception as e:  # noqa
+        lines, passes, read_err = [], [], f"{type(e).__name__}"
+    # the file only grows: the report was made from its first n_total lines
+    ms = lines[:n_total]
+    short = not read_err and len(lines) < n_total
+    pkey = {f"{c['mission']}|{c['route']}|{c['pt']}|{c['t']}": c for c in passes}
+    rules_bad, dup = [], set()
+    for m in ms:
+        key = (m.get("pass"), m.get("commit"))
+        if key in dup:
+            rules_bad.append(f"twice: {m.get('pass')}")
+        dup.add(key)
+        c = pkey.get(m.get("pass"))
+        t, g = p(m.get("t")), p(m.get("generated_utc"))
+        lead = (t - g).total_seconds() / 3600 if t and g else None
+        if c is None:
+            rules_bad.append(f"no pass {m.get('pass')}")
+        elif abs(c["hs"] - m["hs_sat"]) > 1e-6 or (c.get("n") or 0) < SAT_RULES["min_n"]:
+            rules_bad.append(f"measured value {m.get('pass')}")
+        elif _km((c["lat"], c["lon"]), (c["pt_lat"], c["pt_lon"])) > SAT_RULES["radius_km"]:
+            rules_bad.append(f"too far {m.get('pass')}")
+        if lead is None or lead < 0 or lead > SAT_RULES["max_lead_h"] or abs(lead - m["lead_h"]) > 0.05:
+            rules_bad.append(f"lead {m.get('pass')} {m.get('lead_h')}")
+        if len(rules_bad) > 20:
+            break
+    # a sample of forecast values, read again from the file as issued
+    sample, fc_bad, ends_bad, file_err = [], [], [], []
+    for m in sorted(ms, key=lambda m: m["t"], reverse=True):
+        if m["commit"] not in {x["commit"] for x in sample}:
+            sample.append(m)
+        if len(sample) >= SAT_SAMPLE:
+            break
+    for m in sample:
+        try:
+            data = json.loads(_get_bytes(f"{SEAL_RAW}/{m['commit']}/waves_blacksea.json"))
+        except Exception as e:  # noqa
+            file_err.append(f"{m['commit'][:10]}: {type(e).__name__}")
+            continue
+        if data.get("generated_utc") and p(data["generated_utc"]) != p(m["generated_utc"]):
+            fc_bad.append(f"{m['commit'][:10]} issued {data.get('generated_utc')}")
+            continue
+        pts = ((data.get("routes") or {}).get(m["route"]) or {}).get("pts") or []
+        if m["pt"] >= len(pts):
+            fc_bad.append(f"{m['commit'][:10]} no point {m['pt']}")
+            continue
+        along = sum(_km(a, b) for a, b in zip(pts[:m["pt"]], pts[1:m["pt"] + 1]))
+        total = sum(_km(a, b) for a, b in zip(pts, pts[1:]))
+        if along < SAT_RULES["end_km"] or total - along < SAT_RULES["end_km"]:
+            ends_bad.append(f"{m['route']} {m['pt']}")
+        fc = _fc_at(data, m["route"], m["pt"], p(m["t"]))
+        if fc is None or abs(fc - m["hs_fc"]) > 0.011:
+            fc_bad.append(f"{m['commit'][:10]} {m['route']}#{m['pt']}: {m['hs_fc']} vs {fc if fc is None else round(fc, 3)}")
+    # the scores, recomputed
+    recent = [m for m in ms if made and made - p(m["t"]) <= timedelta(days=SAT_RULES["window_d"])]
+    mine, theirs, score_bad = _sat_scores(recent), r.get("scores_30d") or {}, []
+    for name, _, _ in SAT_LEADS:
+        a, b = mine[name], theirs.get(name) or {}
+        if a["n"] != (b.get("n") or 0) or (a["n"] and (abs(a["bias_m"] - b["bias_m"]) > 0.002 or abs(a["rmse_m"] - b["rmse_m"]) > 0.002)):
+            score_bad.append(f"{name}: site n={b.get('n')} bias={b.get('bias_m')}, here n={a['n']} bias={round(a.get('bias_m', 0), 3)}")
+    n48 = mine["0-24"]["n"] + mine["24-48"]["n"]
+    v = r.get("verdict") or {}
+    want = "measured" if n48 >= SAT_VERDICT_N else "too_few"
+    bias48 = ((mine["0-24"].get("bias_m", 0) * mine["0-24"]["n"] + mine["24-48"].get("bias_m", 0) * mine["24-48"]["n"]) / n48) if n48 else None
+    verdict_ok = v.get("status") == want and (want == "too_few" or abs((v.get("bias_m") or 0) - bias48) <= 0.002)
+    rules_same = all((r.get("method") or {}).get(k) == x for k, x in SAT_RULES.items())
+    checks = [check(f"the check is at most {SAT_FAIL_H} h old (it runs every 6 hours)", age_h is not None and age_h <= SAT_FAIL_H,
+                    "—" if age_h is None else f"{age_h:.1f} h"),
+              check("it uses the same rules as this check", rules_same, json.dumps({k: (r.get("method") or {}).get(k) for k in SAT_RULES})),
+              check("the record could be read and holds every matchup the report counts", not read_err and not short,
+                    read_err or f"{len(lines)} lines, report counts {n_total}"),
+              check("every matchup keeps the rules: a real pass, at least 3 measurements within 15 km, issued before it",
+                    not rules_bad, "; ".join(rules_bad[:3]) or f"{len(ms)} matchups"),
+              check("forecast values read again from the file as issued agree", not fc_bad and not file_err,
+                    "; ".join((fc_bad + file_err)[:3]) or f"{len(sample)} versions checked"),
+              check("no matchup is at a port approach (within 30 km of a route end)", not ends_bad, "; ".join(ends_bad[:3])),
+              check("the scores are what the matchups give (recomputed here)", not score_bad, "; ".join(score_bad[:2])),
+              check("the verdict follows from the numbers", verdict_ok, f"{v.get('status')} (here {want}, {n48} within 48 h)")]
+    weak_checks = [check(f"the check ran within {SAT_WEAK_H} h", age_h is not None and age_h <= SAT_WEAK_H,
+                         "—" if age_h is None else f"{age_h:.1f} h"),
+                   check("at least one satellite's measurements came through on the last run", (api.get("missions_read") or 0) > 0,
+                         f"{api.get('missions_read')} missions"),
+                   check(f"at least {SAT_VERDICT_N} matchups within 48 h of issue, enough for a verdict", n48 >= SAT_VERDICT_N, f"{n48}")]
+    status = status_of(checks, weak=not all(c["ok"] for c in weak_checks))
+    s24 = mine["24-48"]
+    if want == "measured":
+        side_en, side_tr = ("higher", "yüksek") if bias48 > 0 else ("lower", "düşük")
+        en = (f"Within 48 h of issue the Black Sea wave forecasts were on average {abs(bias48):.2f} m {side_en} than the satellites "
+              f"measured ({n48} matchups over {SAT_RULES['window_d']} days"
+              + (f"; 24-48 h ahead RMSE {s24['rmse_m']:.2f} m" if s24["n"] else "") + "). Reported, not applied.")
+        tr = (f"Yayımdan sonraki 48 saat içinde Karadeniz dalga tahminleri uyduların ölçtüğünden ortalama {abs(bias48):.2f} m daha {side_tr} "
+              f"çıktı ({SAT_RULES['window_d']} günde {n48} eşleşme"
+              + (f"; 24-48 saat öncesi RMSE {s24['rmse_m']:.2f} m" if s24["n"] else "") + "). Yalnızca raporlanır, uygulanmaz.")
+        tr = re.sub(r"(\d)\.(\d)", r"\1,\2", tr)
+    else:
+        en = (f"{len(passes)} satellite passes near the routes so far, {n48} matchups within 48 h of issue; "
+              f"a verdict waits for {SAT_VERDICT_N}.")
+        tr = (f"Şu ana kadar rotaların yakınından {len(passes)} uydu geçişi, yayımdan sonraki 48 saat içinde {n48} eşleşme; "
+              f"karar için {SAT_VERDICT_N} bekleniyor.")
+    return status, {"en": en, "tr": tr}, checks + weak_checks, {"call": "/api/sat + sat-data/matchups.jsonl + waves_blacksea.json at each commit"}
+
 SEAL_GH_API = os.environ.get("SEAL_GH_API", "https://api.github.com/repos/Batimetrix/batimetrix")
 SEAL_SOURCES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "seal_sources.json")
 SEAL_STALE_H = 8          # seal.yml runs after every data workflow and at least every 6 hours
@@ -1565,6 +1724,20 @@ def cq_seals(site, ctx):
     st = ix.get("sources") or {}
     missing = [m["id"] for m in manifest if (st.get(m["id"]) or {}).get("branch") != m["branch"]
                or (st.get(m["id"]) or {}).get("path") != m["path"] or not (st.get(m["id"]) or {}).get("last")]
+    # a source added to the manifest has nothing to seal until its producer's first run: that is a wait,
+    # not a gap, for as long as any version may wait (SEAL_LAG_H)
+    waiting = []
+    for mid in list(missing):
+        m = next(x for x in manifest if x["id"] == mid)
+        try:
+            _, when = _newest_commit(m["branch"], m["path"])
+        except Exception:  # noqa: no branch or no file yet
+            waiting.append(f"{mid} (no version yet)")
+            missing.remove(mid)
+            continue
+        if now_utc() - when <= timedelta(hours=SEAL_LAG_H):
+            waiting.append(f"{mid} (first version {(now_utc() - when).total_seconds() / 3600:.1f} h old)")
+            missing.remove(mid)
     made = p(ix["made_utc"]) if ix.get("made_utc") else None
     age_h = (now_utc() - made).total_seconds() / 3600 if made else None
     # fingerprints recomputed from the bytes GitHub serves for each sealed commit
@@ -1606,7 +1779,10 @@ def cq_seals(site, ctx):
             chain_bad.append(f"{b['path']}: prev")
     # the newest version of every source, as GitHub lists it, is sealed once it is a few hours old
     unsealed, api_err = [], []
+    wait_ids = {w.split(" ")[0] for w in waiting}
     for m in manifest:
+        if m["id"] in wait_ids:
+            continue
         last = (st.get(m["id"]) or {}).get("last") or {}
         try:
             sha, when = _newest_commit(m["branch"], m["path"])
@@ -1650,7 +1826,9 @@ def cq_seals(site, ctx):
                     "not yet anchored" if proof_ok is None else ("ok" if proof_ok else last_b["path"]))]
     weak_checks = [check(f"every batch older than {SEAL_PENDING_H} h is anchored in Bitcoin", not late,
                          ", ".join(late[:3]) or "all anchored"),
-                   check("GitHub's list of commits could be read for every source", not api_err, ", ".join(api_err[:3]))]
+                   check("GitHub's list of commits could be read for every source", not api_err, ", ".join(api_err[:3])),
+                   check("every source in seal_sources.json has its first version sealed", not waiting,
+                         ", ".join(waiting[:3]) or "all")]
     status = status_of(checks, weak=not all(c["ok"] for c in weak_checks))
     c = ix.get("counts") or {}
     lag = (ix.get("lag_h") or {}).get("median")
@@ -1711,6 +1889,10 @@ QUESTIONS = [
      "q": {"tr": "Boğaz kuzey girişine gelen bir gemi için 2 saatlik bir kılavuz kaptan transferi ne zaman başlayabilir, pencere ne kadar açık kalır ve beklemenin bedeli ne?",
            "en": "For a ship arriving at the Bosphorus north approach, when can a 2-hour pilot transfer start, how long does the window stay open, and what does waiting cost?"},
      "run": lambda s, c: cq_window(s, c)},
+    {"id": "K8", "sea": "black_sea", "branch": "evidence", "kind": "question",
+     "q": {"tr": "Karadeniz dalga tahminleri, uyduların gerçekten ölçtüğü dalga yüksekliğinden ne kadar sapıyor?",
+           "en": "How far off are the Black Sea wave forecasts from the wave heights satellites actually measured?"},
+     "run": lambda s, c: cq_sat_check(s, c)},
     {"id": "K6", "sea": "black_sea", "branch": "windows", "kind": "question",
      "q": {"tr": "İstanbul Boğazı'nı geçecek bir tanker bugün kaç gün bekler, ne zaman varmalı ve bunun bedeli ne?",
            "en": "How long will a tanker wait for the Bosphorus today, when should it arrive, and what does the wait cost?"},

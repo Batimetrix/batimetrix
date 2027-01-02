@@ -113,6 +113,14 @@
    "kind": "check",
    "label": "Daily competency check",
    "label_tr": "Günlük ontoloji denetimi"
+  },
+  {
+   "id": "sat_matchups",
+   "branch": "sat-data",
+   "path": "matchups.jsonl",
+   "kind": "record",
+   "label": "Black Sea forecasts against satellite passes",
+   "label_tr": "Karadeniz tahminleri ve uydu geçişleri"
   }
  ]
 }

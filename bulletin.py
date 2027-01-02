@@ -50,6 +50,8 @@ MODEL_CHECK_URL = os.environ.get(
     "MODEL_CHECK_URL",
     "https://raw.githubusercontent.com/Batimetrix/batimetrix/ais-baltic/validation/baltic_report.json")
 MODEL_CHECK_MAX_D = 9         # the check runs every Monday
+SAT_CHECK_URL = os.environ.get("SAT_CHECK_URL", "https://raw.githubusercontent.com/Batimetrix/batimetrix/sat-data/latest.json")
+SAT_CHECK_MAX_H = 30          # sat_truth.yml runs every 6 hours
 CHILE_URL = os.environ.get(
     "CHILE_URL", "https://raw.githubusercontent.com/Batimetrix/batimetrix/chile-data/latest.json")
 CHILE_CACHE_S = 1800
@@ -118,6 +120,7 @@ _cache = {"black": (None, None), "baltic": {"t": 0.0, "data": None, "err": None}
           "chile_check": {"t": 0.0, "data": None, "err": None},
           "seals": {"t": 0.0, "data": None, "err": None},
           "model_check": {"t": 0.0, "data": None, "err": None},
+          "sat_check": {"t": 0.0, "data": None, "err": None},
           "latam_brazil": {"t": 0.0, "data": None, "err": None},
           "latam_panama": {"t": 0.0, "data": None, "err": None},
           "latam_parana": {"t": 0.0, "data": None, "err": None},
@@ -451,12 +454,29 @@ def model_check(now_wall=None):
             "rules": bl.get("rules"), "verdict": bl.get("verdict"), "error": None}
 
 
+def sat_check(now_wall=None, full=False):
+    """The Black Sea wave forecasts against what satellite altimeters measured (sat_truth.py, every 6 h)."""
+    now_wall = time.time() if now_wall is None else now_wall
+    data, err = _fetch_json("sat_check", SAT_CHECK_URL, 900, now_wall,
+                            lambda d: isinstance(d, dict) and d.get("schema") == "tirion.sat-check/1")
+    if not data:
+        return {"report": None, "error": err or "not_published_yet"}
+    made = _ts(data.get("made_utc"))
+    age_h = None if made is None else round((now_wall - made) / 3600.0, 1)
+    read = sum(1 for a in (data.get("access") or {}).values() if isinstance(a, dict) and a.get("how"))
+    rep = data if full else {k: data.get(k) for k in ("made_utc", "product", "counts", "scores_30d", "verdict", "method")}
+    return {"report": rep, "age_h": age_h, "stale": age_h is not None and age_h > SAT_CHECK_MAX_H,
+            "missions_read": read, "error": None}
+
+
 def bulletin(routes_meta=None, now_ts=None):
     now_ts = time.time() if now_ts is None else now_ts
     seas = []
     for fn in (lambda: black_sea(now_ts, routes_meta), lambda: baltic(now_ts)):
         try:
             seas.append(fn())
+            if seas[-1].get("sea") == "black_sea":
+                seas[-1] = dict(seas[-1], sat_check=sat_check())
         except Exception as e:  # noqa: one sea failing must not take the page down
             seas.append({"sea": "?", "routes": [], "error": f"{type(e).__name__}"})
     return {"generated_utc": _iso(now_ts), "window_h": WINDOW_H, "meaningful_pts": MEANINGFUL_PTS,
@@ -888,6 +908,10 @@ def sources_data(now=None):
     arr = arrivals_report(wall).get("report") or {}
     dk = dk_waits(wall).get("report") or {}
     cck = chile_check(wall).get("report") or {}
+    satc = sat_check(wall)
+    sat = satc.get("report") or {}
+    # read means at least one mission's measurements came through, not merely that the job ran
+    sat_read = sat.get("made_utc") if satc.get("missions_read") else None
     ice = ice_data(wall)
     week = 9 * 24
     src = [
@@ -903,14 +927,18 @@ def sources_data(now=None):
                         carried_over=bool(ssh.get("currents_carried_over")))]},
         {"id": "copernicus", "short": "Copernicus", "name": "Copernicus Marine Service", "aliases": ["Copernicus", "CMEMS", "FMI", "SMHI"],
          "satellite": False, "kind": "live",
-         "provides": "wave, current and sea-ice analyses and forecasts; the FMI/SMHI Baltic ice charts",
-         "read_by": "refresh_forecast.yml, baltic_forecast.yml, chile_forecast.yml, oceania_data.yml",
+         "provides": "wave, current and sea-ice analyses and forecasts; the FMI/SMHI Baltic ice charts; "
+                     "satellite altimeter wave heights that check the Black Sea forecast",
+         "read_by": "refresh_forecast.yml, baltic_forecast.yml, chile_forecast.yml, oceania_data.yml, sat_truth.yml",
          "used_by": ["/bulletin", "/decisions", "/chile", "/oceania", "/ice", "/window"],
          "parts": [part("Black Sea waves and currents", bs.get("generated_utc"), 36),
                    part("Baltic waves, currents and sea ice", bal.get("issued_utc"), 36),
                    part("Chile coast waves", chi.get("issued_utc"), 36, chi_to, 0.5,
                         ports_with_data=f"{len(chi_ports)}/{len(chi.get('ports') or [])}"),
                    part("Cook Strait waves", cook.get("issued_utc"), 36, cook_to, 0.5),
+                   # the measurements come in passes, a few a day: the reading is judged, not each pass
+                   part("Satellite wave heights (altimeters, WAVE_GLO_PHY_SWH_L3_NRT_014_001)", sat_read, 30,
+                        passes=(sat.get("counts") or {}).get("passes"), missions_read=satc.get("missions_read")),
                    # the charts are drawn in the ice season only: out of it, only the reading is checked
                    part("Baltic ice charts (FMI/SMHI)", chs.get("made_utc"), 36,
                         chs.get("chart_time") if chs.get("in_season") else None, 3 if chs.get("in_season") else None,
@@ -970,6 +998,11 @@ def ontology_data(now_wall=None):
 
 def register(app, limiter, routes_meta):
     from flask import Response, jsonify, request
+
+    def api_sat():
+        resp = jsonify(sat_check(full=True))
+        resp.headers["Cache-Control"] = "public, max-age=600"
+        return resp
 
     def api_bulletin():
         resp = jsonify(bulletin(routes_meta))
@@ -1293,6 +1326,7 @@ def register(app, limiter, routes_meta):
     app.add_url_rule("/api/act/report", "api_act_report", report_limit(api_act_report), methods=["POST"])
     app.add_url_rule("/api/gates", "api_gates", limiter.limit("30 per minute")(api_gates))
     app.add_url_rule("/api/crosswalk", "api_crosswalk", limiter.limit("30 per minute")(api_crosswalk))
+    app.add_url_rule("/api/sat", "api_sat", limiter.limit("30 per minute")(api_sat))
     app.add_url_rule("/api/version", "api_version", limiter.limit("60 per minute")(api_version))
     app.add_url_rule("/api/seals", "api_seals", limiter.limit("30 per minute")(api_seals))
     app.add_url_rule("/ice", "page_ice", limiter.limit("60 per minute")(page_ice))
@@ -1413,6 +1447,7 @@ const T={
   src:"Sources",hs:"max wave",slot:"slot",nofeed:"Baltic forecast not available right now.",
   mc:"Checked against real ships (AIS): in head or bow seas, whole legs slowed {o}% where this model gives {m}% (about {r}×; {n} ships, {k}). The extra times above may be too small for departures into head seas. The model is not changed before a second storm agrees.",
   mc1:"one storm so far",mcn:"{k} storms",mcok:"Checked against real ships (AIS): in head or bow seas the model's slowdown is confirmed ({n} ships, {k}).",gw:"In force in the area:",
+   sch:"Checked against satellite altimeters (Copernicus Marine):",sc:"For 24-48 h ahead: {n} matchups, bias {b} m, RMSE {r} m.",
   noslack:(h,c,b)=>`Without slack: ${h} h of ship time ≈ ${c}; pays only below ${b}/day`,more:"More slack would help:"},
  tr:{title:"Kalkış bülteni",back:"Platforma dön",arr:"Erken varışlar",bos:"Boğaz penceresi",ice:"Buz penceresi",win:"Operasyon penceresi",loading:"Yükleniyor…",
   intro:"Her rota için: şimdi kalkmanın maliyeti, zaman payınız içindeki en iyi kalkış saati ve bunun parasal değeri. Rakamlar sakin denize göre ekstra sefer süresidir; sabit makine ayarında bu aynı zamanda ekstra yakıttır. Eksi değer, akıntının ya da arkadan gelen havanın yardım ettiği anlamına gelir.",
@@ -1428,6 +1463,7 @@ const T={
   src:"Kaynaklar",hs:"maks. dalga",slot:"saat",nofeed:"Baltık tahmini şu an alınamıyor.",
   mc:"Gerçek gemilerle sınandı (AIS): pruvadan ve pruva omzundan dalgada seferler bütünüyle %{o} yavaşladı; bu model %{m} veriyor (yaklaşık {r}×; {n} gemi, {k}). Yukarıdaki ek süreler pruvadan dalgaya çıkışlarda küçük kalabilir. İkinci bir fırtına aynı sonucu vermeden model değiştirilmiyor.",
   mc1:"şimdilik tek fırtına",mcn:"{k} fırtına",mcok:"Gerçek gemilerle sınandı (AIS): pruvadan dalgada modelin yavaşlaması doğrulandı ({n} gemi, {k}).",gw:"Bölgede yürürlükte:",
+   sch:"Uydu altimetreleriyle sınandı (Copernicus Marine):",sc:"24-48 saat öncesi için: {n} eşleşme, sapma {b} m, RMSE {r} m.",
   noslack:(h,c,b)=>`Pay yoksa: ${h} saatlik gemi zamanı ≈ ${c}; ancak günlük ${b} altındaysa kârlı`,more:"Daha fazla pay olsa:"}};
 let L=(new URLSearchParams(location.search).get("lang"))||((navigator.language||"").toLowerCase().startsWith("tr")?"tr":"en");
 if(!T[L])L="en";
@@ -1499,7 +1535,14 @@ function seaBlock(sea){
      <td class="num hide-s">${pct(r.otd.extra)}<div class="t">${when(r.otd.t)}</div>${more}</td>
      <td class="hide-s">${spark(r,e)}</td><td>${notes(r,sea)}</td></tr>`;
   });
-  return h+"</tbody></table></div>"+modelCheck(sea)+"</section>";
+  return h+"</tbody></table></div>"+modelCheck(sea)+satCheck(sea)+"</section>";
+}
+function satCheck(sea){
+  const c=sea.sat_check, r=c&&c.report, v=r&&r.verdict;
+  if(!r||!v||c.stale)return "";
+  const s=(r.scores_30d||{})["24-48"]||{};
+  const extra=v.status==="measured"&&s.n?" "+t("sc").replace("{n}",s.n).replace("{b}",s.bias_m.toFixed(2).replace(".",L==="tr"?",":".")).replace("{r}",s.rmse_m.toFixed(2).replace(".",L==="tr"?",":".")):"";
+  return `<p class="sub" style="margin-top:6px;white-space:normal;max-width:980px">${t("sch")} ${esc(v[L]||v.en)}${esc(extra)} <a href="/api/sat">/api/sat</a></p>`;
 }
 function modelCheck(sea){
   const c=sea.model_check, hh=c&&c.head_or_bow_seas;

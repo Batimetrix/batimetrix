@@ -38,7 +38,7 @@ SITE = "https://batimetrix.onrender.com/ontology"
 MARK = re.compile(r"<!-- alarm-ids: (.*?) -->")
 ACT_BASE = os.environ.get("ACT_BASE", "https://raw.githubusercontent.com/Batimetrix/batimetrix/act-data")
 LOOPS = ("act_intake.yml", "calibrate.yml", "ledger_discovery.yml", "ledger_approve.yml", "proposal_approve.yml",
-         "after_deploy.yml", "seal.yml")
+         "after_deploy.yml", "seal.yml", "sat_truth.yml")
 BAD_END = {"failure", "timed_out", "startup_failure"}
 UNANSWERED_H = 1
 CALIBRATION_MAX_H = 50      # calibrate.yml runs daily at 14:23, heartbeat.py retries a missed slot
