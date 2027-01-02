@@ -1,0 +1,40 @@
+{
+ "entries": [
+  {
+   "branch": "decisions-data",
+   "bytes": 79901,
+   "commit": "964eb0954e9fc86b289ceb824296c5aac4e0ddfd",
+   "commit_utc": "2027-01-02T04:09:54Z",
+   "kind": "forecast",
+   "path": "latest.json",
+   "sealed_utc": "2027-01-02T04:10:21Z",
+   "sha256": "14543e273b6de39247e94bebd55e97fd8adbae3d9f419236cc7ab4643c03cb62",
+   "source": "decisions"
+  },
+  {
+   "branch": "decisions-data",
+   "bytes": 3701,
+   "commit": "964eb0954e9fc86b289ceb824296c5aac4e0ddfd",
+   "commit_utc": "2027-01-02T04:09:54Z",
+   "kind": "record",
+   "path": "truth.json",
+   "sealed_utc": "2027-01-02T04:10:21Z",
+   "sha256": "5dc25f8e245e1b8981db388e775405d87aa4959fcdfc3659ef72143ed7eff3b3",
+   "source": "truth"
+  },
+  {
+   "branch": "decisions-data",
+   "bytes": 4971,
+   "commit": "964eb0954e9fc86b289ceb824296c5aac4e0ddfd",
+   "commit_utc": "2027-01-02T04:09:54Z",
+   "kind": "record",
+   "path": "verification.json",
+   "sealed_utc": "2027-01-02T04:10:21Z",
+   "sha256": "e974c1cc7507a45aad31852c4afa02cc3e7d74ae475dc9445422f77c9a0a22e4",
+   "source": "verification"
+  }
+ ],
+ "made_utc": "2027-01-02T04:10:21Z",
+ "prev": "772b34766fab434b2e8e8c47efeca92add093e9ef9ab537e4889919c18682c31",
+ "schema": "tirion.seal-batch/1"
+}
