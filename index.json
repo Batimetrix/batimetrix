@@ -1,6 +1,6 @@
 {
  "schema": "tirion.seals/1",
- "made_utc": "2027-01-02T04:10:21Z",
+ "made_utc": "2027-01-02T07:15:30Z",
  "started_utc": "2027-01-01T23:45:36Z",
  "method": "SHA-256 of the exact bytes of each version, batched, each batch chained to the one before and stamped with OpenTimestamps (Bitcoin). Only hashes are sent to the calendars.",
  "verify": [
@@ -27,8 +27,8 @@
  "counts": {
   "versions": 24,
   "batches": 5,
-  "bitcoin": 4,
-  "pending": 1,
+  "bitcoin": 5,
+  "pending": 0,
   "unstamped": 0
  },
  "lag_h": {
@@ -306,7 +306,7 @@
    "entries": 3,
    "sha256": "60a5865fd545df00346b58c5c2a1793fdfefbb67b481285070be90323e30357c",
    "prev": "772b34766fab434b2e8e8c47efeca92add093e9ef9ab537e4889919c18682c31",
-   "ots": "pending",
+   "ots": "complete",
    "stamped_utc": "2027-01-02T04:10:21Z"
   }
  ],
