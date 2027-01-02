@@ -1,0 +1,29 @@
+{
+ "entries": [
+  {
+   "branch": "oceania-data",
+   "bytes": 9810,
+   "commit": "904a1e26d804169ada52950364fa37fa0f116fd2",
+   "commit_utc": "2027-01-02T16:15:35Z",
+   "kind": "forecast",
+   "path": "cook/latest.json",
+   "sealed_utc": "2027-01-02T16:16:00Z",
+   "sha256": "64677ff2c4d5475b50bab4f66617c467940e46f8387caf8aee631427e15fac85",
+   "source": "cook"
+  },
+  {
+   "branch": "oceania-data",
+   "bytes": 115082,
+   "commit": "904a1e26d804169ada52950364fa37fa0f116fd2",
+   "commit_utc": "2027-01-02T16:15:35Z",
+   "kind": "forecast",
+   "path": "tides/latest.json",
+   "sealed_utc": "2027-01-02T16:16:00Z",
+   "sha256": "009cff48f0f097690fa0d41b601f3edbcc1b3bb026e72edf743b7dc18f4f8828",
+   "source": "tides"
+  }
+ ],
+ "made_utc": "2027-01-02T16:16:00Z",
+ "prev": "396ee2518cfdaa9a3f53b149b94bd52952926895bf89bb416fd9bd0c6e6df351",
+ "schema": "tirion.seal-batch/1"
+}
