@@ -1,0 +1,29 @@
+{
+ "entries": [
+  {
+   "branch": "chile-data",
+   "bytes": 51462,
+   "commit": "89be2dc168a485159f041bc68b16f7ba35bff902",
+   "commit_utc": "2027-01-02T17:04:39Z",
+   "kind": "forecast",
+   "path": "latest.json",
+   "sealed_utc": "2027-01-02T17:05:02Z",
+   "sha256": "7c71be7e0aab3c1ce204c8ff5d1db74c603420366cac68f13cd47b2f90be097c",
+   "source": "chile"
+  },
+  {
+   "branch": "ontology-data",
+   "bytes": 63658,
+   "commit": "0106098d077a9743eb3adb97bc62cbcf4be3c348",
+   "commit_utc": "2027-01-02T16:18:08Z",
+   "kind": "check",
+   "path": "competency/latest.json",
+   "sealed_utc": "2027-01-02T17:05:02Z",
+   "sha256": "d74559f99a501a91110a2979212f579c71eba766ad1e5029c39789fa92af3685",
+   "source": "checks"
+  }
+ ],
+ "made_utc": "2027-01-02T17:05:02Z",
+ "prev": "7370295ae2d398ee1f4e71664b067038d2b97cd15f7ae737836c8a3adf5af0a2",
+ "schema": "tirion.seal-batch/1"
+}

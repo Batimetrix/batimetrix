@@ -1,6 +1,6 @@
 {
  "schema": "tirion.seals/1",
- "made_utc": "2027-01-02T16:16:00Z",
+ "made_utc": "2027-01-02T17:05:02Z",
  "started_utc": "2027-01-01T23:45:36Z",
  "method": "SHA-256 of the exact bytes of each version, batched, each batch chained to the one before and stamped with OpenTimestamps (Bitcoin). Only hashes are sent to the calendars.",
  "verify": [
@@ -25,9 +25,9 @@
   "checks"
  ],
  "counts": {
-  "versions": 39,
-  "batches": 8,
-  "bitcoin": 7,
+  "versions": 41,
+  "batches": 9,
+  "bitcoin": 8,
   "pending": 1,
   "unstamped": 0
  },
@@ -88,14 +88,14 @@
   },
   "chile": {
    "last": {
-    "commit": "0c2fbd5d31c084d56c7c51638d835228b42286aa",
-    "commit_utc": "2027-01-02T12:01:08Z",
-    "sha256": "3c013d4022f6cb2cd7376e17f74ff0726692d6feae6d9018cc9101c6d2c33163",
-    "bytes": 51914,
-    "sealed_utc": "2027-01-02T12:39:58Z",
-    "batch": "seals/2027/01/02/123958Z.json"
+    "commit": "89be2dc168a485159f041bc68b16f7ba35bff902",
+    "commit_utc": "2027-01-02T17:04:39Z",
+    "sha256": "7c71be7e0aab3c1ce204c8ff5d1db74c603420366cac68f13cd47b2f90be097c",
+    "bytes": 51462,
+    "sealed_utc": "2027-01-02T17:05:02Z",
+    "batch": "seals/2027/01/02/170502Z.json"
    },
-   "versions": 3,
+   "versions": 4,
    "branch": "chile-data",
    "path": "latest.json",
    "kind": "forecast",
@@ -248,14 +248,14 @@
   },
   "checks": {
    "last": {
-    "commit": "6a4995e6f7dd9f55108c2a29498dae6f1ecb53ce",
-    "commit_utc": "2027-01-01T23:48:48Z",
-    "sha256": "8c41d97c38f285568c466e1413e4d3b75cdf82e8a4aa6e75378d6f67e4f78515",
-    "bytes": 63672,
-    "sealed_utc": "2027-01-02T00:13:35Z",
-    "batch": "seals/2027/01/02/001335Z.json"
+    "commit": "0106098d077a9743eb3adb97bc62cbcf4be3c348",
+    "commit_utc": "2027-01-02T16:18:08Z",
+    "sha256": "d74559f99a501a91110a2979212f579c71eba766ad1e5029c39789fa92af3685",
+    "bytes": 63658,
+    "sealed_utc": "2027-01-02T17:05:02Z",
+    "batch": "seals/2027/01/02/170502Z.json"
    },
-   "versions": 2,
+   "versions": 3,
    "branch": "ontology-data",
    "path": "competency/latest.json",
    "kind": "check",
@@ -333,11 +333,44 @@
    "entries": 2,
    "sha256": "7370295ae2d398ee1f4e71664b067038d2b97cd15f7ae737836c8a3adf5af0a2",
    "prev": "396ee2518cfdaa9a3f53b149b94bd52952926895bf89bb416fd9bd0c6e6df351",
-   "ots": "pending",
+   "ots": "complete",
    "stamped_utc": "2027-01-02T16:16:00Z"
+  },
+  {
+   "path": "seals/2027/01/02/170502Z.json",
+   "made_utc": "2027-01-02T17:05:02Z",
+   "entries": 2,
+   "sha256": "eee55a4a430b6a82e75a2078e03f7540de16658bcd7e71010a78178b49518107",
+   "prev": "7370295ae2d398ee1f4e71664b067038d2b97cd15f7ae737836c8a3adf5af0a2",
+   "ots": "pending",
+   "stamped_utc": "2027-01-02T17:05:02Z"
   }
  ],
  "recent": [
+  {
+   "batch": "seals/2027/01/02/170502Z.json",
+   "branch": "ontology-data",
+   "bytes": 63658,
+   "commit": "0106098d077a9743eb3adb97bc62cbcf4be3c348",
+   "commit_utc": "2027-01-02T16:18:08Z",
+   "kind": "check",
+   "path": "competency/latest.json",
+   "sealed_utc": "2027-01-02T17:05:02Z",
+   "sha256": "d74559f99a501a91110a2979212f579c71eba766ad1e5029c39789fa92af3685",
+   "source": "checks"
+  },
+  {
+   "batch": "seals/2027/01/02/170502Z.json",
+   "branch": "chile-data",
+   "bytes": 51462,
+   "commit": "89be2dc168a485159f041bc68b16f7ba35bff902",
+   "commit_utc": "2027-01-02T17:04:39Z",
+   "kind": "forecast",
+   "path": "latest.json",
+   "sealed_utc": "2027-01-02T17:05:02Z",
+   "sha256": "7c71be7e0aab3c1ce204c8ff5d1db74c603420366cac68f13cd47b2f90be097c",
+   "source": "chile"
+  },
   {
    "batch": "seals/2027/01/02/161600Z.json",
    "branch": "oceania-data",
@@ -793,18 +826,6 @@
    "sealed_utc": "2027-01-01T23:45:36Z",
    "sha256": "810704110c0461c1eade867684d20b0ffc71772f857acdfb4dc4c23dd8a11cef",
    "source": "bs_departures"
-  },
-  {
-   "batch": "seals/2027/01/01/234536Z.json",
-   "branch": "main",
-   "bytes": 169688,
-   "commit": "4dd4f4602b02f5c4cb5b17a9bdf31497d8b01cac",
-   "commit_utc": "2027-01-01T13:16:43Z",
-   "kind": "forecast",
-   "path": "waves_blacksea.json",
-   "sealed_utc": "2027-01-01T23:45:36Z",
-   "sha256": "9101ae3a3622395ed6b26814faf590ab350adad5d4b0e73153724c70fa5cf628",
-   "source": "bs_waves"
   }
  ]
 }
