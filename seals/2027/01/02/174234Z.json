@@ -1,0 +1,29 @@
+{
+ "entries": [
+  {
+   "branch": "decisions-data",
+   "bytes": 80643,
+   "commit": "d55fdb629411189ccf29bf6a9883b9d898932520",
+   "commit_utc": "2027-01-02T17:42:10Z",
+   "kind": "forecast",
+   "path": "latest.json",
+   "sealed_utc": "2027-01-02T17:42:34Z",
+   "sha256": "c8a92b58cbf0e9f3e5228aab2786e79301375c9836040f9f1cc21fd5a6fb1ecc",
+   "source": "decisions"
+  },
+  {
+   "branch": "decisions-data",
+   "bytes": 4971,
+   "commit": "d55fdb629411189ccf29bf6a9883b9d898932520",
+   "commit_utc": "2027-01-02T17:42:10Z",
+   "kind": "record",
+   "path": "verification.json",
+   "sealed_utc": "2027-01-02T17:42:34Z",
+   "sha256": "fc7a8569162fe409dd91b03508dfc4a9cca5b1f3255ca38f5594d881c424d1ef",
+   "source": "verification"
+  }
+ ],
+ "made_utc": "2027-01-02T17:42:34Z",
+ "prev": "eee55a4a430b6a82e75a2078e03f7540de16658bcd7e71010a78178b49518107",
+ "schema": "tirion.seal-batch/1"
+}
