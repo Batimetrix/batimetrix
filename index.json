@@ -1,6 +1,6 @@
 {
  "schema": "tirion.seals/1",
- "made_utc": "2027-01-02T00:13:35Z",
+ "made_utc": "2027-01-02T01:59:23Z",
  "started_utc": "2027-01-01T23:45:36Z",
  "method": "SHA-256 of the exact bytes of each version, batched, each batch chained to the one before and stamped with OpenTimestamps (Bitcoin). Only hashes are sent to the calendars.",
  "verify": [
@@ -25,10 +25,10 @@
   "checks"
  ],
  "counts": {
-  "versions": 18,
-  "batches": 2,
-  "bitcoin": 0,
-  "pending": 2,
+  "versions": 20,
+  "batches": 3,
+  "bitcoin": 2,
+  "pending": 1,
   "unstamped": 0
  },
  "lag_h": {
@@ -120,14 +120,14 @@
   },
   "cook": {
    "last": {
-    "commit": "9c9755a10c5e371b39bd04c5ee54a39fe220174f",
-    "commit_utc": "2027-01-01T21:44:47Z",
-    "sha256": "13b3006583913ce3bc6ee70917a7fe48175c7bcf4868a7f044ca82af5f5edfa5",
-    "bytes": 9691,
-    "sealed_utc": "2027-01-01T23:45:36Z",
-    "batch": "seals/2027/01/01/234536Z.json"
+    "commit": "fb98e0b76236e0f747151dfea5d346bf83a0c881",
+    "commit_utc": "2027-01-02T01:58:57Z",
+    "sha256": "e556b56e23c0b21c851b160b0a193643cf69197a4b6ba02b0f51e5f38af3ef5b",
+    "bytes": 9620,
+    "sealed_utc": "2027-01-02T01:59:23Z",
+    "batch": "seals/2027/01/02/015923Z.json"
    },
-   "versions": 1,
+   "versions": 2,
    "branch": "oceania-data",
    "path": "cook/latest.json",
    "kind": "forecast",
@@ -136,14 +136,14 @@
   },
   "tides": {
    "last": {
-    "commit": "9c9755a10c5e371b39bd04c5ee54a39fe220174f",
-    "commit_utc": "2027-01-01T21:44:47Z",
-    "sha256": "1530664579cc43e37f254dc4ec811e65cd0a6ae639955183812f878832c27fc5",
-    "bytes": 115806,
-    "sealed_utc": "2027-01-01T23:45:36Z",
-    "batch": "seals/2027/01/01/234536Z.json"
+    "commit": "fb98e0b76236e0f747151dfea5d346bf83a0c881",
+    "commit_utc": "2027-01-02T01:58:57Z",
+    "sha256": "3e4fea016be0c08551a9acc8c2aab658d058d8dbdc685d239e0349b4fbe80f91",
+    "bytes": 115527,
+    "sealed_utc": "2027-01-02T01:59:23Z",
+    "batch": "seals/2027/01/02/015923Z.json"
    },
-   "versions": 1,
+   "versions": 2,
    "branch": "oceania-data",
    "path": "tides/latest.json",
    "kind": "forecast",
@@ -270,7 +270,7 @@
    "entries": 14,
    "sha256": "e80df728833e47d34de08b7b4ea02460e788ecd7a6133a166a3c7ba86dfbe28e",
    "prev": null,
-   "ots": "pending",
+   "ots": "complete",
    "stamped_utc": "2027-01-01T23:45:36Z"
   },
   {
@@ -279,11 +279,44 @@
    "entries": 4,
    "sha256": "5a5c6faab304991b4038ab376bd1a608f1b6f5d1db487dbe4f73b3328f6162b3",
    "prev": "e80df728833e47d34de08b7b4ea02460e788ecd7a6133a166a3c7ba86dfbe28e",
-   "ots": "pending",
+   "ots": "complete",
    "stamped_utc": "2027-01-02T00:13:35Z"
+  },
+  {
+   "path": "seals/2027/01/02/015923Z.json",
+   "made_utc": "2027-01-02T01:59:23Z",
+   "entries": 2,
+   "sha256": "dfc7205cf0159252adf15c95f62c3b2706cd721ed7f19258e83310c029b6d2b0",
+   "prev": "5a5c6faab304991b4038ab376bd1a608f1b6f5d1db487dbe4f73b3328f6162b3",
+   "ots": "pending",
+   "stamped_utc": "2027-01-02T01:59:23Z"
   }
  ],
  "recent": [
+  {
+   "batch": "seals/2027/01/02/015923Z.json",
+   "branch": "oceania-data",
+   "bytes": 115527,
+   "commit": "fb98e0b76236e0f747151dfea5d346bf83a0c881",
+   "commit_utc": "2027-01-02T01:58:57Z",
+   "kind": "forecast",
+   "path": "tides/latest.json",
+   "sealed_utc": "2027-01-02T01:59:23Z",
+   "sha256": "3e4fea016be0c08551a9acc8c2aab658d058d8dbdc685d239e0349b4fbe80f91",
+   "source": "tides"
+  },
+  {
+   "batch": "seals/2027/01/02/015923Z.json",
+   "branch": "oceania-data",
+   "bytes": 9620,
+   "commit": "fb98e0b76236e0f747151dfea5d346bf83a0c881",
+   "commit_utc": "2027-01-02T01:58:57Z",
+   "kind": "forecast",
+   "path": "cook/latest.json",
+   "sealed_utc": "2027-01-02T01:59:23Z",
+   "sha256": "e556b56e23c0b21c851b160b0a193643cf69197a4b6ba02b0f51e5f38af3ef5b",
+   "source": "cook"
+  },
   {
    "batch": "seals/2027/01/02/001335Z.json",
    "branch": "ontology-data",
