@@ -1,6 +1,6 @@
 {
  "schema": "tirion.seals/1",
- "made_utc": "2027-01-02T17:42:34Z",
+ "made_utc": "2027-01-02T18:28:06Z",
  "started_utc": "2027-01-01T23:45:36Z",
  "method": "SHA-256 of the exact bytes of each version, batched, each batch chained to the one before and stamped with OpenTimestamps (Bitcoin). Only hashes are sent to the calendars.",
  "verify": [
@@ -22,7 +22,8 @@
   "verification",
   "ice",
   "dk_waits",
-  "checks"
+  "checks",
+  "sat_matchups"
  ],
  "counts": {
   "versions": 43,
@@ -36,7 +37,9 @@
   "max": 4.68,
   "days": 30
  },
- "notes": [],
+ "notes": [
+  "sat_matchups: git log -1 --format=%H%x09%cI origin/sat-data -- matchups.jsonl: fatal: bad revision 'origin/sat-data'"
+ ],
  "sources": {
   "bs_waves": {
    "last": {
@@ -261,6 +264,14 @@
    "kind": "check",
    "label": "Daily competency check",
    "label_tr": "Günlük ontoloji denetimi"
+  },
+  "sat_matchups": {
+   "versions": 0,
+   "branch": "sat-data",
+   "path": "matchups.jsonl",
+   "kind": "record",
+   "label": "Black Sea forecasts against satellite passes",
+   "label_tr": "Karadeniz tahminleri ve uydu geçişleri"
   }
  },
  "batches": [
